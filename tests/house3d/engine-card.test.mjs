@@ -72,6 +72,21 @@ test('card: roomChips on the test house\'s own devices', () => {
   assert.equal(r1.parts.find(q => q.icon === 'motion').text, '2', 'the kitchen and the living room sensors');
 });
 
+test('card: toMarker passes a light\'s fixture through, as it does a role, on and off', () => {
+  const d = model.devices.find(x => x.fixture);
+  assert.ok(d, 'the test house binds a lamp to a light');
+  const on = card.toMarker(d, { state: 'on', attributes: { brightness: 128 } });
+  assert.equal(on.fixture, d.fixture);
+  assert.equal(on.state, 'on');
+  assert.ok(Math.abs(on.level - 128 / 255) < 1e-9);
+  assert.equal(card.toMarker(d, { state: 'off' }).fixture, d.fixture, 'off keeps it, so the lamp stays bound and dark');
+  assert.equal(card.toMarker(d, { state: 'unavailable' }).fixture, d.fixture, 'unavailable keeps it too');
+  assert.equal(card.toMarker(d, undefined).fixture, d.fixture, 'a missing state keeps it too');
+  const plain = model.devices.find(x => !x.fixture && x.type === 'light');
+  assert.ok(plain, 'the test house has an unbound light');
+  assert.equal(card.toMarker(plain, { state: 'on' }).fixture, undefined);
+});
+
 test('card: roomChips and toMarker in English with language en, Estonian by default', () => {
   const ms = [
     { id: 'light.a1', icon: 'light', room: 'r1', state: 'on' },

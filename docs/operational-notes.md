@@ -650,6 +650,12 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   and a pool of light on the ground (at 0.14 m, over the decks and the
   step), all scaled by the night; no real-time light, no shadow. It is a view
   effect of the dark, not the motion sensors: it follows no HA entity.
+- **Indoor lamps:** geometry `fixtures` (khe-house3d ADR-001 point 4, the
+  fields in `scripts/house3d_model.py`'s docstring) are wall washers, wall
+  spots and pendants that the `fixtures` layer draws in the lit styles; a
+  light device with `"fixture": "<id>"` binds one, and `toMarker()` passes
+  the key through, so the lamp glows while that light is on, at its
+  brightness. An unbound lamp glows at night unless its `night` is false.
 - **Winter:** the `winter` layer (Kihid: Talv), the lit styles' alone (the
   simple style has no night, so there it is not listed), holds the Christmas
   lights and the snow. The lights are `site.festive` in the geometry layer,

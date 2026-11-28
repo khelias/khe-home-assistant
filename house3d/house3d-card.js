@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 78;
+const HOUSE3D_VERSION = 79;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -334,6 +334,7 @@ export function toMarker(d, st, now = new Date(), lang = 'et') {
   if (d.look) m.look = d.look;
   if (d.type === 'camera' && d.look && d.pos && !d.room) m.at = camAt(d);
   if (d.role) m.role = d.role;
+  if (d.fixture) m.fixture = d.fixture;
   if (!st || st.state === 'unavailable') { m.state = 'off'; return m; }
   const s = st.state, domain = d.entity.split('.')[0];
   if (domain === 'alarm_control_panel') {
