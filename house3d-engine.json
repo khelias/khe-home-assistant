@@ -1,6 +1,6 @@
 {
  "repo": "khelias/khe-house3d",
- "commit": "cacce2bd35aea04242555f57551bb969e72b6ea9",
+ "commit": "cb46b79d8615932cc647dcff69059a03b32bf694",
  "include": [
   "house3d/",
   "scripts/house3d_model.py",
@@ -72,7 +72,7 @@
   "house3d/scene/layers/building.js": "3426f45f8de57c8b41a7687bed4686df2f413105d5d977855025dcbf953ddd24",
   "house3d/scene/layers/car.js": "7292f9210f10bfc97692efec056629873fd6be9921704efad53a95f67e33e7c9",
   "house3d/scene/layers/fans.js": "7f72ea9f27dea4e8a50e84a078fe7c0e24d627a420428083133daa267420ecae",
-  "house3d/scene/layers/fixtures.js": "23aff8baf4e0a2949bf450b0202ee6e9d2a3b66c13a28d1eafd01d0469770fa6",
+  "house3d/scene/layers/fixtures.js": "f3b6efdd6986b748d3f42b4e183b1a6acf53534fc56033e22251fb79226e7ba3",
   "house3d/scene/layers/future.js": "0622518fbb759aa8c53da096a8887e3e9ee88b57c4db15ec740f06fd6d721d3c",
   "house3d/scene/layers/gates.js": "b06a3af1330a9361f3181bc49252de5adfa7c3692225d8f877881e1292da68a2",
   "house3d/scene/layers/ground.js": "d6b49dad10f5e8ab5967ea3d0ce8e01b77f2dbbe330bd74bb11bee58a471a52a",
@@ -119,7 +119,7 @@
   "house3d/vendor/three-0.187.0/examples/jsm/utils/WorkerPool.js": "5ac7095fd566bc9ae48376055fd66edf27cb9ebbf9e1269dc206bfd4933ae9eb",
   "house3d/viewer.html": "c810f877598faadca27f46066347d5f641614dd8f4846e5c0ca28982d07b5ee8",
   "scripts/house3d-copy.sh": "3d13d1ebd431168e7cae3c41a1d688459fb4955f363f430eaa3de463e2cd0aa0",
-  "scripts/house3d_model.py": "7e672f11fc7e845378d8345ed0921119723cfd294ab460339f632536066a23d8",
+  "scripts/house3d_model.py": "130fca4f2e5d9e3916320604a3501a37943c33c64fb6f8c599aefbc17b32579c",
   "scripts/house3d_viewer.py": "1922ff08fc99e5c2848c773cbc7cb2867e3c9459014433fababdd32c06367710",
   "tests/house3d/engine-harness.mjs": "673d30f39d68aad2a47a7fc3d051f1d34e0a2e072358ecc872c9011eccb5a3d3",
   "tests/house3d/fixture-demo.md": "e5ae752a8cf2146dcf74a096a4f7b871535a256f01f9f363396f0f085d347d66",
