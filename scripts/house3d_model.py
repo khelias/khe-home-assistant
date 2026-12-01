@@ -21,16 +21,18 @@ clear it while it opens. The future items are optional too: things the house doe
 have yet, each placed on the plan, a pv item on a roof with its panels fitting.
 
 Roofs: geometry.roofs.<id>.kind is "shed" (the default), "hip", "gable" or "flat". A shed
-roof has an outline [[x, z], ...] and falls east or west along x from high_x at high_y by
-pitch_deg or slope. The other kinds are a set of wings, rects [[x0, z0, x1, z1], ...] with
-the overhang included, each wing overlapping the next (wings that only touch are refused):
-hip and gable have eave_y, the roof line at the wings' edges, and pitch_deg or slope, a gable
-also ridge "x" or "z" (the axis its ridge runs along); flat has y. The height at (x, z) is the
-highest wing there: hip eave_y + slope * the distance to the wing's nearest edge, gable to the
-nearest edge across the ridge, flat y; outside every wing the nearest wing's at the nearest
-point. roof_height(), roof_rects(), roof_bbox() and roof_area() read every kind. PV items lie
-on a shed roof inside its outline, or on one face of a hip or gable roof: inside one wing, on one
-side of its ridge, where that wing is the roof's surface; never on a flat roof.
+roof has an outline [[x, z], ...] and falls east or west along x from high_x, or north (-z) or
+south (+z) along z from high_z, at high_y by pitch_deg or slope; its heights are the underside of
+the slab, thick above them, so an elevation's mark on the roof's top is thick higher. The other kinds are a set of
+wings, rects [[x0, z0, x1, z1], ...] with the overhang included, each wing overlapping the next
+(wings that only touch are refused): hip and gable have eave_y, the roof line at the wings' edges,
+and pitch_deg or slope, a gable also ridge "x" or "z" (the axis its ridge runs along); flat has y.
+The height at (x, z) is the highest wing there: hip eave_y + slope * the distance to the wing's
+nearest edge, gable to the nearest edge across the ridge, flat y; outside every wing the nearest
+wing's at the nearest point. roof_height(), roof_planes(), roof_rects(), roof_bbox() and
+roof_area() read every kind. PV items lie on a shed roof inside its outline, or on one face of a
+hip or gable roof: inside one wing, on one side of its ridge, where that wing is the roof's
+surface; never on a flat roof.
 
 Storeys: geometry.levels is the floor heights, ascending and holding 0, the ground storey's
 (default [0]): [-2.6, 0, 2.9] has a basement, [0, 1.4, 2.8] a split level. A wall, room, chimney
@@ -51,6 +53,18 @@ a furnisher out of it). A stair is a straight flight, its rect climbing to the e
 y0 to y1, about STAIR_RISE a step; a landing is a slab whose top is y1; an L or U stair is two
 flights and a landing. showcase.level_names {"<index>": name} names the storeys in a viewer's
 picker; without it one above ground is "N. korrus", one below "Kelder".
+
+Openings: a window or glass door may have panes, its divisions as drawn: {"v": [...], "h": [...]},
+the bars' centres as ascending shares (0 to 1, the ends excluded, PANE_BARS of each at most) of the
+opening's width from the wall's a end, as c runs, and of its height from the bottom; {} is one
+undivided pane, and without panes each consumer keeps its own convention. A door may have sidelights,
+[{"end": "a" | "b", "w": m}], glass as high as the door beside its leaf at that end of the opening, at
+most one at each, SIDELIGHT_MIN wide at least and the leaf DOOR_LEAF_MIN; not on a door with
+glass, hinge, swing or open.
+
+Ground: geometry.ground (optional) is the height of the ground round the house, 0 (the default) or
+-1.5 to -0.2 (GROUND). Every height in the model is still measured from floor 0. The viewers draw
+the ground at 0 and ignore it; a scale model builds the socle between it and floor 0.
 
 Look: geometry.look (optional) is the house's finishes in the real style; without it the engine
 draws a light, matt architectural model. surfaces maps an engine surface name (SURFACES) to
@@ -208,6 +222,10 @@ EDGE_KEYS = {"sofa": {"back": None, "arm": None}, "chair": {"back": 1}, "office_
 RECT_ONLY_KINDS = ("stove", "plant", "picture", "stair", "landing")
 WALL_HUNG_KINDS = ("mirror", "picture")  # y0 above the floor
 PICTURE_ARTS = 4  # a picture's art: the engine's three palettes, 0 by default, or 3, its grey-blue brush strokes
+PANE_BARS = 6  # how many bars an opening's panes may have each way
+DOOR_LEAF_MIN = 0.6  # the leaf a door's sidelights leave, at least
+SIDELIGHT_MIN = 0.1  # a sidelight's width, at least: its frame and some glass
+GROUND = (-1.5, -0.2)  # geometry.ground when it is not 0
 DOOR_GLASS_MARGIN = 0.2  # how far a door's glass strip stays inside its opening on each side
 QUARTER_TURNS = (0, 90, 180, 270)
 PANEL = (1.72, 1.13)  # a PV panel's long and short side; the engine lays them out the same way
@@ -482,6 +500,42 @@ def _door_glass_ok(o):
     return abs(gc - o["c"]) + g / 2 <= o["w"] / 2 - DOOR_GLASS_MARGIN + 1e-9
 
 
+def _panes_ok(o):
+    """A window's or glass door's divisions: ascending shares strictly between 0 and 1."""
+    p = o["panes"]
+    if (
+        o.get("kind") not in ("window", "glassdoor")
+        or not isinstance(p, dict)
+        or set(p) - {"v", "h"}
+    ):
+        return False
+    return all(
+        isinstance(bars, list)
+        and len(bars) <= PANE_BARS
+        and all(_num(s) and 0 < s < 1 for s in bars)
+        and all(s < t for s, t in pairwise(bars))
+        for bars in p.values()
+    )
+
+
+def _sidelights_ok(o):
+    """A door's glass beside its leaf: one at each end at most, and a leaf between them."""
+    lights = o["sidelights"]
+    if o.get("kind") != "door" or {"glass", "glass_c", "hinge", "swing", "open"} & set(o):
+        return False
+    if not (isinstance(lights, list) and lights):
+        return False
+    if not all(isinstance(s, dict) and set(s) == {"end", "w"} and _num(s["w"]) for s in lights):
+        return False
+    ends = [s["end"] for s in lights]
+    return (
+        all(e in ("a", "b") for e in ends)
+        and len(set(ends)) == len(ends)
+        and all(s["w"] >= SIDELIGHT_MIN for s in lights)
+        and o["w"] - sum(s["w"] for s in lights) >= DOOR_LEAF_MIN - 1e-9
+    )
+
+
 def _door_swing_ok(o, w):
     """A door drawn open: hinged at its wall's a or b end, swinging to one side square to it,
     turned open up to 180 degrees (flat against the wall, the default)."""
@@ -589,10 +643,39 @@ def _wing_height(roof, q, x, z):
     return roof["eave_y"] + roof_slope(roof) * min(_edge_distances(roof, q, x, z))
 
 
+def roof_planes(roof):
+    """Per-wing plane equations (A, B, C) for y = A*x + B*z + C, aligned with roof_rects(roof)."""
+    kind = _kind(roof)
+    if kind == "shed":
+        s = roof_slope(roof)
+        falls = roof["falls"]
+        if falls == "west":
+            return [[(s, 0.0, roof["high_y"] - s * roof["high_x"])]]
+        if falls == "east":
+            return [[(-s, 0.0, roof["high_y"] + s * roof["high_x"])]]
+        if falls == "north":
+            return [[(0.0, s, roof["high_y"] - s * roof["high_z"])]]
+        return [[(0.0, -s, roof["high_y"] + s * roof["high_z"])]]
+    if kind == "flat":
+        return [[(0.0, 0.0, float(roof["y"]))] for _ in roof["rects"]]
+    s, e = roof_slope(roof), roof["eave_y"]
+    out = []
+    for x0, z0, x1, z1 in roof["rects"]:
+        ds = [(1, 0, -x0), (-1, 0, x1), (0, 1, -z0), (0, -1, z1)]
+        if kind == "gable":
+            ds = ds[2:] if roof["ridge"] == "x" else ds[:2]
+        out.append([(s * a, s * b, e + s * c) for a, b, c in ds])
+    return out
+
+
 def roof_height(roof, x, z):
     """The roof line's height at plan point (x, z), for every kind (see the module docstring)."""
     if _kind(roof) == "shed":
-        sign = -1 if roof["falls"] == "west" else 1
+        falls = roof["falls"]
+        if falls in ("north", "south"):
+            sign = -1 if falls == "north" else 1
+            return roof["high_y"] - sign * (z - roof["high_z"]) * roof_slope(roof)
+        sign = -1 if falls == "west" else 1
         return roof["high_y"] - sign * (x - roof["high_x"]) * roof_slope(roof)
     rects = roof["rects"]
     inside = [q for q in rects if q[0] <= x <= q[2] and q[1] <= z <= q[3]]
@@ -625,11 +708,13 @@ def _validate_roof(rid, roof, bad):
             bad(f"roof {rid}: outline needs three or more [x, z] points")
         if not (_num(roof.get("pitch_deg")) or _num(roof.get("slope"))):
             bad(f"roof {rid}: needs pitch_deg or slope")
-        for k in ("high_x", "high_y"):
+        falls = roof.get("falls")
+        if falls not in ("east", "west", "north", "south"):
+            bad(f"roof {rid}: falls must be east, west, north or south")
+        high_key = "high_z" if falls in ("north", "south") else "high_x"
+        for k in (high_key, "high_y"):
             if not _num(roof.get(k)):
                 bad(f"roof {rid}: {k} is not a number")
-        if roof.get("falls") not in ("east", "west"):
-            bad(f"roof {rid}: falls must be east or west (heights run along x)")
         return
     if "outline" in roof:
         bad(f"roof {rid}: a {kind} roof has rects, not an outline")
@@ -884,6 +969,10 @@ def validate(layers):
         bad(f"geometry: levels {levels!r} must be ascending floor heights holding 0")
         levels = [0]
     ground = levels.index(0)
+    if "ground" in model:
+        g = model["ground"]
+        if not _num(g) or not (g == 0 or GROUND[0] <= g <= GROUND[1]):
+            bad(f"geometry: ground {g!r} is not 0 or {GROUND[0]} to {GROUND[1]}")
     if "ceilings" in model:
         cs = model["ceilings"]
         if not (isinstance(cs, list) and len(cs) == len(levels) and all(_num(c) for c in cs)):
@@ -963,6 +1052,17 @@ def validate(layers):
                 bad(
                     f"{where}.openings[{j}]: glass is a door's strip, wider than 0 and at least 0.2 "
                     "inside the opening on each side, at glass_c if given"
+                )
+            if "panes" in o and not _panes_ok(o):
+                bad(
+                    f"{where}.openings[{j}]: panes is a window's or glass door's v and h bars, each "
+                    f"at most {PANE_BARS} ascending shares between 0 and 1"
+                )
+            if "sidelights" in o and not _sidelights_ok(o):
+                bad(
+                    f"{where}.openings[{j}]: sidelights is a door's [{{end a or b, w}}], one at each "
+                    f"end at most, its leaf at least {DOOR_LEAF_MIN} wide and without glass, hinge, "
+                    "swing or open"
                 )
             if ("hinge" in o or "swing" in o or "open" in o) and not _door_swing_ok(o, w):
                 bad(
