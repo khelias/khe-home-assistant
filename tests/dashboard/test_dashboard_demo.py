@@ -301,12 +301,16 @@ class DemoEnglish(unittest.TestCase):
             self.assertEqual(states[target]["state"], m["map"][states[m["from"]]["state"]])
 
     def test_a_modes_option_is_the_english_state_word_of_its_select(self):
-        (light,) = [c for c in cards(CONFIG_EN) if c.get("modes_entity")]
+        lights = [c for c in cards(CONFIG_EN) if c.get("modes_entity")]
         states = STATES_EN["states"]
-        options = states[light["modes_entity"]]["attributes"]["options"]
-        self.assertEqual([m["option"] for m in light["modes"]], ["Warm", "White"])
-        self.assertEqual([m["option"] for m in light["modes"]], options)
-        self.assertEqual([m["name"] for m in light["modes"]], ["Warm", "White"])
+        for light in lights:
+            options = states[light["modes_entity"]]["attributes"]["options"]
+            self.assertEqual([m["option"] for m in light["modes"]], options)
+            self.assertEqual([m["name"] for m in light["modes"]], options)
+        self.assertEqual(
+            {tuple(m["option"] for m in light["modes"]) for light in lights},
+            {("Warm", "White"), ("Cosy", "Warm", "White", "Cool")},
+        )
 
     def test_costs_take_a_decimal_point(self):
         a = STATES_EN["states"][dd.CATALOGUE["sensor.maja_sel_kuul"]["id"]]["attributes"]

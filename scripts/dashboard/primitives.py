@@ -146,21 +146,37 @@ def cover_button(name, state, service):
     return {"name": name, "state": state, "tap_action": roof_action(service)}
 
 
-def pergola_light_tile(name, view=None, **kw):
-    """The pergola light as a wide A3 tile: the icon toggles it, the slider sets its brightness and
-    the sheet shows when it was on, linking to `view` when it has one."""
+def light_tile(entity, name, label, view=None, **kw):
+    """A light as a wide A3 tile: the icon toggles it, the slider sets its brightness and the sheet
+    shows when it was on, linking to `view` when it has one."""
     return wide(
         tile(
-            E.PERGOLA_LIGHT,
+            entity,
             name,
             icon="bulb",
             color="yellow",
             icon_tap_action={"action": "toggle"},
-            icon_label="Pergola valgus sisse või välja",
+            icon_label=label,
             slider={"attribute": "brightness"},
             history={**ONOFF, "view": view} if view else dict(ONOFF),
             **kw,
         )
+    )
+
+
+def pergola_light_tile(name, view=None, **kw):
+    return light_tile(E.PERGOLA_LIGHT, name, "Pergola valgus sisse või välja", view, **kw)
+
+
+def tv_light_tile(view=None):
+    """The TV-wall light as a wide A3 tile with its tone."""
+    return light_tile(
+        E.TV_LIGHT,
+        "Teleri valgus",
+        "Teleri valgus sisse või välja",
+        view,
+        modes_entity=E.TV_TONE,
+        modes=[{"name": t, "option": t} for t in E.TV_TONES],
     )
 
 

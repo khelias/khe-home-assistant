@@ -85,6 +85,12 @@ maps the Matter remote's two buttons to the TV-wall bulbs: one press on or
 off, two for a colder or warmer white, hold for dimming. Whether presses arrive
 in time is not proven yet, and the package says what a late one does.
 
+**TV-wall light on the dashboard (since 2026-12-02).**
+`config/packages/teleri_valgus.yaml` groups the four bulbs as
+`light.teleri_valgus` and puts their white tone in the template select
+`select.teleri_valguse_toon` (four tones, the remote's). Kodu's first control and
+Teler show both on one tile.
+
 **Pergola via Tuya Local (since 2026-09-20).** The two motorised pergolas are
 Tuya WiFi devices (protocol 3.5). Tuya's cloud only declares three datapoints
 for them, so the built-in Tuya integration can offer nothing but a door

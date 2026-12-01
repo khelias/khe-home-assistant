@@ -1,16 +1,19 @@
 """Tests of the A3 front page (Kodu: entities, actions, sheets and responsive layouts)."""
 
+import re
 import unittest
 
 from helpers import (
     HOUSE,
     MODEL,
     PEOPLE,
+    ROOT,
     card_actions,
     ids,
     links,
     narrow_matches,
     screens,
+    tiles_of,
     unscreened,
     walk,
     without_sheets,
@@ -39,6 +42,8 @@ class FirstPage(unittest.TestCase):
             D.MONTH,
             D.ROOF,
             D.PERGOLA_LIGHT,
+            D.TV_LIGHT,
+            D.TV_TONE,
             D.MODE,
             D.MODE_LABEL,
             D.DHW,
@@ -130,6 +135,24 @@ class Actions(unittest.TestCase):
         (light,) = [c for c in walk(VIEW) if c.get("entity") == D.PERGOLA_LIGHT]
         self.assertEqual(light["icon_tap_action"], {"action": "toggle"})
         self.assertIn("slider", light)
+
+    def test_the_tv_light_leads_the_controls_and_sets_the_same_tones_as_its_select(self):
+        (light,) = tiles_of(VIEW, D.TV_LIGHT)
+        (controls,) = [s for s in VIEW["sections"] if light in s["cards"]]
+        self.assertEqual(controls["cards"].index(light), 1, "first under the heading")
+        self.assertEqual(light["icon_tap_action"], {"action": "toggle"})
+        self.assertIn("slider", light)
+        self.assertEqual(light["modes_entity"], D.TV_TONE)
+        names = [m["option"] for m in light["modes"]]
+        yaml = (ROOT / "config/packages/teleri_valgus.yaml").read_text()
+        (options,) = re.findall(r"^\s+options: .*$", yaml, re.MULTILINE)
+        self.assertEqual(re.findall(r"'(\w+)'", options), names)
+        remote = (ROOT / "config/packages/telerisein_pult.yaml").read_text()
+        (steps,) = re.findall(r"set tones = \[([\d, ]+)\]", remote)
+        tones = list(zip(names, steps.split(", "), strict=True))
+        pairs = re.findall(r"'(\w+)': (\d+)", yaml)
+        self.assertEqual(pairs, tones * 2, "the state's and the action's map")
+        self.assertEqual(light["history"]["view"], "/lovelace/teler")
 
     def test_every_sheet_names_its_source(self):
         for c in walk(VIEW):

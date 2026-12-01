@@ -1,0 +1,39 @@
+# The four KAJPLATS bulbs on the TV wall (Matter over Thread) as one light, and
+# their white tone as a select for the dashboard. The bulbs keep the tone they
+# had; choosing one while they are off lights them all. The remote
+# (telerisein_pult.yaml) commands the bulbs itself and steps the same tones.
+light:
+  - platform: group
+    name: "Teleri valgus"
+    unique_id: teleri_valgus
+    entities:
+      - light.kajplats_gu10_ws_575lm
+      - light.kajplats_gu10_ws_575lm_2
+      - light.kajplats_gu10_ws_575lm_3
+      - light.kajplats_gu10_ws_575lm_4
+
+template:
+  - select:
+      - name: "Teleri valguse toon"
+        unique_id: teleri_valguse_toon
+        availability: "{{ has_value('light.teleri_valgus') }}"
+        options: "{{ ['Hubane', 'Soe', 'Valge', 'Külm'] }}"
+        # A tone is marked when every lit bulb is within 100 K of it (they round
+        # it to mireds), else none, so that each button still acts: the card
+        # sends nothing for the marked one.
+        state: >-
+          {% set tones = {'Hubane': 2202, 'Soe': 2700, 'Valge': 4000, 'Külm': 6500} %}
+          {% set lit = expand('light.teleri_valgus') | selectattr('state', 'eq', 'on')
+             | map(attribute='attributes.color_temp_kelvin') | select('number') | list %}
+          {{ none if not lit else tones.items() | selectattr(1, 'gt', lit | max - 100)
+             | selectattr(1, 'lt', lit | min + 100) | map(attribute=0) | first | default(none) }}
+        # The bulbs already lit, or all of them when none is, as a tone lights them.
+        select_option:
+          - action: light.turn_on
+            target:
+              entity_id: >-
+                {{ expand('light.teleri_valgus') | selectattr('state', 'eq', 'on')
+                   | map(attribute='entity_id') | list or 'light.teleri_valgus' }}
+            data:
+              color_temp_kelvin: >-
+                {{ {'Hubane': 2202, 'Soe': 2700, 'Valge': 4000, 'Külm': 6500}[option] }}

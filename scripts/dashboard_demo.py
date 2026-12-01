@@ -205,6 +205,8 @@ entry(
 )
 entry("cover.pergola_vasak", "cover.demo_roof_left", "closed", "Katus vasak", device_class="awning")
 entry(dc.PERGOLA_LIGHT, "light.test_pergola", "off", "Pergola valgus")
+entry(dc.TV_LIGHT, "light.demo_tv_light", "on", "Teleri valgus", brightness=102)
+entry(dc.TV_TONE, "select.demo_tv_tone", dc.TV_TONES[0], "Toon", options=dc.TV_TONES)
 entry("light.pergola_parem_valgustus", "light.demo_light_right", "off", "Valgus parem")
 entry("light.pergola_vasak_valgustus", "light.demo_light_left", "off", "Valgus vasak")
 entry(
@@ -1012,6 +1014,7 @@ def demo_recorder():
         ids[dc.RAIN_NOW]: {"kind": "rain", "showers": [[13, 15, 0.6], [4, 5, 0.3]]},
         ids[dc.RAIN_2H]: {"kind": "ahead", "of": ids[dc.RAIN_NOW], "hours": 2},
         ids[dc.PERGOLA_LIGHT]: {"kind": "duty", "on": [[17, 23]], "states": ["off", "on"]},
+        ids[dc.TV_LIGHT]: {"kind": "duty", "on": [[19, 23]], "states": ["off", "on"]},
         ids[dc.TV]: {"kind": "duty", "on": [[7, 8], [19, 22]], "states": ["off", "playing"]},
         ids[dc.MODE]: {"kind": "duty", "on": [[18, 19]], "states": ["normal", "kitchen"]},
         # each app's hours, drawn from the TV's duty hours above (ADR-017)

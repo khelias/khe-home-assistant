@@ -18,6 +18,8 @@ class Teler(unittest.TestCase):
             D.TV_APP,
             D.TV_SESSIONS,
             D.TV_YESTERDAY,
+            D.TV_LIGHT,
+            D.TV_TONE,
             *{e for _, e, _, _ in D.TV_APPS},
             *{w["entity"] for w in D.tv_week["entities"]},
         }

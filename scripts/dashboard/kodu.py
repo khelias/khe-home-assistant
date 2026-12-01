@@ -26,6 +26,7 @@ from .primitives import (
     screened,
     section,
     tile,
+    tv_light_tile,
     value,
     vent_tile,
     wide,
@@ -146,6 +147,7 @@ def kodu(h, model):
     )
     controls = [
         heading("Juhtimine"),
+        tv_light_tile("/lovelace/teler"),
         wide(
             tile(
                 E.ROOF,

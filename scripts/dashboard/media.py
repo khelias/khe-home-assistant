@@ -1,7 +1,7 @@
 """Teler view in A3's look (ADR-007, ADR-017)."""
 
 from . import entities as E
-from .primitives import BACKGROUND, card, heading, section
+from .primitives import BACKGROUND, card, heading, section, tv_light_tile
 
 
 def _profile_action(i, name):
@@ -16,8 +16,8 @@ def _profile_action(i, name):
 
 
 def teler(h):
-    """Teler: what is on now with the TV's controls, today's watch time by app, today's sessions
-    and the week stacked by app."""
+    """Teler: what is on now with the TV's controls, the TV-wall light, today's watch time by app,
+    today's sessions and the week stacked by app."""
     remote = {"action": "more-info", "entity": E.TV}
     off = {
         "action": "perform-action",
@@ -67,6 +67,7 @@ def teler(h):
                         ],
                         grid_options={"columns": "full"},
                     ),
+                    tv_light_tile(),
                     heading("Täna"),
                     card(
                         "usage-card",
