@@ -36,3 +36,11 @@ test('cards/khe-cards.js exports only defined values', () => {
   assert.equal(typeof cards.KHE_CARDS_VERSION, 'number');
   assert.ok(cards.KHE_CARDS_VERSION >= 29);
 });
+
+// a size container is laid out before its contents, so in WebKit a redraw shortens the page for a
+// moment and the scroll position jumps
+test('no card is a size container', () => {
+  for (const f of readdirSync(PARTS_DIR).filter(f => f.endsWith('.js'))) {
+    assert.doesNotMatch(readFileSync(new URL(f, PARTS_DIR), 'utf8'), /\bcontainer(-type|-name)?\s*:|@container\b/, f);
+  }
+});

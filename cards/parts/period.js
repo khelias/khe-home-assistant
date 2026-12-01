@@ -172,7 +172,9 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
   // the three numbers under the bars: [{ k, v, l }]
   function periodStats(slots, unit, period, kind, tz, lang = 'et') {
     const w = words(lang), k = FIELD[unit], x = SCALE[unit], own = slots.filter(s => s.whole[k]);
-    const text = v => withUnit(fmtN(v * x, decimals(unit, period === 'hour'), lang), unit === 'cents' ? '' : w.unitNames[unit]);
+    // a month's kWh without decimals: "1234,5 kWh" takes a second line on the phone
+    const dec = unit === 'kwh' && period === 'month' ? 0 : decimals(unit, period === 'hour');
+    const text = v => withUnit(fmtN(v * x, dec, lang), unit === 'cents' ? '' : w.unitNames[unit]);
     const pick = (name, f, best) => {
       const list = own.filter(s => s[f] !== null), s = list.length ? list.reduce((a, b) => (best(b[f], a[f]) ? b : a)) : null;
       return { k: name, v: s ? text(s[f]) : '–', l: s ? slotName(s, period, kind, tz, lang) : '' };
@@ -459,7 +461,7 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
     _html(states) {
       const c = this._config, L = this._lang, w = this._w, tz = tzOf(this._hass), now = Date.now(), span = this._span(now), { unit } = explore.get();
       this._actions = new Map();
-      const shell = body => `<div class="glass box"><h2>${esc(w.whoTook(periodTitle(span, now, tz, L)))}</h2>${body}</div>`;
+      const shell = (body, note = '') => `<div class="glass box"><h2>${esc(w.whoTook(periodTitle(span, now, tz, L)))}</h2><span class="sub">${esc(note) || '&nbsp;'}</span>${body}</div>`;
       // the rows keep their place while they load: the bar and as many rows as a split has
       const n = c.parts.filter(p => !p.hide_zero).length + 1;
       const say = t => shell(`<span class="bar off" aria-hidden="true"></span><span class="sub msg" role="status" style="min-height:${n * 53 - 2}px">${esc(t)}</span>`);
@@ -480,8 +482,7 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
         this._actions.set(`r${i}`, navigate(r.view));
         return `<button type="button" class="r press" data-k="r${i}" aria-label="${esc([name, v, share].filter(Boolean).join(', '))}">${body}</button>`;
       }).join('');
-      const note = splitNote(s, span, unit, tz, L);
-      return shell(`${note ? `<span class="sub">${esc(note)}</span>` : ''}<span class="bar${unit === 'cents' ? ' off' : ''}" aria-hidden="true">${bar}</span><span class="rows">${list}</span>`);
+      return shell(`<span class="bar${unit === 'cents' ? ' off' : ''}" aria-hidden="true">${bar}</span><span class="rows">${list}</span>`, splitNote(s, span, unit, tz, L));
     }
   }
 

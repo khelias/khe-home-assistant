@@ -484,6 +484,8 @@ test('period: the numbers under the bars, by unit and kind', () => {
   // the dearest hour over a month is the day's own maximum
   assert.equal(period(on('month', at(2026, 10, 1), 'cents'), NOW).view.stats[2].v, '30,0');
   assert.deepEqual(periodStats([], 'eur', 'day', 'month', TZ).map(s => s.v), ['–', '–', '–']);
+  const month = { t: at(2026, 11, 1), kwh: 1234.5, whole: { kwh: true } };
+  assert.equal(periodStats([month], 'kwh', 'month', 'year', TZ)[0].v, '1235 kWh');
 });
 
 test('period: the arrows end where the data and the clock do', () => {
@@ -828,4 +830,23 @@ test('period card: a period picked elsewhere brings it into view once, and only 
     globalThis.requestAnimationFrame = was.raf;
     if (was.window === undefined) delete globalThis.window; else globalThis.window = was.window;
   }
+});
+
+test('split card: its height holds while another period loads', async () => {
+  const c = await cardOf(SplitCard, { ...SPLIT, k: 'h' }, on('month'));
+  c.offsetHeight = 320;
+  explore.set({ day: at(2026, 10, 1) });
+  assert.equal(c._data, null);
+  assert.equal(c.style.minHeight, '320px');
+  await settle(); await settle();
+  assert.equal(c.style.minHeight, '');
+  const callWS = c.hass.callWS;
+  c._hass.callWS = async () => { throw new Error('no answer'); };
+  explore.set({ day: at(2026, 9, 1) });
+  assert.equal(c.style.minHeight, '320px');
+  await settle(); await settle();
+  assert.equal(c._data.error, true);
+  assert.equal(c.style.minHeight, '', 'the error does not keep the height');
+  c._hass.callWS = callWS;
+  leave(c);
 });

@@ -7,6 +7,7 @@ process.env.TZ = 'Europe/Tallinn';
 // as much of the DOM as a card needs to be built, connected and drawn
 globalThis.HTMLElement ??= class {
   isConnected = false;
+  style = {};
   fired = [];
   attachShadow() {
     const el = () => ({ textContent: '', innerHTML: '', dataset: {}, querySelector: () => null, querySelectorAll: () => [] });

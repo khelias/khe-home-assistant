@@ -74,7 +74,6 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   .chip .v{color:var(--muted)}
   .chip.warn{color:var(--high)}
   .chip.warn .v{color:var(--high)}
-  @container (min-width:420px){.sentence{font-size:24px}.chip .t{font-size:14px}}
   `;
     _watched() {
       const c = this._config;
@@ -121,7 +120,6 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   .box .v{font-weight:600}
   .tomorrow-line{margin:10px 0 0;font-size:14px;color:var(--ink2)}
   .empty{margin:0;color:var(--muted)}
-  @container (min-width:420px){.num{font-size:52px}.bars{height:110px;gap:3px}.boxes{font-size:15px}}
   `;
     static get a3css() { return PRICE_A3_CSS; }
     _check(c) { if (!c.level || !c.forecast) throw new Error('khe-price-card: level and forecast are required'); }

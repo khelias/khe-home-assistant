@@ -2,8 +2,10 @@
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
 export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, tzOf, hourKeyOf, minuteKeyOf, fetchShared, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, Sheet } = {}) {
+  // No container-type here: WebKit lays a size container out before its contents, so each redraw of
+  // a card made the page shorter for a moment and the reader's scroll position jumped.
   const BASE_CSS = `
-  :host{display:block;container-type:inline-size;color:var(--ink);font-family:inherit}
+  :host{display:flow-root;color:var(--ink);font-family:inherit}
   :host([hidden]){display:none}
   ha-card{display:block;height:100%;box-sizing:border-box;background:transparent;border:none;box-shadow:none;border-radius:0;color:inherit;
     --ha-card-background:transparent;--ha-card-border-width:0;--ha-card-box-shadow:none}
@@ -153,9 +155,17 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
     }
     get hass() { return this._hass; }
     _draw() {
-      if (this._data && this._data.key !== this._dataKey()) { this._data = null; this._loadedFor = null; this._retryAt = 0; }
+      if (this._data && this._data.key !== this._dataKey()) {
+        // keep the height while the next data loads: a page that gets shorter moves its reader
+        if (this.offsetHeight) this.style.minHeight = `${this.offsetHeight}px`;
+        this._data = null; this._loadedFor = null; this._retryAt = 0;
+      }
       this._ensure();
+      this._show();
+    }
+    _show() {
       super._draw();
+      if (this._data) this.style.minHeight = '';
     }
     _ensure() {
       if (!this._hass || !this._config || !this.isConnected) return;
@@ -183,7 +193,7 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
             again.unref?.();
           }
           else LOADED.set(this._key, { data: d, loadedFor: load });
-          super._draw();
+          this._show();
         });
     }
     // each history entity's off-to-on changes in ms, the loaded ones and the live ones since; null
