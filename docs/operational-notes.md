@@ -80,6 +80,12 @@ and `sensor.u6_lr_kliendid` are disabled by default and were enabled by hand
 in the entity registry; re-adding the integration needs that again, or the
 "Võrk" tiles show "Entity not found".
 
+**TV-wall remote (since 2026-12-01).** `config/packages/telerisein_pult.yaml`
+maps the Matter remote's two buttons to the TV-wall bulbs: one press on or
+off, two full or 5 %, hold for dimming. The remote sleeps and has been seen
+delivering presses minutes late in one batch, so the newest press wins and a
+press that comes back with the entity after an outage is ignored.
+
 **Pergola via Tuya Local (since 2026-09-20).** The two motorised pergolas are
 Tuya WiFi devices (protocol 3.5). Tuya's cloud only declares three datapoints
 for them, so the built-in Tuya integration can offer nothing but a door
