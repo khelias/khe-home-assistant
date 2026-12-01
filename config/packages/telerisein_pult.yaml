@@ -1,73 +1,71 @@
 # The IKEA BILRESA remote (Matter over Thread) and the four TV-wall bulbs. The
 # remote has no direct binding to them: a press reaches HA as an event entity
 # and the automation acts on it, so it works only while HA, the Matter server
-# and the Thread border router do. The remote sleeps between presses and may
-# deliver several at once, minutes late: the newest press wins.
+# and the Thread border router do.
 #
-# An event entity comes back from "unavailable" with its last press, so only a
-# press younger than 10 s counts.
+# Presses may arrive late and several at once. Home Assistant knows only the
+# arrival time, so a late one still acts; of a batch, the newest wins. An
+# event entity comes back from "unavailable", and after an HA restart, with its
+# last press; the age condition keeps one older than 10 s from acting again.
 automation:
   - alias: "Telerisein: pult"
     id: telerisein_remote
     mode: restart
     triggers:
       - trigger: state
-        entity_id: event.bilresa_dual_button_nupp_1
+        entity_id:
+          - event.bilresa_dual_button_nupp_1
+          - event.bilresa_dual_button_nupp_2
         not_to: [unavailable, unknown]
-        id: up
-      - trigger: state
-        entity_id: event.bilresa_dual_button_nupp_2
-        not_to: [unavailable, unknown]
-        id: down
     conditions: >-
-      {{ now() - (trigger.to_state.state | as_datetime) < timedelta(seconds=10) }}
+      {{ trigger.to_state is not none
+         and now() - (trigger.to_state.state | as_datetime) < timedelta(seconds=10) }}
     actions:
       - variables:
           press: "{{ trigger.to_state.attributes.event_type }}"
+          up: "{{ trigger.entity_id == 'event.bilresa_dual_button_nupp_1' }}"
+          bulbs: &bulbs
+            - light.kajplats_gu10_ws_575lm
+            - light.kajplats_gu10_ws_575lm_2
+            - light.kajplats_gu10_ws_575lm_3
+            - light.kajplats_gu10_ws_575lm_4
+          level: "{{ bulbs | map('state_attr', 'brightness') | map('int', 0) | max }}"
+          kelvin: "{{ bulbs | map('state_attr', 'color_temp_kelvin') | map('int', 0) | max }}"
       - choose:
-          # Single: on at the brightness the bulbs had. Double: full.
-          - conditions: "{{ trigger.id == 'up' and press == 'multi_press_1' }}"
+          # Single: on at the brightness the bulbs had, or off.
+          - conditions: "{{ press == 'multi_press_1' }}"
             sequence:
-              - action: light.turn_on
+              - action: "light.turn_{{ 'on' if up else 'off' }}"
                 target: &lights
-                  entity_id:
-                    - light.kajplats_gu10_ws_575lm
-                    - light.kajplats_gu10_ws_575lm_2
-                    - light.kajplats_gu10_ws_575lm_3
-                    - light.kajplats_gu10_ws_575lm_4
-          - conditions: "{{ trigger.id == 'up' and press == 'multi_press_2' }}"
+                  entity_id: *bulbs
+          # Double: one white tone colder or warmer, only while lit. The
+          # bulbs report a tone rounded to mireds, hence the margin.
+          - conditions: "{{ press == 'multi_press_2' and level > 0 }}"
             sequence:
               - action: light.turn_on
-                target: *lights
+                target:
+                  entity_id: "{{ bulbs | select('is_state', 'on') | list }}"
                 data:
-                  brightness_pct: 100
-          # Single: off. Double: the night light's 5 %.
-          - conditions: "{{ trigger.id == 'down' and press == 'multi_press_1' }}"
+                  color_temp_kelvin: >-
+                    {% set tones = [2202, 2700, 4000, 6500] %}
+                    {{ tones | select('gt', kelvin + 50) | first | default(tones | last) if up
+                       else tones | select('lt', kelvin - 50) | list | last | default(tones | first) }}
+          # Hold: one level for all four, in steps of about 8 % (at least one),
+          # until the end of the range, the release (it restarts the run) or the remote
+          # dropping out (its event_type is then gone).
+          - conditions: "{{ press == 'long_press' and (up or level > 0) }}"
             sequence:
-              - action: light.turn_off
-                target: *lights
-          - conditions: "{{ trigger.id == 'down' and press == 'multi_press_2' }}"
-            sequence:
-              - action: light.turn_on
-                target: *lights
-                data:
-                  brightness_pct: 5
-          # Hold: one level for all four, in steps. The release, like any other
-          # press, restarts the automation and so ends the loop.
-          - conditions: >-
-              {{ press == 'long_press'
-                 and (trigger.id == 'up' or is_state('light.kajplats_gu10_ws_575lm', 'on')) }}
-            sequence:
-              - variables:
-                  start: "{{ (state_attr('light.kajplats_gu10_ws_575lm', 'brightness') | int(0) / 2.55) | round(0) | int }}"
               - repeat:
-                  count: 12
+                  while: >-
+                    {{ (repeat.index - 1) * 20 < [255 - level if up else level, 1] | max
+                       and state_attr(trigger.entity_id, 'event_type') == 'long_press' }}
                   sequence:
                     - action: light.turn_on
                       continue_on_error: true
                       target: *lights
                       data:
-                        brightness_pct: >-
-                          {{ [2, [100, start + (8 if trigger.id == 'up' else -8) * repeat.index] | min] | max }}
+                        brightness: >-
+                          {{ [[level, 5] | min,
+                              [255, level + (20 if up else -20) * repeat.index] | min] | max }}
                     - delay:
                         milliseconds: 350

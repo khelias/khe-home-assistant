@@ -82,9 +82,8 @@ in the entity registry; re-adding the integration needs that again, or the
 
 **TV-wall remote (since 2026-12-01).** `config/packages/telerisein_pult.yaml`
 maps the Matter remote's two buttons to the TV-wall bulbs: one press on or
-off, two full or 5 %, hold for dimming. The remote sleeps and has been seen
-delivering presses minutes late in one batch, so the newest press wins and a
-press that comes back with the entity after an outage is ignored.
+off, two for a colder or warmer white, hold for dimming. Whether presses arrive
+in time is not proven yet, and the package says what a late one does.
 
 **Pergola via Tuya Local (since 2026-09-20).** The two motorised pergolas are
 Tuya WiFi devices (protocol 3.5). Tuya's cloud only declares three datapoints
