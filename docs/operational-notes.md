@@ -192,15 +192,16 @@ with `?v=${KHE_CARDS_VERSION}` and retry):
 `custom:khe-status-card`, with `style: a3` on the first three
 ([ADR-005](decisions/005-a3-glass-cards-history-sheet.md)), and for Energia
 `custom:khe-month-card`
-([ADR-008](decisions/008-a3-page-cards-read-statistics.md)),
-`custom:khe-period-card` and `custom:khe-split-card`
+([ADR-008](decisions/008-a3-page-cards-read-statistics.md)), for Energia,
+Soojuspump and Ventilatsioon the cards on one shared period,
+`custom:khe-period-card`, `custom:khe-span-card`, `custom:khe-split-card`,
+`custom:khe-trend-card` and `custom:khe-payback-card`
 ([ADR-020](decisions/020-energia-one-period-and-one-unit.md)), and for
 Soojuspump `custom:khe-reading-card`
 ([ADR-011](decisions/011-a3-hourly-lines-and-a-written-setpoint.md)), which
-Ventilatsioon uses too with any unit, a meter and three cells, beside a days
-card with an overlay series and a ratio headline; a reading card's big value
-opens its history sheet as its cells do, and a days card's headline opens
-its series' sheet over 30 days, 90 days and 12 months
+Ventilatsioon uses too with any unit, a meter and three cells; its big value
+opens its history sheet as its cells do, and a days card's headline can open
+its series' sheet over 30 days, 90 days and 12 months, which no card does now
 ([ADR-013](decisions/013-days-cards-open-a-long-range-sheet.md)), and for
 Pergola `custom:khe-forecast-card`, the weather entity's hourly forecast
 read through `weather.get_forecasts`
@@ -317,8 +318,7 @@ behind every value and device. It replaced the Bubble Card trial of
 - **The sheet's data:** `recorder/statistics_during_period` for entities with
   long-term statistics (5-minute, hourly and daily means for 24 h, 7 and
   30 days; hourly and daily `change` for energy counters), and `history/history_during_period` with the
-  minimal response for the rest, including the heating water's temperature,
-  which keeps no statistics. Empty statistics fall back to history. The
+  minimal response for the rest, which keeps no statistics. Empty statistics fall back to history. The
   recorder keeps 30 days. The price sheet shows the 48-hour forecast; it is
   not recorded, so it has no ranges.
 - **The days sheet** ([ADR-013](decisions/013-days-cards-open-a-long-range-sheet.md)):
@@ -330,8 +330,8 @@ behind every value and device. It replaced the Bubble Card trial of
   and its `more` is the entity "Rohkem" opens, since an `estfeed:`
   statistic has no state. Long-term statistics are not purged, but they
   start in the summer of 2026 (the price in July, consumption and cost in
-  August, the boiler and the recovered heat in September), so 12 months
-  shows 4 to 6 bars at the end of 2026.
+  August, the boiler and the recovered heat in September). No card opens
+  this sheet since ADR-020: the period cards cover the same days.
 - **Limits:** the pergola roof is a group without position and its state
   is `unknown`, so its tiles show no state, no command shows pressed and a
   tap opens more-info, not a sheet.
@@ -339,12 +339,13 @@ behind every value and device. It replaced the Bubble Card trial of
   and the light's, ventilation's and TV's sheets into Pergola, Ventilatsioon
   and Teler.
 - **HA bump check:** besides the actions above, open a value's sheet and
-  switch it to 7 and 30 days, and a days card's headline to 12 months
-  (the `month` period): the two WebSocket commands and the
+  switch it to 7 and 30 days: the two WebSocket commands and the
   `background` handling (`hui-view-background.ts`) can change with the
   frontend. Open Energia too: step Päev, Nädal, Kuu and Aasta in each unit
   (the hour, day and month periods of the same command), and compare a
-  finished month's kWh with the month card's table.
+  finished month's kWh with the month card's table. On Soojuspump and
+  Ventilatsioon step Päev, Nädal, Kuu and Aasta too; a finished month's
+  boiler kWh is Daikin's own.
   On Soojuspump tap the shift once up and once back and see the unit take
   each (one `number.set_value` per settled change).
   On a wide screen check that the hero still stretches beside Elekter: it
@@ -382,28 +383,37 @@ behind every value and device. It replaced the Bubble Card trial of
   page only. Estfeed arrives hours late (about five on 2026-11-12): the end
   of its last hour with data is the cutoff, slots past it are lighter and out
   of the numbers, and the month's pace counts to it. The split reads hourly
-  statistics of `boiler_energy_today` (the month sensor's statistics count
-  Daikin's false readings as use; it reports whole kWh, so its euros carry
-  "~"), `ventilatsioon_sel_kuul` and `jarelkute_sel_kuul`, each hour at its own
-  price; a year reads the house's total by the month. Where the statistics
+  statistics of `boiler_energy_month` (below), `ventilatsioon_sel_kuul` and
+  `jarelkute_sel_kuul`, each hour at its own price; a year reads the house's total by the month. Where the statistics
   begin is `SINCE` in `entities.py`.
 - **Soojuspump** ([ADR-011](decisions/011-a3-hourly-lines-and-a-written-setpoint.md)):
   the chips card's `status` line (ok only while the heating switch is on
-  and both Daikin faults read `off`, the faults as chips under it), then two
-  reading cards: the utility-room panel's and the boiler water's 48 hourly
-  means (the line ends at the live state; the boiler's has the 45° floor),
-  the leaving water and the pump's outdoor sensor as cells whose sheets fall
-  back to history (neither keeps statistics), and the shift as a stepper that
-  writes once its taps settle. Kodu's two boost tiles sit full width under
-  Soe vesi. The days card shows `boiler_energy_today`'s daily `change` for
-  16 days, today lighter and out of the average, with Täna, Sel kuul (its
-  share of `maja_sel_kuul`) and last month as cells. Under Hinnajuhtimine sit
+  and both Daikin faults read `off`, the faults as chips under it), then now:
+  the utility-room panel's temperature with the leaving water and the pump's
+  outdoor sensor as cells (`pealevoolu_temperatuur` and
+  `daikini_valistemperatuur`, the ones that keep statistics) and the shift as
+  a stepper that writes once its taps settle, and the boiler water with its
+  target and Kodu's two boost tiles. Then the span card, whose period the rest
+  follows ([ADR-020](decisions/020-energia-one-period-and-one-unit.md)): the
+  room, the heating water with outdoors and the boiler water as trends, and
+  the boiler's electricity in the unit the electricity cards share, with its
+  share of the house. Under Hinnajuhtimine sit
   the shadow heating plan tile (`kutte_soovitatav_nihe` with its `pohjus`
   attribute) and the opt-in DHW price control switch (`boileri_hinnajuhtimine`,
   showing `boileri_soovitatav_siht` and its `reziim`, and opening its hourly
   history). Kodu's 24-month boiler chart is not carried. The settings subview
   is still Kodu's, with the DHW price control and shadow-plan notification
   switches added under Hinnajuhtimine.
+- **The boiler's counter:** `boiler_energy_month` reports whole kWh about
+  every two hours, resets with the month and now and then reads a false value
+  for a few hours. `boiler_energy_today` is worse: it resets at 02:01, so
+  22-24 lands on the next day. `monthCounterHours` (`cards/parts/core.js`)
+  reads the month counter's hourly `state`: a median of five takes the false
+  values out, except over the month's reset, and each step is spread over the
+  two hours before its row. Ticks may fall on odd hours (they did after the
+  2026-10 clock change), so no grid is assumed. The newest two rows are not
+  confirmed and are left out, so the boiler ends a few hours before now. For
+  a finished month the sum is what Daikin's own month attribute says.
 
 **DHW price control (`config/packages/heating_price.yaml`).** Opt-in behind
 `input_boolean.boileri_hinnajuhtimine` (starts `off`). While `on`,
@@ -422,15 +432,16 @@ stays shadow-only.
 - **Ventilatsioon:** the status line on the unit's power switch, its fault
   and warning as red chips and `status_flow_down` as a neutral chip while on
   (ECO lowers the airflow on an ordinary sauna evening, so it is a state,
-  not a fault); Kodu's mode tile with the mode by name and ECO; the room
-  air's humidity as 48 hourly means with supply, extract and outdoor as
-  cells; the unit's efficiency big with the filter as a meter (no change
-  threshold is known, so one neutral colour) and recovery (the W sensor
-  shown in kW), power and exchanger as cells. "Kas tasub end ära" draws 16
-  days of `total_recovered_energy`'s daily `change` with
-  `total_ahu_energy`'s in front, its headline the ratio of their complete-day
-  sums (the unit's electricity includes the afterheater, which ECO keeps at
-  zero). The schedule is not on the page: it runs only in auto mode, which
+  not a fault); Kodu's mode tile with the mode by name and ECO; now, the room
+  air's humidity with supply, extract and outdoor as cells, and the unit's
+  efficiency big with the filter as a meter (no change threshold is known, so
+  one neutral colour) and recovery (the W sensor shown in kW), power and
+  exchanger as cells. Under the span card, on the shared period (ADR-020): the
+  humidity and the three air temperatures as trends, "Kas tasub end ära" and
+  the filter. Kas tasub end ära is the heat `total_recovered_energy` counts,
+  net, for a kWh `ventilatsioon_sel_kuul` takes (Energia's own number), as
+  heat, electricity or euros at each hour's price, and the reheating
+  (`jarelkute_sel_kuul`) when it ran. The schedule is not on the page: it runs only in auto mode, which
   is off; it stays on the settings subview, still Kodu's.
 - **Pergola** ([ADR-014](decisions/014-a3-reads-the-weather-forecast-through-get-forecasts.md)):
   the status reads `sademed_praegu` as a number (`status.above`): above 0

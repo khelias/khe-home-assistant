@@ -249,11 +249,11 @@ test('a card is subscribed once while connected and not at all after', () => {
 // the period card and the split, on a small recorder of made-up hours: 1 kWh an hour at 0.10 €/kWh,
 // 2 kWh at 0.30 from 18 to 20
 const H = 3600e3;
-const { PeriodCard, SplitCard, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, splitRequests, splitRows, splitShown, splitNote } = cards;
+const { PeriodCard, SplitCard, periodRequests, periodSlots, periodHeadline, MEASURES, periodCompare, periodView, periodStats, periodMarkup, splitRequests, splitRows, splitShown, splitNote } = cards;
 const CONF = { consumption: 's:kwh', cost: 's:eur', price: 's:price', bands: [0.15, 0.25], since: SINCE, energy_path: '/energy' };
 const SPLIT = {
   ...CONF, parts: [
-    { name: 'Boiler', statistic: 'boiler', icon: 'flame', color: 'orange', view: '/a', approx: true },
+    { name: 'Boiler', statistic: 'boiler', kind: 'month_counter', icon: 'flame', color: 'orange', view: '/a' },
     { name: 'Ventilatsioon', statistic: 'vent', icon: 'vent', color: 'blue', view: '/b' },
     { name: 'Järelküte', statistic: 'heater', icon: 'thermometer', color: 'red', view: '/c', hide_zero: true }
   ]
@@ -263,10 +263,19 @@ const hourOf = t => Number(local.format(t));
 const dear = t => [18, 19].includes(hourOf(t));
 const HOURS = {
   's:kwh': t => (dear(t) ? 2 : 1), 's:price': t => (dear(t) ? 0.3 : 0.1), 's:eur': t => (dear(t) ? 0.6 : 0.1),
-  boiler: t => (hourOf(t) === 3 ? 0.5 : 0), vent: () => 0.1, heater: () => 0
+  boiler: t => ([0, 1].includes(new Date(t).getUTCHours()) ? 1 : 0), vent: () => 0.1, heater: () => 0
+};
+// what a month counter shows in the hour from t: the use since the month began, as it was at the last
+// two-hour tick, the month's last tick being the one at its end
+const monthOf = t => { const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t).split('-').map(Number); return at(y, m, 1); };
+const counter = (use, t, odd = 0) => {
+  const tick = Math.floor((t - odd * H) / (2 * H)) * 2 * H + odd * H;
+  let v = 0;
+  for (let h = monthOf(tick - 1); h < tick; h += H) v += use(h);
+  return Math.round(v);
 };
 // a statistic's rows from its first day to the end of its data, summed by the message's period
-function recorder({ now, kwh = now, eur = now, hours = HOURS, skip = () => false } = {}) {
+function recorder({ now, kwh = now, eur = now, hours = HOURS, skip = () => false, states = {} } = {}) {
   const first = id => at(...({ 's:price': [2026, 7, 13], 's:kwh': [2026, 8, 12], 's:eur': [2026, 8, 12] }[id] ?? [2026, 9, 13]));
   const last = id => ({ 's:kwh': kwh, 's:eur': eur, 's:price': Math.ceil(now / 864e5) * 864e5 + 864e5 }[id] ?? now);
   const edge = (t, period) => {
@@ -279,10 +288,11 @@ function recorder({ now, kwh = now, eur = now, hours = HOURS, skip = () => false
     for (let t = first(id); t + H <= last(id); t += H) {
       const s = edge(t, msg.period);
       if (s < Date.parse(msg.start_time) || s >= end || skip(id, t)) continue;
+      if (msg.types.includes('state')) { out.set(t, { start: t, state: (states[id] ?? (x => counter(hours[id], x)))(t) }); continue; }
       const v = (hours[id] ?? (() => 0))(t), r = out.get(s) || { start: s, change: 0, sum: 0, n: 0, max: -Infinity };
       out.set(s, { ...r, change: r.change + v, sum: r.sum + v, n: r.n + 1, max: Math.max(r.max, v) });
     }
-    return [id, [...out.values()].map(r => ({ start: r.start, change: r.change, mean: r.sum / r.n, max: r.max }))];
+    return [id, msg.types.includes('state') ? [...out.values()] : [...out.values()].map(r => ({ start: r.start, change: r.change, mean: r.sum / r.n, max: r.max }))];
   }).filter(([, rows]) => rows.length));
 }
 const load = (reqs, rec) => ({ res: Object.fromEntries(Object.entries(reqs).map(([k, msg]) => [k, rec(msg)])) });
@@ -374,23 +384,23 @@ test('period: with no hour in two days the newest slot is late, a finished perio
 test('period: two whole periods are compared whole, an unfinished one to the same slots', () => {
   const oct = period(on('month', at(2026, 10, 5), 'kwh'), NOW);
   const diff = total('s:kwh', at(2026, 10, 1), at(2026, 11, 1)) - total('s:kwh', at(2026, 9, 1), at(2026, 10, 1));
-  assert.equal(periodCompare(oct.slots, oct.before, 'kwh', 'month').same, false);
-  near(periodCompare(oct.slots, oct.before, 'kwh', 'month').v, diff);
+  assert.equal(periodCompare(oct.slots, oct.before, MEASURES.kwh, 'month').same, false);
+  near(periodCompare(oct.slots, oct.before, MEASURES.kwh, 'month').v, diff);
   assert.equal(oct.view.sub, `+${diff.toFixed(1).replace('.', ',')} kWh võrreldes eelmise kuuga`);
-  const nov = period(on('month', null, 'kwh'), NOW), cmp = periodCompare(nov.slots, nov.before, 'kwh', 'month');
+  const nov = period(on('month', null, 'kwh'), NOW), cmp = periodCompare(nov.slots, nov.before, MEASURES.kwh, 'month');
   assert.equal(cmp.same, true);
   near(cmp.v, 0);
   assert.equal(nov.view.sub, '0,0 kWh võrreldes eelmise kuu sama ajaga');
   // the same days of the month before, and no comparison when the first is not whole in both
   const gap = period(on('month', null, 'kwh'), NOW, { skip: (id, t) => id === 's:kwh' && t >= at(2026, 10, 1) && t < at(2026, 10, 2) });
-  assert.equal(periodCompare(gap.slots, gap.before, 'kwh', 'month'), null);
+  assert.equal(periodCompare(gap.slots, gap.before, MEASURES.kwh, 'month'), null);
   assert.equal(gap.view.sub, '');
 });
 
 test('period: a day missing inside the window is left out of both sides', () => {
   const gone = (id, t) => id === 's:kwh' && t >= at(2026, 10, 5) && t < at(2026, 10, 6);
   const nov = period(on('month', null, 'kwh'), NOW, { skip: gone, hours: { ...HOURS, 's:kwh': t => HOURS['s:kwh'](t) + (t >= at(2026, 11, 1) ? 1 : 0) } });
-  const cmp = periodCompare(nov.slots, nov.before, 'kwh', 'month');
+  const cmp = periodCompare(nov.slots, nov.before, MEASURES.kwh, 'month');
   assert.equal(cmp.same, true);
   near(cmp.v, 10 * 24);
   assert.equal(nov.view.sub, '+240,0 kWh võrreldes eelmise kuu sama ajaga');
@@ -428,14 +438,14 @@ test('period: the hour that comes twice is named by its start', () => {
 test('period: what starts before the data is never compared, and senti only like with like', () => {
   // September against a partial August, and August against a July without consumption
   const sep = period(on('month', at(2026, 9, 5), 'kwh'), NOW);
-  assert.equal(periodCompare(sep.slots, sep.before, 'kwh', 'month'), null);
+  assert.equal(periodCompare(sep.slots, sep.before, MEASURES.kwh, 'month'), null);
   const cents = period(on('month', at(2026, 9, 5), 'cents'), NOW);
   assert.equal(periodHeadline(cents.slots, 'cents').measure, 'paid');
-  assert.equal(periodCompare(cents.slots, cents.before, 'paid', 'month'), null);
+  assert.equal(periodCompare(cents.slots, cents.before, MEASURES.paid, 'month'), null);
   // two weeks before the consumption are compared by the price's mean
   const w = period(on('week', at(2026, 8, 5), 'cents'), NOW);
   assert.equal(periodHeadline(w.slots, 'cents').measure, 'price');
-  near(periodCompare(w.slots, w.before, 'price', 'week').v, 0);
+  near(periodCompare(w.slots, w.before, MEASURES.price, 'week').v, 0);
   assert.match(w.view.sub, /senti\/kWh võrreldes eelmise nädalaga$/);
 });
 
@@ -519,6 +529,103 @@ test('period: a screen reader gets the choice, the slot and the arrows by name',
   const lines = unit => periodMarkup(period(on('month', at(2026, 10, 1), unit), NOW).view, CONF, PAL, null, TZ).includes('stroke-opacity="0.55"');
   assert.deepEqual([lines('cents'), lines('eur')], [true, false]);
   assert.match(periodMarkup(view, CONF, PAL, null, TZ, 'en'), /aria-label="Previous month"/);
+});
+
+// a month counter's rows from a to b as the recorder gives them, with some of them false or missing
+const { monthCounterHours } = cards;
+const rowsOf = (use, a, b, { odd = 0, over = {}, gone = () => false } = {}) => {
+  const out = [];
+  for (let t = a; t < b; t += H) if (!gone(t)) out.push({ start: t, state: over[t] ?? counter(use, t, odd) });
+  return out;
+};
+const asked3 = (a, b) => [a - 3 * H, b + 4 * H];
+const within = (res, a, b) => res.rows.filter(r => r.start >= a && r.start + H <= b);
+const usedIn = (res, a, b) => within(res, a, b).reduce((x, r) => x + r.change, 0);
+const OCT = [at(2026, 10, 1), at(2026, 11, 1)], NOV = [at(2026, 11, 1), at(2026, 12, 1)];
+const night = t => ([0, 1].includes(new Date(t).getUTCHours()) ? 1.5 : 0);
+const useOf = (use, a, b) => { let v = 0; for (let t = a; t < b; t += H) v += use(t); return v; };
+const D10 = at(2026, 11, 10);
+
+test('month counter: its use is of the two hours before a tick', () => {
+  const res = monthCounterHours(rowsOf(night, ...asked3(D10, D10 + 24 * H)), TZ);
+  assert.deepEqual(within(res, D10, D10 + 24 * H), [{ start: D10 + 2 * H, change: 1.5 }, { start: D10 + 3 * H, change: 1.5 }]);
+  const late = t => ([22, 23].includes(hourOf(t)) ? 1 : 0), own = monthCounterHours(rowsOf(late, ...asked3(D10, D10 + 24 * H)), TZ);
+  assert.deepEqual(within(own, D10, D10 + 24 * H).map(r => r.start), [D10 + 22 * H, D10 + 23 * H], 'the evening is of its own day');
+  const odd = t => ([3, 4].includes(hourOf(t)) ? 1 : 0), o = monthCounterHours(rowsOf(odd, ...asked3(D10, D10 + 24 * H), { odd: 1 }), TZ);
+  assert.deepEqual(within(o, D10, D10 + 24 * H).map(r => r.start), [D10 + 3 * H, D10 + 4 * H], 'ticks on odd hours');
+});
+
+test('month counter: a false reading of an hour or two is nothing', () => {
+  const [a, b] = [D10, D10 + 24 * H], v = counter(night, D10 + 12 * H);
+  for (const x of [v + 40, v - 20, 0]) for (const n of [1, 2]) {
+    const over = Object.fromEntries([...Array(n)].map((_, i) => [D10 + (12 + i) * H, x]));
+    const res = monthCounterHours(rowsOf(night, ...asked3(a, b), { over }), TZ);
+    near(usedIn(res, a, b), 3, `${x} for ${n}`);
+    assert.ok(res.rows.every(r => r.change > 0));
+  }
+});
+
+test('month counter: a month is whole when it alone is asked for', () => {
+  for (const [a, b] of [OCT, NOV]) near(usedIn(monthCounterHours(rowsOf(night, ...asked3(a, b)), TZ), a, b), useOf(night, a, b));
+});
+
+test('month counter: it resets in the first hours of the 1st', () => {
+  const [a, b] = [at(2026, 10, 30), at(2026, 11, 3)];
+  // the first two hours of the month are used, and the last two of the month before
+  const use = t => ([0, 1, 22, 23].includes(hourOf(t)) ? 1 : 0);
+  const res = monthCounterHours(rowsOf(use, ...asked3(a, b)), TZ);
+  for (let d = a; d < b; d += 24 * H) near(usedIn(res, d, d + 24 * H), 4, iso(d));
+  assert.ok(res.rows.every(r => r.change > 0));
+});
+
+test('month counter: a reset to the value the month ended on is still one', () => {
+  // 2 kWh in all of November, and 2 in the first two hours of December
+  const use = t => ([at(2026, 11, 20), at(2026, 11, 20) + H, at(2026, 12, 1), at(2026, 12, 1) + H].includes(t) ? 1 : 0);
+  const [a, b] = [at(2026, 12, 1), at(2026, 12, 2)], rows = rowsOf(use, ...asked3(a, b));
+  assert.deepEqual([...new Set(rows.map(r => r.state))], [2]);
+  const res = monthCounterHours(rows, TZ);
+  near(usedIn(res, a, b), 2);
+  near(usedIn(res, a, a + 2 * H), 2);
+});
+
+test('month counter: a false reading just before the reset is not the reset', () => {
+  const a = at(2026, 11, 30) + 16 * H, vals = [40, 41, 41, 42, 42, 43, 43, 60, 44, 44, 0, 1, 1, 1, 2, 2, 3, 3];
+  const res = monthCounterHours(vals.map((state, i) => ({ start: a + i * H, state })), TZ);
+  near(usedIn(res, NOV[1], a + vals.length * H), 2, 'the new month has what its own counter says');
+  assert.ok(res.rows.every(r => r.change > 0 && r.change < 2));
+});
+
+test('month counter: a gap over the first day keeps the month\'s use', () => {
+  const [a, b] = [at(2026, 11, 29), at(2026, 12, 4)], gone = t => t >= NOV[1] - 3 * H && t < NOV[1] + 30 * H;
+  const res = monthCounterHours(rowsOf(night, ...asked3(a, b), { gone }), TZ);
+  near(usedIn(res, NOV[1], b), 9);
+  assert.ok(res.rows.every(r => r.change > 0));
+  // also where the month ended on less than the first row has
+  const few = t => (t < at(2026, 12, 1) ? 0 : night(t)), low = monthCounterHours(rowsOf(few, ...asked3(a, b), { gone }), TZ);
+  near(usedIn(low, NOV[1], b), 9);
+});
+
+test('month counter: the use of a gap is of the ticks in it', () => {
+  const gone = t => t >= D10 + H && t < D10 + 7 * H, [a, b] = [D10, D10 + 24 * H];
+  const res = monthCounterHours(rowsOf(night, ...asked3(a, b), { gone }), TZ);
+  near(usedIn(res, a, b), 3);
+  near(usedIn(res, D10, D10 + 8 * H), 3);
+  // of a missing afternoon with no use, nothing
+  const calm = monthCounterHours(rowsOf(night, ...asked3(a, b), { gone: t => t >= D10 + 12 * H && t < D10 + 18 * H }), TZ);
+  assert.deepEqual(within(calm, a, b).map(r => r.start), [D10 + 2 * H, D10 + 3 * H]);
+});
+
+test('month counter: the newest two rows are not known yet', () => {
+  const rows = rowsOf(night, D10 - 3 * H, D10 + 6 * H), res = monthCounterHours(rows, TZ);
+  // 00 to 05 are there, 04's tick is in the newest two
+  assert.equal(usedIn(res, D10, D10 + 6 * H), 0);
+  assert.ok(res.until <= D10 + 4 * H);
+  const spike = { ...rows.at(-1), state: 400 };
+  assert.equal(usedIn(monthCounterHours([...rows.slice(0, -2), spike, spike], TZ), D10, D10 + 6 * H), 0, 'nor is a false one drawn');
+  const later = monthCounterHours(rowsOf(night, D10 - 3 * H, D10 + 9 * H), TZ);
+  near(usedIn(later, D10, D10 + 6 * H), 3);
+  assert.ok(later.until >= D10 + 4 * H);
+  assert.deepEqual(monthCounterHours([], TZ), { rows: [], until: -Infinity });
 });
 
 // the card itself, on the test recorder, at the real clock
@@ -621,6 +728,26 @@ test('split: both units to the earlier counter\'s end, with a note where it is l
   assert.deepEqual([splitNote(r, s, 'kwh', TZ), splitNote(r, s, 'eur', TZ)], ['kuni 11.11 kell 05', '']);
 });
 
+test('split: the boiler\'s unconfirmed hours are in no row, and the card says so', () => {
+  const now = at(2026, 11, 12) + 12 * H, known = monthCounterHours(rowsOf(HOURS.boiler, at(2026, 11, 1), now), TZ).until;
+  assert.ok(known < now);
+  for (const kind of ['day', 'week', 'month', 'year']) {
+    const { s, rows: r } = split(on(kind), now), from = Math.max(s.start, at(2026, 9, 13));
+    assert.equal(r.cut, known, kind);
+    near(r.rows[0].kwh, total('boiler', from, known), kind);
+    near(r.rows.at(-1).kwh, total('s:kwh', from, known) - total('boiler', from, known) - 0.1 * ((known - from) / H), kind);
+    assert.match(splitNote(r, s, 'kwh', TZ), /kuni 12\.11|kuni kell/, kind);
+  }
+});
+
+test('split: a counter silent for days does not cut a year it cannot be cut at', () => {
+  const now = at(2026, 11, 12) + 12 * H, stop = at(2026, 11, 5);
+  const skip = (id, t) => id === 'boiler' && t >= stop;
+  assert.equal(split(on('year'), now, { skip }).rows.cut, now);
+  const none = split(on('year'), now, { skip: id => id === 'boiler' }).rows;
+  assert.deepEqual([none.cut, none.rows[0].kwh], [now, 0]);
+});
+
 test('split: a total below its parts never makes the rest negative or the shares pass 100', () => {
   const { rows: r } = split(on('day', at(2026, 10, 1)), NOW, { hours: { ...HOURS, 's:kwh': () => 0.05, 's:eur': () => 0.001 } });
   const rest = r.rows.at(-1);
@@ -632,7 +759,8 @@ test('split: a total below its parts never makes the rest negative or the shares
 test('split: the year is light, and the same as its hours', () => {
   const from = at(2026, 9, 13);
   for (const [why, rec] of [['live', {}], ['late', { kwh: NOW - 5 * H, eur: NOW - 9 * H }], ['cost ahead', { kwh: NOW - 9 * H }]]) {
-    const { reqs, rows: r } = split(on('year'), NOW, rec), cut = Math.min(rec.kwh ?? NOW, rec.eur ?? NOW);
+    const { reqs, rows: r } = split(on('year'), NOW, rec), known = monthCounterHours(rowsOf(HOURS.boiler, at(2026, 11, 1), NOW), TZ).until;
+    const cut = Math.min(rec.kwh ?? NOW, rec.eur ?? NOW, known);
     assert.deepEqual([reqs.head.statistic_ids, reqs.head.start_time, reqs.head.end_time], [['s:kwh', 's:eur'], iso(from), iso(at(2026, 10, 1))]);
     assert.deepEqual([reqs.months.period, reqs.hours.statistic_ids.includes('s:kwh')], ['month', false]);
     assert.equal(r.cut, cut, why);
@@ -672,22 +800,22 @@ test('split: an hour without price and cost is in no one\'s paid average', () =>
   const [vent, rest] = [r.rows.find(x => x.name === 'Ventilatsioon'), r.rows.at(-1)];
   near(vent.kwh, 2.4);
   near(vent.paid, (0.1 * (21 * 0.1 + 2 * 0.3)) / 2.3);
-  near(rest.paid, (0.9 * 21 * 0.1 + 1.9 * 2 * 0.3) / (0.9 * 21 + 1.9 * 2));
+  near(rest.paid, ((0.9 * 21 - 1) * 0.1 + 1.9 * 2 * 0.3) / (0.9 * 21 - 1 + 1.9 * 2));
 });
 
 test('split: what a row shows in each unit', () => {
-  const r = { kwh: 12.34, eur: 1.5, paid: 0.1215, share: { kwh: 40, eur: 30 }, approx: true };
+  const r = { kwh: 12.34, eur: 1.5, paid: 0.1215, share: { kwh: 40, eur: 30 } };
   assert.deepEqual(splitShown(r, 'kwh'), ['12,3 kWh', '40 %']);
-  assert.deepEqual(splitShown(r, 'eur'), ['~1,50 €', '30 %']);
-  assert.deepEqual(splitShown(r, 'cents'), ['~12,2', 'senti/kWh']);
-  assert.deepEqual(splitShown({ ...r, approx: false, kwh: 250 }, 'kwh', 'en'), ['250 kWh', '40 %']);
+  assert.deepEqual(splitShown(r, 'eur'), ['1,50 €', '30 %']);
+  assert.deepEqual(splitShown(r, 'cents'), ['12,2', 'senti/kWh']);
+  assert.deepEqual(splitShown({ ...r, kwh: 250 }, 'kwh', 'en'), ['250 kWh', '40 %']);
 });
 
 test('split card: it follows the period, links its rows and says when there is nothing', async () => {
   const conf = { ...SPLIT, fresh: 'binary_sensor.fresh' };
   const c = await cardOf(SplitCard, conf, on('month', at(2026, 10, 1), 'eur'));
   assert.match(html(c), /Kes võttis · oktoober 2026/);
-  assert.match(html(c), /aria-label="Boiler, ~[\d,]+ €, \d+ %"/);
+  assert.match(html(c), /aria-label="Boiler, [\d,]+ €, \d+ %"/);
   assert.match(html(c), /Ülejäänud maja/);
   press(c, 'r0');
   assert.equal(c.fired.length, 1);
@@ -782,12 +910,12 @@ test('split card: a late counter is named on the current period only', async t =
 test('split card: a year keeps the split, not its hours', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const sent = [], callWS = async msg => { sent.push(msg); return recorder({ now: NOW })(msg); };
-  const hours = () => sent.filter(m => m.period === 'hour' && m.statistic_ids.includes('boiler')).length;
+  const hours = () => sent.filter(m => m.period === 'hour' && (m.statistic_ids.includes('boiler') || m.statistic_ids.includes('vent'))).length;
   const open = async k => { const c = await cardOf(SplitCard, { ...SPLIT, k }, on('year'), { callWS }); leave(c); return c; };
   const c = await open('a'), rest = sent.length - hours();
   assert.deepEqual(Object.keys(c._data.res), ['split']);
   await open('b');
-  assert.equal(hours(), 2, 'the hours are not in the shared fetches');
+  assert.equal(hours(), 4, 'the hours are not in the shared fetches');
   assert.equal(sent.length - hours(), rest, 'the rest is');
 });
 

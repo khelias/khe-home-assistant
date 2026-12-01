@@ -20,7 +20,7 @@ class Energia(unittest.TestCase):
             D.CONSUMPTION,
             D.COST,
             D.STALE,
-            D.BOILER_TODAY,
+            D.BOILER_MONTH,
             D.VENT_MONTH,
             D.HEATER_MONTH,
             D.PRICE_STAT,
@@ -63,7 +63,7 @@ class Energia(unittest.TestCase):
         self.assertEqual(period["energy_path"], "/energy")
 
     def test_every_statistic_has_its_first_day(self):
-        self.assertEqual(set(D.SINCE), {"kwh", "price", "parts"})
+        self.assertEqual(set(D.SINCE), {"kwh", "price", "parts", "readings", "heating"})
         for day in D.SINCE.values():
             self.assertEqual(date.fromisoformat(day).isoformat(), day)
 
@@ -72,12 +72,11 @@ class Energia(unittest.TestCase):
         for part in parts:
             with self.subTest(part=part["name"]):
                 self.assertTrue(part["view"].startswith("/lovelace/"))
-        # the boiler's month statistic counts false readings
+        # the boiler's month counter is the one with every hour, read with its false readings left out
         self.assertEqual(
-            [p["statistic"] for p in parts], [D.BOILER_TODAY, D.VENT_MONTH, D.HEATER_MONTH]
+            [p["statistic"] for p in parts], [D.BOILER_MONTH, D.VENT_MONTH, D.HEATER_MONTH]
         )
-        # the boiler reports whole kWh, so its hours and euros are about right
-        self.assertEqual([p["name"] for p in parts if p.get("approx")], ["Boiler"])
+        self.assertEqual([p["name"] for p in parts if p.get("kind") == "month_counter"], ["Boiler"])
 
     def test_the_months_come_from_the_statistics_the_card_names(self):
         month = self.card("month")

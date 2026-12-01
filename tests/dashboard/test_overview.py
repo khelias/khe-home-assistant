@@ -134,10 +134,10 @@ class Overview(unittest.TestCase):
 
 
 class DaysSheets(unittest.TestCase):
-    """A days card's headline opens its series' sheet over 30 days, 90 days and 12 months
-    (ADR-013); a stack has no one statistic and no sheet (ADR-017)."""
+    """Teler's stack is the one days card (ADR-020); a stack has no one statistic and no sheet
+    (ADR-013, ADR-017)."""
 
-    def test_every_days_series_has_a_title_and_a_real_entity_for_more(self):
+    def test_the_one_days_series_is_a_stack_without_a_sheet(self):
         series = [
             s
             for v in OVERVIEW["views"]
@@ -145,17 +145,10 @@ class DaysSheets(unittest.TestCase):
             if c.get("type") == "custom:khe-days-card"
             for s in c["series"]
         ]
-        self.assertEqual(len(series), 3)
-        stacks = [s for s in series if "stack" in s]
-        self.assertEqual(len(stacks), 1)
-        self.assertTrue(all("statistic" not in s and "more" not in s for s in stacks))
-        series = [s for s in series if "stack" not in s]
-        for s in series:
-            with self.subTest(s["name"], statistic=s["statistic"]):
-                self.assertTrue(s["title"])
-                self.assertRegex(s["more"], r"^[a-z_]+\.[a-z0-9_]+$")
-        titles = [s["title"] for s in series]
-        self.assertEqual(len(set(titles)), len(titles))
+        (stack,) = series
+        self.assertIn("stack", stack)
+        self.assertNotIn("statistic", stack)
+        self.assertNotIn("more", stack)
 
 
 if __name__ == "__main__":

@@ -319,7 +319,7 @@ export default function init({ esc, stateOf, words, num, a3Palette, a3Color, PRI
   .rows{display:flex;flex-direction:column;gap:2px}
   .mr,.mx{display:grid;grid-template-columns:108px minmax(0,1fr) 58px;align-items:center;gap:8px}
   .mr{min-height:32px;width:100%}
-  .mr .nm{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mr .nm{font-size:14px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
   .mr .st{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1.5px;height:18px}
   .mr .st i{border-radius:2px;background:var(--track)}
   .mr .lt{font-size:13px;font-weight:600;text-align:right;color:var(--sub)}

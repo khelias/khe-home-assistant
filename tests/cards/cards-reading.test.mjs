@@ -6,44 +6,6 @@ import { cards as A3, st, TZ, NOW, iso, fixture } from './cards-harness.mjs';
 
 const HOURLY = fixture('hourly.json');
 
-test('Soojuspump: the hourly request is 48 whole hours back, the same all hour', () => {
-  const r = A3.lineRequest('sensor.a', 48, HOURLY.now);
-  assert.deepEqual(r, { type: 'recorder/statistics_during_period', start_time: '2026-11-10T20:00:00.000Z', statistic_ids: ['sensor.a'], period: 'hour', types: ['mean'] });
-  assert.deepEqual(A3.lineRequest('sensor.a', 48, Date.parse('2026-11-12T20:59:59Z')), r);
-  assert.equal(A3.lineRequest('sensor.a', 48, Date.parse('2026-11-12T21:00:00Z')).start_time, '2026-11-10T21:00:00.000Z');
-});
-
-test('Soojuspump: the line from the house ends at the live value', () => {
-  const s = A3.lineSeries(HOURLY.hourly_mean, 'sensor.a', 24.463, HOURLY.now);
-  assert.equal(s.points.length, 49);
-  assert.deepEqual(s.points[48], { t: HOURLY.now, v: 24.463, live: true });
-  assert.equal(s.points[0].v, HOURLY.hourly_mean['sensor.a'][0].mean);
-  assert.ok(s.points.slice(0, 48).every(p => p.v > 20 && p.v < 26));
-  assert.equal(A3.lineSeries(HOURLY.hourly_mean, 'sensor.a', null, HOURLY.now).points.length, 48);
-  assert.deepEqual(A3.lineSeries({}, 'sensor.a', null, HOURLY.now).points, []);
-  const st = A3.lineStats(s, HOURLY.hourly_mean['sensor.a'][0].start, HOURLY.now);
-  assert.equal(st.hi, 24.463);
-});
-
-test('Soojuspump: the range takes in a floor outside the data', () => {
-  const pts = A3.lineSeries(HOURLY.hourly_mean, 'sensor.b', 55, HOURLY.now).points;
-  const stats = A3.lineStats({ kind: 'line', points: pts }, 0, HOURLY.now), floor = Math.floor(stats.lo) - 5;
-  // a floor under the data stretches the range down to it
-  const r = A3.lineRange(stats, floor);
-  assert.ok(r.lo < floor && r.hi > 55);
-  assert.ok(A3.lineRange(stats).lo > floor);
-  assert.equal(A3.lineRange(null, 45), null);
-  // a flat line still has a span
-  const flat = A3.lineRange({ lo: 3, hi: 3 });
-  assert.ok(flat.hi > flat.lo);
-});
-
-test('Soojuspump: the axis says the day by distance, then the weekday', () => {
-  const at = (d, h) => new Date(2026, 10, d, h).getTime();
-  assert.deepEqual(A3.lineAxis(at(10, 21), at(12, 21)), ['teisipäev 21:00', 'eile 21:00', 'nüüd']);
-  assert.deepEqual(A3.lineAxis(at(12, 3), at(12, 21)), ['täna 03:00', 'täna 12:00', 'nüüd']);
-});
-
 test('Soojuspump: the shift notes at -1, 0 and +1', () => {
   assert.equal(A3.stepNote(-1), 'Küttevesi 1° jahedam kui kõvera järgi');
   assert.equal(A3.stepNote(0), 'Küttevesi täpselt kõvera järgi');
@@ -141,12 +103,6 @@ test('Ventilatsioon: a % value and its unit, a W cell scaled to kW, °C as befor
   assert.deepEqual(A3.splitValue(st('21.78', { unit_of_measurement: '°C' }), 1), { value: '21,8°', unit: '' });
   assert.deepEqual(A3.splitValue(st('unavailable', { unit_of_measurement: 'W' }), 1, 'et', { scale: 0.001, unit: 'kW' }), { value: 'pole saadaval', unit: '' });
   assert.deepEqual(A3.splitValue(st('on'), 1, 'et', { scale: 0.001 }), { value: 'sees', unit: '' });
-});
-
-test('Ventilatsioon: the range note carries the unit in both languages, ° stays °', () => {
-  assert.equal(A3.words('et').rangeNote(48, '30 %', '47 %'), '48 tunniga 30 % kuni 47 %');
-  assert.equal(A3.words('en').rangeNote(48, '30 %', '47 %'), '30 % to 47 % in 48 hours');
-  assert.equal(A3.words('et').rangeNote(48, '22,1°', '24,5°'), '48 tunniga 22,1° kuni 24,5°');
 });
 
 test('Ventilatsioon: a cell sheet reads its entity unit, a scaled one whole', () => {
@@ -268,13 +224,6 @@ test('Ventilatsioon: pointing shows both values of a day, its end restores the r
   assert.equal(A3.dayPoint(P, null), head);
   // without an overlay, as Soojuspump points
   assert.equal(A3.dayPoint({ ...P, over: undefined }, 14)[1], `kWh · ${A3.dayName(pts[14].t, TZ)}`);
-});
-
-test('Ventilatsioon: the humidity line from the house', () => {
-  const s = A3.lineSeries(VENT.hourly_mean, 'sensor.h', 41, VENT.now);
-  assert.equal(s.points.length, 49);
-  const r = A3.lineStats(s, VENT.hourly_mean['sensor.h'][0].start, VENT.now);
-  assert.ok(r.lo > 25 && r.hi < 60 && r.hi > r.lo);
 });
 
 test('Ventilatsioon: flow down is a note, not a fault, in the status line', () => {

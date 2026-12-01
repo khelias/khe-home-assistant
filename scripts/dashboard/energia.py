@@ -51,11 +51,11 @@ def energia():
                         parts=[
                             {
                                 "name": "Boiler",
-                                "statistic": E.BOILER_TODAY,
+                                "statistic": E.BOILER_MONTH,
+                                "kind": "month_counter",
                                 "icon": "flame",
                                 "color": "orange",
                                 "view": "/lovelace/soojuspump",
-                                "approx": True,
                             },
                             {
                                 "name": "Ventilatsioon",

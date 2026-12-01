@@ -10,7 +10,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 34;
+export const KHE_CARDS_VERSION = 35;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
@@ -76,7 +76,7 @@ export const {
 } = i18n;
 
 export const {
-  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours, explore, exploreStore, periodSpan, periodShift, periodLimits, periodKind, periodTitle
+  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, monthCounterHours, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours, explore, exploreStore, periodSpan, periodShift, periodLimits, periodKind, periodTitle
 } = core;
 
 export const {
@@ -98,7 +98,7 @@ export const {
 } = leaves.energy.exports;
 
 export const {
-  lineRequest, lineSeries, lineRange, lineAxis, stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup
+  stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup
 } = leaves.reading.exports;
 
 export const {
@@ -114,5 +114,5 @@ export const {
 } = leaves.media.exports;
 
 export const {
-  ExploreCard, PeriodCard, SplitCard, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote
+  MEASURES, slotName, ExploreCard, PeriodCard, SplitCard, SpanCard, TrendCard, PaybackCard, spanView, spanMarkup, partRequests, partSlots, payRequests, paySlots, payView, trendRequests, trendSlots, trendView, trendMarkup, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote
 } = leaves.period.exports;

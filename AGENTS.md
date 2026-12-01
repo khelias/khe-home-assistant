@@ -24,12 +24,11 @@ This file holds rules and pointers; the reference lives in:
   page cards reading daily statistics ([ADR-008](docs/decisions/008-a3-page-cards-read-statistics.md)),
   the hero with its surroundings ([ADR-009](docs/decisions/009-hero-shows-the-surroundings.md)),
   the hero beside the cards on wide screens ([ADR-010](docs/decisions/010-a3-landscape-hero-beside-the-cards.md)),
-  page lines from hourly statistics with a stepper that writes the
-  heating shift ([ADR-011](docs/decisions/011-a3-hourly-lines-and-a-written-setpoint.md)),
+  a stepper that writes the heating shift ([ADR-011](docs/decisions/011-a3-hourly-lines-and-a-written-setpoint.md)),
   the demo as the house's Overview, the cards in both languages
   ([ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)),
-  a days card's sheet over 30 days, 90 days and 12 months
-  ([ADR-013](docs/decisions/013-days-cards-open-a-long-range-sheet.md)),
+  a days card's sheet over 30 days, 90 days and 12 months, which no card
+  opens now ([ADR-013](docs/decisions/013-days-cards-open-a-long-range-sheet.md)),
   the weather forecast read through `get_forecasts`
   ([ADR-014](docs/decisions/014-a3-reads-the-weather-forecast-through-get-forecasts.md)),
   page cards reading state history, with the house plan as a slice
@@ -41,7 +40,8 @@ This file holds rules and pointers; the reference lives in:
   the hero covering the left half on four-column screens, two of three
   columns on three ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
   Foto in the hero and on a first visit ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
-  and Energia's one period and one unit ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
+  and one period and one unit for Energia, Soojuspump and Ventilatsioon
+  ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
 - [ROADMAP.md](ROADMAP.md) - house automation, near-term and the long form
 
 House documentation (HA rollout, dashboard layout, HVAC protocols, energy)
@@ -56,13 +56,13 @@ own.
 cards/             the dashboard's own Lovelace cards (khe-cards.js entry point
                    loading zero-import modules under cards/parts/ with ?v= and
                    retry; ADR-002, ADR-005, ADR-008, ADR-011):
-                   summary, price, tile, chips, heading, status, Energia's month,
-                   period and split (ADR-008, ADR-020), Ventilatsioon's and
-                   Soojuspump's days, Soojuspump's and Ventilatsioon's reading, Pergola's forecast
+                   summary, price, tile, chips, heading, status, Energia's month
+                   (ADR-008), the period, span, split, trend and payback cards on
+                   one period (ADR-020), Teler's days, Soojuspump's and
+                   Ventilatsioon's reading, Pergola's forecast
                    (ADR-014), Valve's motion with the house plan (ADR-015),
                    Kaamerad's stills (ADR-016) and Teler's now and watch time
-                   (ADR-017), with the history sheet (a days card's over 30 days,
-                   90 days and 12 months, ADR-013), their words in Estonian and
+                   (ADR-017), with the history sheet, their words in Estonian and
                    English by their `language` config (ADR-012); A3 draws with
                    them; deploy copies cards/ recursively to www/khe-cards/
 config/            what deploy copies into HA's /config

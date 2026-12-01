@@ -355,7 +355,8 @@ entry(
     "Küttevesi",
     **TEMP,
 )
-entry("sensor.space_heating_outdoor_temperature", "sensor.demo_hp_outdoor", "7.1", "Väljas", **TEMP)
+entry(dc.HEATING_WATER, "sensor.demo_heating_water", "32.5", "Küttevesi", **TEMP)
+entry(dc.PUMP_OUTDOOR, "sensor.demo_hp_outdoor", "7.1", "Väljas", **TEMP)
 entry(
     "number.space_heating_temperature_control",
     "number.demo_curve_offset",
@@ -375,7 +376,6 @@ entry(
 )
 entry("sensor.kutte_reziim", "sensor.demo_heating_mode_label", "Küte", "Kütte režiim")
 entry("sensor.boileri_vee_temperatuur", "sensor.demo_boiler_water", "51.0", "Boileri vesi", **TEMP)
-entry("sensor.boiler_energy_today", "sensor.demo_boiler_today", "2", "Boiler täna", **KWH)
 entry("sensor.boiler_energy_month", "sensor.demo_boiler_month", "46", "Boiler sel kuul", **KWH)
 entry(
     dc.SHADOW_OFFSET,
@@ -396,7 +396,7 @@ entry(
     **TEMP,
 )
 entry(dc.SHADOW_NOTIFY, "input_boolean.demo_shadow_notify", "off", "Varjuplaani teavitused")
-entry(dc.DHW_AUTO, "input_boolean.demo_dhw_auto", "off", "Boileri hinnajuhtimine")
+entry(dc.DHW_AUTO, "input_boolean.demo_dhw_auto", "off", "Boiler hinna järgi")
 entry(dc.DHW_RULE, "automation.demo_dhw_price_control", "on", "Boiler: hinnajuhtimine")
 
 # ventilation: the unit's power switch is the fixture's fan
@@ -416,13 +416,6 @@ entry("switch.komfovent_eco_mode", "switch.demo_eco", "on", "ECO")
 entry("switch.komfovent_eco_heater_blocking", "switch.demo_heater_block", "on", "Kütteblokeering")
 entry(
     "switch.komfovent_eco_free_heating_cooling", "switch.demo_free_cooling", "off", "Vaba jahutus"
-)
-entry(
-    "select.komfovent_eco_heat_recovery",
-    "select.demo_eco_recovery",
-    "auto",
-    "Soojustagastus",
-    options=["auto", "on", "off"],
 )
 entry(
     "number.komfovent_eco_min_supply_temperature",
@@ -485,14 +478,6 @@ entry(
     "sensor.demo_recovered",
     "8420",
     "Tagastatud",
-    state_class="total_increasing",
-    **KWH,
-)
-entry(
-    "sensor.komfovent_total_ahu_energy",
-    "sensor.demo_vent_energy",
-    "2310",
-    "Seade",
     state_class="total_increasing",
     **KWH,
 )
@@ -1000,6 +985,7 @@ def demo_recorder():
         ids[dc.SHADOW_OFFSET]: _wave_profile(0, 2, 4, 0.5, 0),
         ids[dc.SHADOW_DHW]: _wave_profile(52, 4, 3, 1.0, 0),
         ids[dc.LEAVING]: _wave_profile(32.5, 2.5, 5, 1.5),
+        ids[dc.HEATING_WATER]: _wave_profile(32.5, 2.5, 5, 1.5),
         consumption: _counter(0.9, 0.45, 19),
         cost: {"kind": "cost", "of": consumption, "price": price},
         price: {
@@ -1010,18 +996,16 @@ def demo_recorder():
             "night": 0.05,
             "drift": 0.03,
         },
-        ids[dc.BOILER_TODAY]: _counter(*boiler, state="day"),
         ids[dc.BOILER_MONTH]: _counter(*boiler, state="month", last="month"),
         ids[dc.VENT_MONTH]: _counter(*vent, state="month", last="last_period"),
-        # the unit's own counter has the month's shape, so Ventilatsioon's bars sum to its month
-        ids[dc.AHU_ENERGY]: _counter(*vent),
         # the house recovers 24 to 34 kWh a day, more in the cold of the night
         ids[dc.RECOVERED]: _counter(1.1, 0.35, 5),
         ids[dc.RECOVERY]: _wave_profile(1250, 350, 5, 120, 0),
         ids[dc.VENT_POWER_USE]: _wave_profile(38, 4, 18, 1, 0),
         ids[dc.EXCHANGER]: _wave_profile(97, 3, 5, 1, 0),
         ids[dc.EFFICIENCY]: _wave_profile(83, 1.5, 5, 0.5, 0),
-        ids[dc.FILTER]: _wave_profile(34, 0, 12, 0, 0),
+        # the filter barely moves over a month
+        ids[dc.FILTER]: _wave_profile(34, 0, 12, 1, 0),
         ids[dc.HEATER_MONTH]: _counter(0, 0, 0, state="month", last="last_period"),
         # a shower most afternoons and a drizzle before dawn, some days dry; the two-hour sensor is
         # the next two hours of it, and the forecast reads the same profile
@@ -1122,7 +1106,6 @@ def demo_series():
 
     ids = {real: e["id"] for real, e in CATALOGUE.items()}
     put(ids["sensor.komfovent_total_recovered_energy"], "day", _days(31, 9, 3, 1.5))
-    put(ids["sensor.komfovent_total_ahu_energy"], "day", _days(31, 0.95, 0.12, 0.05, decimals=2))
     put(ids["sensor.komfovent_supply_temperature"], "hour", _hours(19.5, 1.2, 0.3, 3))
     put(ids["sensor.komfovent_extract_temperature"], "hour", _hours(21.4, 0.5, 0.2, 1))
     put(ids[dc.OUTDOOR], "hour", _hours(7.5, 3.5, 0.3, 9))

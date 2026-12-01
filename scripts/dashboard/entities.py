@@ -55,9 +55,16 @@ PRICE_LEVEL = "sensor.elektri_hinna_tase"
 PRICE_NOW = "sensor.elektri_hind_see_tund"
 PRICE_STAT = "estfeed:estfeed_price"
 PRICE_BANDS = [0.15, 0.25]
-# first day of each statistic Energia's period card and split read (ADR-020): use and cost, the
-# price, and the counters that split the use
-SINCE = {"kwh": "2026-08-12", "price": "2026-07-13", "parts": "2026-09-13"}
+# first whole day of the statistics the cards of a period read (ADR-020): use and cost, the price,
+# the counters that split the use, Soojuspump's and Ventilatsioon's readings, and the heat pump's
+# water and outdoor temperature
+SINCE = {
+    "kwh": "2026-08-12",
+    "price": "2026-07-13",
+    "parts": "2026-09-13",
+    "readings": "2026-09-13",
+    "heating": "2026-10-08",
+}
 WASH = "sensor.odavaim_aken_pesu"
 SAUNA = "sensor.odavaim_aken_saun"
 TOMORROW = "sensor.homme_elekter"
@@ -83,9 +90,10 @@ LEAVING = "sensor.space_heating_leaving_water_temperature"
 BOILER_TEMP = "sensor.boileri_vee_temperatuur"
 # "Sees" is the Komfovent wall panel in the utility room, the one indoor thermometer the house has.
 PANEL_TEMP = "sensor.komfovent_panel_1_temperature"
-PUMP_OUTDOOR = "sensor.space_heating_outdoor_temperature"
+# the pump's own two temperatures keep no statistics, their template twins do
+HEATING_WATER = "sensor.pealevoolu_temperatuur"
+PUMP_OUTDOOR = "sensor.daikini_valistemperatuur"
 SHIFT = "number.space_heating_temperature_control"
-BOILER_TODAY = "sensor.boiler_energy_today"
 HEATING_FAULT = "binary_sensor.space_heating_unit_state"
 TANK_FAULT = "binary_sensor.hot_water_tank_state"
 # The boiler's legionella floor, °C.
@@ -113,7 +121,6 @@ RECOVERY = "sensor.komfovent_heat_recovery"
 FILTER = "sensor.komfovent_filter_clogging"
 VENT_POWER_USE = "sensor.komfovent_power_consumption"
 RECOVERED = "sensor.komfovent_total_recovered_energy"
-AHU_ENERGY = "sensor.komfovent_total_ahu_energy"
 
 FAULTS = [
     (SMOKE, "Tulekahju"),

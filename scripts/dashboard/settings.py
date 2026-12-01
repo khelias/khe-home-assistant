@@ -319,7 +319,6 @@ komfovent_seaded = {
                     "Vaba jahutus",
                     "Suvine vaba jahutus. Sees: soojusvaheti seisab, kui välisõhk on toast jahedam. Talvel peab olema väljas. Kindel?",
                 ),
-                stock_tile("select.komfovent_eco_heat_recovery", "Soojustagastus"),
                 stock_tile("number.komfovent_eco_min_supply_temperature", "Min sissepuhe"),
                 stock_tile("number.komfovent_eco_max_supply_temperature", "Max sissepuhe"),
             ],
@@ -448,7 +447,7 @@ soojuspump_seaded = {
         stock_section(
             "Hinnajuhtimine",
             [
-                stock_tile(E.DHW_AUTO, "Boileri hinnajuhtimine"),
+                stock_tile(E.DHW_AUTO, "Boiler hinna järgi"),
                 stock_tile(E.SHADOW_NOTIFY, "Varjuplaani teavitused"),
             ],
         ),

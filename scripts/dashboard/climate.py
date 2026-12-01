@@ -1,4 +1,4 @@
-"""Climate views in A3's look: Soojuspump (ADR-011), Ventilatsioon and Pergola (ADR-014)."""
+"""Climate views in A3's look: Soojuspump and Ventilatsioon (ADR-011, ADR-020) and Pergola (ADR-014)."""
 
 from . import entities as E
 from .primitives import (
@@ -19,9 +19,35 @@ from .primitives import (
 ON = {"state": "on"}
 
 
+# the counters and the price by the hour, where a view's period begins (ADR-020)
+PARTS = {"since": E.SINCE["parts"]}
+
+
+def span():
+    """The period's buttons, over the cards that follow it."""
+    return card("span-card", **PARTS, grid_options={"columns": "full"})
+
+
+def trend(title, *series, unit, since="readings", decimals=1):
+    """A heading and the trend of one to three (name, statistic, color)."""
+    return [
+        heading(title),
+        card(
+            "trend-card",
+            title=title,
+            since=E.SINCE[since],
+            unit=unit,
+            decimals=decimals,
+            series=[{"name": n, "statistic": s, "color": c} for n, s, c in series],
+            grid_options={"columns": "full"},
+        ),
+    ]
+
+
 def soojuspump():
-    """Soojuspump: the status, Küte with the shift, Soe vesi with the boost, the boiler's
-    electricity and the settings row."""
+    """Soojuspump: the status, the room with the shift and the boiler with the boosts now, then
+    over the page's period the room, the heating water, the boiler and its electricity, the price
+    control and the settings row."""
     faults = [{"entity": e, "name": n} for e, n in E.FAULTS if e in (E.HEATING_FAULT, E.TANK_FAULT)]
     boosts = [
         wide({**t, "state_text": "Käib, lõpeb ise, kui vesi on soe" if t["active"] else "Väljas"})
@@ -55,7 +81,7 @@ def soojuspump():
                         label="Sees",
                         entity=E.PANEL_TEMP,
                         decimals=1,
-                        note={"range": True},
+                        color="orange",
                         chip={
                             "entity": E.HEATING,
                             "on": "Küte sees",
@@ -63,15 +89,9 @@ def soojuspump():
                             "fault": E.HEATING_FAULT,
                             "fault_text": "Küte seisab",
                         },
-                        line={
-                            "statistic": E.PANEL_TEMP,
-                            "hours": 48,
-                            "color": "orange",
-                            "aria": "Toatemperatuur 48 tundi",
-                        },
                         cells=[
                             {
-                                "entity": E.LEAVING,
+                                "entity": E.HEATING_WATER,
                                 "name": "Küttevesi",
                                 "caption": "pumbast välja",
                                 "color": "heat",
@@ -94,14 +114,13 @@ def soojuspump():
                         label="Boileris",
                         entity=E.BOILER_TEMP,
                         decimals=0,
-                        note={"target": {"entity": E.DHW, "attribute": "temperature"}},
-                        line={
-                            "statistic": E.BOILER_TEMP,
-                            "hours": 48,
-                            "color": "blue",
-                            "floor": E.DHW_FLOOR,
-                            "name": "vesi",
-                            "aria": "Boileri vesi 48 tundi",
+                        color="blue",
+                        note={
+                            "target": {
+                                "entity": E.DHW,
+                                "attribute": "temperature",
+                                "floor": E.DHW_FLOOR,
+                            }
                         },
                         grid_options={"columns": "full"},
                     ),
@@ -110,30 +129,25 @@ def soojuspump():
             ),
             section(
                 [
+                    span(),
+                    *trend("Toas", ("Toas", E.PANEL_TEMP, "orange"), unit="°C"),
+                    *trend(
+                        "Küttevesi ja väljas",
+                        ("Küttevesi", E.HEATING_WATER, "heat"),
+                        ("Väljas", E.PUMP_OUTDOOR, "teal"),
+                        unit="°C",
+                        since="heating",
+                    ),
+                    *trend("Boileri vesi", ("Boileri vesi", E.BOILER_TEMP, "blue"), unit="°C"),
                     heading("Boileri elekter", "/lovelace/energia"),
                     card(
-                        "days-card",
-                        days=16,
-                        series=[
-                            {
-                                "name": "kWh",
-                                "statistic": E.BOILER_TODAY,
-                                "type": "change",
-                                "unit": "kWh",
-                                "decimals": 1,
-                                "color": "orange",
-                                "caption": "kWh päevas keskmiselt",
-                                "aria": "Boileri elekter päevade kaupa",
-                                "title": "Boileri elekter",
-                                "more": E.BOILER_TODAY,
-                            }
-                        ],
-                        cells=[
-                            {"name": "Täna", "entity": E.BOILER_TODAY, "note": "päev pole läbi"},
-                            {"name": "Sel kuul", "entity": E.BOILER_MONTH, "share_of": E.MONTH},
-                            {"entity": E.BOILER_MONTH, "last": "month", "note": "terve kuu"},
-                        ],
-                        foot="Küte oma elektrit ei mõõda; kogu maja on Energias.",
+                        "period-card",
+                        part={"statistic": E.BOILER_MONTH},
+                        consumption=E.CONSUMPTION,
+                        price=E.PRICE_STAT,
+                        bands=E.PRICE_BANDS,
+                        since={"kwh": E.SINCE["parts"], "price": E.SINCE["parts"]},
+                        foot="Küte oma elektrit ei mõõda",
                         grid_options={"columns": "full"},
                     ),
                     heading("Hinnajuhtimine"),
@@ -151,7 +165,7 @@ def soojuspump():
                     wide(
                         tile(
                             E.DHW_AUTO,
-                            "Boileri hinnajuhtimine",
+                            "Boiler hinna järgi",
                             icon="drop",
                             color="blue",
                             switch=True,
@@ -170,7 +184,7 @@ def soojuspump():
                     ),
                     settings_row(
                         E.HEATING,
-                        "Küte välja, kütte režiim, boileri siht, teavitused",
+                        "Režiim, boileri siht, teavitused",
                         "/lovelace/soojuspump-seaded",
                     ),
                 ]
@@ -192,8 +206,9 @@ def vent_cell(entity, name, caption, **kw):
 
 
 def ventilatsioon():
-    """Ventilatsioon: the status, the modes, the room air as a 48-hour line, the unit, whether it
-    pays for itself by the day, its alarms and the settings row."""
+    """Ventilatsioon: the status, the modes, the room air and the unit now, then over the page's
+    period the humidity, the air, whether the unit pays for itself and the filter, its alarms and
+    the settings row."""
     faults = [{"entity": e, "name": n} for e, n in E.FAULTS if e in (E.VENT_FAULT, E.VENT_WARNING)]
     return {
         "title": "Ventilatsioon",
@@ -225,13 +240,7 @@ def ventilatsioon():
                         label="Niiskus",
                         entity=E.HUMIDITY,
                         decimals=0,
-                        note={"range": True},
-                        line={
-                            "statistic": E.HUMIDITY,
-                            "hours": 48,
-                            "color": "teal",
-                            "aria": "Niiskus 48 tundi",
-                        },
+                        color="teal",
                         cells=[
                             vent_cell(E.SUPPLY, "Tuppa", "sissepuhe", decimals=1),
                             vent_cell(E.EXTRACT, "Toast", "väljatõmme", decimals=1),
@@ -271,53 +280,26 @@ def ventilatsioon():
             ),
             section(
                 [
+                    span(),
+                    *trend("Niiskus", ("Niiskus", E.HUMIDITY, "teal"), unit="%", decimals=0),
+                    *trend(
+                        "Õhk",
+                        ("Tuppa", E.SUPPLY, "orange"),
+                        ("Toast", E.EXTRACT, "green"),
+                        ("Väljas", E.OUTDOOR, "teal"),
+                        unit="°C",
+                    ),
                     heading("Kas tasub end ära"),
                     card(
-                        "days-card",
-                        days=16,
-                        series=[
-                            {
-                                "name": "kWh",
-                                "legend": "tagastatud soojus",
-                                "statistic": E.RECOVERED,
-                                "type": "change",
-                                "unit": "kWh",
-                                "decimals": 1,
-                                "color": "green",
-                                "headline": "ratio",
-                                "caption": "rohkem soojust tagasi, kui seade elektrit võtab",
-                                "caption_below": "vähem soojust tagasi, kui seade elektrit võtab",
-                                "aria": "Tagastatud soojus ja seadme elekter päevade kaupa",
-                                "title": "Tagastatud soojus",
-                                "more": E.RECOVERED,
-                                "overlay": {
-                                    "statistic": E.AHU_ENERGY,
-                                    "type": "change",
-                                    "name": "seadme elekter",
-                                    "unit": "kWh",
-                                    "decimals": 2,
-                                },
-                            }
-                        ],
-                        cells=[
-                            {"kind": "avg", "name": "Tagastas", "note": "päevas keskmiselt"},
-                            {
-                                "name": "Elekter sel kuul",
-                                "entity": E.VENT_MONTH,
-                                "unit": "kWh",
-                                "decimals": 1,
-                                "note_last": "last_period",
-                            },
-                            {
-                                "name": "Järelküte",
-                                "entity": E.HEATER_MONTH,
-                                "unit": "kWh",
-                                "note": "sel kuul",
-                                "bad_above": 0,
-                            },
-                        ],
+                        "payback-card",
+                        **PARTS,
+                        recovered=E.RECOVERED,
+                        used=E.VENT_MONTH,
+                        heater=E.HEATER_MONTH,
+                        price=E.PRICE_STAT,
                         grid_options={"columns": "full"},
                     ),
+                    *trend("Filter", ("Filter", E.FILTER, "indigo"), unit="%"),
                     wide(
                         tile(
                             E.ACTIVE_ALARMS,
@@ -332,7 +314,7 @@ def ventilatsioon():
                     ),
                     settings_row(
                         E.MODE,
-                        "Ajakava, ECO, kamin, eemal, taimerid",
+                        "Ajakava, ECO, kamin, eemal",
                         "/lovelace/komfovent-seaded",
                     ),
                 ]

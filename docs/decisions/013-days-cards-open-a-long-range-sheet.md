@@ -1,6 +1,6 @@
 # ADR-013: A days card opens a long-range sheet: 30 days, 90 days, 12 months
 
-- **Status:** Accepted (2026-11-13, amended 2026-12-01: what the month period feeds, when the statistics begin, and Energia's days cards replaced by [ADR-020](020-energia-one-period-and-one-unit.md)); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
+- **Status:** Accepted (2026-11-13, amended 2026-12-01: what the month period feeds, when the statistics begin, and Energia's days cards replaced by [ADR-020](020-energia-one-period-and-one-unit.md); amended 2026-12-02: Soojuspump's and Ventilatsioon's too, which leaves the sheet no card that opens it); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
 - **Related:** extends [ADR-005](005-a3-glass-cards-history-sheet.md) decision 5, [ADR-008](008-a3-page-cards-read-statistics.md) decision 1 and [ADR-012](012-the-demo-is-the-houses-overview.md) decision 3
 
 ## Context
@@ -23,8 +23,9 @@ heat from September, each with a partial first month.
 1. **A tap on a days card's headline opens a sheet for the series shown**,
    with the ranges 30 days, 90 days and 12 months, opening on 30 days. The
    card itself stays as it is. The overlay and the ratio of Ventilatsioon's
-   card stay on the card; the sheet shows the one series. Energia has no
-   days card since ADR-020.
+   card stay on the card; the sheet shows the one series. Energia,
+   Soojuspump and Ventilatsioon have no days card since ADR-020, and Teler's
+   is stacked and opens none (ADR-017).
 2. **The window is counted in HA's calendar, by slots.** 30 and 90 days
    read `period: "day"` from midnight in HA's zone 29 and 89 days back;
    12 months reads `period: "month"` from the 1st 11 months back. Today or
@@ -48,7 +49,7 @@ Tile and reading sheets keep 24 hours, 7 and 30 days (ADR-005 decision 5).
 
 ## Alternatives considered
 
-- **A period switch on the card itself** (ADR-020 took it for Energia, where the period and the unit are the page's). The card's place on the page is
+- **A period switch on the card itself** (ADR-020 took it for Energia, Soojuspump and Ventilatsioon, where the period and the unit are the page's). The card's place on the page is
   for the recent days; a second control there competes with Energia's unit
   switch.
 - **Longer ranges for every sheet.** A measurement's 5-minute and hourly

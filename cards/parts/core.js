@@ -118,8 +118,6 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   const READING_CSS = `${PRICE_A3_CSS}${TRACK_CSS}
   .main{padding:16px;box-sizing:border-box}
   .badge.off{background:var(--seg);color:var(--sub)}
-  svg.ln{display:block;width:100%;height:88px;touch-action:pan-y}
-  .lx{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;font-weight:600;color:var(--sub)}
   .key{display:flex;gap:14px;font-size:12px;font-weight:600;color:var(--sub)}
   .key span{display:flex;align-items:center;gap:5px}
   .key i{display:inline-block;width:12px}
@@ -342,7 +340,13 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
 
   const tzOf = hass => (hass && hass.config && hass.config.time_zone) || localZone();
 
-  const hourKeyOf = (now, tz) => { const p = zoneParts(now, tz); return `${p.y}-${p.m}-${p.d}-${p.h}`; };
+  // asked for on every state change, so the last answer is kept; a zone's hour begins on a quarter
+  let hourKept = {};
+  const hourKeyOf = (now, tz) => {
+    const q = Math.floor(now / 900e3);
+    if (hourKept.q !== q || hourKept.tz !== tz) { const p = zoneParts(now, tz); hourKept = { q, tz, key: `${p.y}-${p.m}-${p.d}-${p.h}` }; }
+    return hourKept.key;
+  };
 
   // the minute key a history card redraws on, apart from the hour it loads on
   const minuteKeyOf = now => Math.floor(now / 60e3);
@@ -492,6 +496,52 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   function dataCutoff(resp, id) {
     const rows = ((resp || {})[id] || []).filter(r => num(r.change) !== null);
     return rows.length ? rows[rows.length - 1].start + HOUR : null;
+  }
+
+  // An energy counter of the month in whole kWh, as Daikin keeps it, by the hour: { rows: [{ start,
+  // change }], until }, from its hourly `state` rows. The counter ticks every two hours and its tick
+  // is of the two hours before it; false readings of an hour or two go in a median of five rows. It
+  // resets in the first hours of the 1st, where the rows beside the reset are taken as they are. The
+  // newest two rows have no median yet, so the use is known to `until`, the last tick before them;
+  // the three rows before the first hour asked for and the four after the last belong to the request.
+  function monthCounterHours(all, tz) {
+    const list = all.filter(r => num(r.state) !== null), raw = list.map(r => num(r.state)), last = list.length - 3;
+    if (last < 3) return { rows: [], until: -Infinity };
+    const TICK = 2 * HOUR, resets = new Map();
+    const median = xs => [...xs].sort((a, b) => a - b)[xs.length >> 1];
+    for (let t = monthSpan(list[0].start, tz)[1]; t <= list[list.length - 1].start; t = monthSpan(t, tz)[1]) {
+      // past a gap over the first day the new month's first row is all there is to find it on
+      const first = list.findIndex(r => r.start >= t);
+      const own = list.map((r, i) => i).filter(i => i > 0 && i >= first && (i === first || list[i].start < t + DAY));
+      // a fall that stays, also below what was before a false high row, or the first tick's use where
+      // that happens to be what the month ended on
+      const falls = i => { const top = Math.min(raw[i - 1], median(raw.slice(Math.max(0, i - 5), i))); return raw.slice(i, i + 3).every(v => v < top); };
+      const late = first > 0 && list[first].start > t + 2 * TICK && list[first - 1].start < t;
+      const at = late ? first : own.find(falls) ?? own.find(i => list[i].start === t + TICK && raw[i] === raw[i - 1] && raw[i] <= 10);
+      if (at !== undefined) resets.set(at, t);
+    }
+    const beside = i => [...resets.keys()].some(r => i >= r - 2 && i <= r + 1);
+    const v = raw.map((x, i) => (i < 2 || i > last || beside(i) ? x : median(raw.slice(i - 2, i + 3))));
+    const used = i => v[i] - (resets.has(i) ? 0 : v[i - 1]), follows = i => list[i].start - list[i - 1].start === HOUR;
+    let tick = null;
+    for (let i = 3; i <= last && tick === null; i++) if (follows(i) && used(i)) tick = list[i].start;
+    const onTick = t => (tick === null ? t - HOUR : t - ((((t - tick) % TICK) + TICK) % TICK));
+    const out = new Map();
+    for (let i = 3; i <= last; i++) {
+      const d = used(i), at = list[i].start;
+      if (!d) continue;
+      let from = at - TICK, to = at;
+      if (resets.has(i) && !follows(i)) from = Math.min(resets.get(i), from);
+      else if (resets.has(i)) from = Math.max(from, at > resets.get(i) ? resets.get(i) : from);
+      else if (follows(i)) tick = at;
+      else {
+        // the use inside a gap is of the ticks in it
+        to = tick === null ? at : onTick(at);
+        from = tick === null ? list[i - 1].start : onTick(list[i - 1].start);
+      }
+      for (let t = from; t < to; t += HOUR) out.set(t, (out.get(t) ?? 0) + d / ((to - from) / HOUR));
+    }
+    return { rows: [...out].map(([start, change]) => ({ start, change })).sort((a, b) => a.start - b.start), until: onTick(list[last].start) };
   }
 
   // one point per day, oldest first: { t, label, v, late }; a day the response lacks is null, a
@@ -719,5 +769,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return Number.isFinite(t) && t < dayStart(p.y, p.m, p.d, tz) ? 0 : Math.max(0, v);
   }
 
-  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, pointFrac, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dateOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, cutoffRequests, dataCutoff, dailySeries, dayStats, dailyKey, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H, explore, exploreStore, periodSpan, periodShift, periodLimits, periodAt, periodKind, periodTitle, sinceDay };
+  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, pointFrac, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dateOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, monthCounterHours, cutoffRequests, dataCutoff, dailySeries, dayStats, dailyKey, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H, explore, exploreStore, periodSpan, periodShift, periodLimits, periodAt, periodKind, periodTitle, sinceDay };
 }

@@ -82,6 +82,13 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
   const nextDay = t => { const p = zoneParts(t, zone); return dayStart(p.y, p.m, p.d + 1, zone); };
   const monthOf = (t, k = 0) => { const p = zoneParts(t, zone); return dayStart(p.y, p.m + k, 1, zone); };
 
+  // Daikin's month counter at b: the whole kWh of its last two-hour tick since the month's start, or
+  // of the whole month at its end (a month with a clock change has an odd number of hours)
+  function monthState(id, b) {
+    const m0 = monthOf(b - 1), to = b === monthOf(b - 1, 1) ? b : m0 + Math.floor((b - m0) / (2 * HOUR)) * 2 * HOUR;
+    return Math.round(sum(id, m0, to, to));
+  }
+
   // the periods from start to now: [from, to) aligned as HA aligns them
   function periods(period, start, end) {
     const out = [];
@@ -109,6 +116,7 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
           // an hour not yet compiled has no row; a day sums the hours compiled so far
           if (a >= hourStart(now)) continue;
           r.change = round(sum(id, a, b, now), 5);
+          if (p.state === 'month' && p.last === 'month' && (msg.types || []).includes('state')) r.state = monthState(id, Math.min(b, hourStart(now)));
         } else {
           // a day's or a month's mean is over its hours, and a price is one for the hour
           const step = msg.period === 'day' || msg.period === 'month' || (msg.period === 'hour' && p.kind === 'price') ? HOUR : FIVE;

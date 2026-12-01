@@ -1,6 +1,6 @@
 # ADR-011: A3 page lines read hourly statistics, and a page card writes a setpoint
 
-- **Status:** Accepted (2026-11-12)
+- **Status:** Accepted (2026-11-12, amended 2026-12-02: decision 1's lines replaced on Soojuspump and Ventilatsioon by [ADR-020](020-energia-one-period-and-one-unit.md)'s trends, and no card draws them)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-007](007-a3-in-the-overview.md), [ADR-008](008-a3-page-cards-read-statistics.md)
 
 ## Context

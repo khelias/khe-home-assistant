@@ -1,34 +1,7 @@
-// Soojuspump and Ventilatsioon reading card: ReadingCard (hourly line, cells, meter, shift stepper).
+// Soojuspump and Ventilatsioon reading card: ReadingCard (cells, meter, shift stepper).
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, words, withUnit, attrText, num, numOf, cap, unitOf, valueText, fmtN, a3Palette, a3Color, READING_CSS, HOUR, SEL, wirePoint, hh, dayWord, whenLabel, nearest, tzOf, hourlyRequest, cellSheet, cellRow, seriesFrom, lineStats, chartPaths, LoadingCard } = {}) {
-  // the WebSocket message for the hourly means of the last `hours` whole hours
-  const lineRequest = (id, hours, now) => hourlyRequest(id, now, hours, ['mean']);
-
-  // the hourly means as a line that ends at the live value, so its last point agrees with the big
-  // number while the hour's statistics are not compiled yet
-  function lineSeries(resp, id, live, now) {
-    const { points } = seriesFrom(resp, { entity: id, source: 'statistics', type: 'mean' });
-    if (live != null) points.push({ t: now, v: live, live: true });
-    return { kind: 'line', points };
-  }
-
-  // { lo, hi } a line is drawn between: its lineStats and a floor, padded; null without a value
-  function lineRange(stats, floor) {
-    if (!stats) return null;
-    const lo = floor == null ? stats.lo : Math.min(stats.lo, floor), hi = floor == null ? stats.hi : Math.max(stats.hi, floor);
-    const pad = (hi - lo) * 0.1 || 0.5;
-    return { lo: lo - pad, hi: hi + pad };
-  }
-
-  // three labels under a line from t0 to now: its start, its middle and 'nüüd', each as the day
-  // ('täna', 'eile' or the weekday) and the hour in the browser's zone
-  function lineAxis(t0, now, lang = 'et') {
-    const w = words(lang);
-    const at = t => { const d = new Date(t); return `${dayWord(t, now, lang) ?? w.weekdays[d.getDay()]} ${hh(d.getHours())}:00`; };
-    return [at(t0), at((t0 + now) / 2), w.now];
-  }
-
+export default function init({ esc, hasValue, stateOf, words, attrText, num, numOf, valueText, fmtN, a3Palette, a3Color, READING_CSS, tzOf, cellSheet, cellRow, LoadingCard } = {}) {
   // the shift as the stepper shows it and the line under its name
   const stepText = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}°`;
 
@@ -56,18 +29,16 @@ export default function init({ esc, hasValue, stateOf, words, withUnit, attrText
     return { name: m.name || '', value: valueText(st, m.decimals ?? 0, lang, { unit: m.unit }), pct: v === null ? 0 : Math.max(0, Math.min(100, (v / (m.max || 100)) * 100)), note: m.note || '' };
   }
 
-  // the entities a reading card redraws on: its own, its line's, chip's, note's, meter's and
+  // the entities a reading card redraws on: its own, its chip's, note's, meter's and
   // stepper's, and its cells' with their notes', rules' and counts'
   function readingWatched(c) {
     const chip = c.chip || {}, cells = c.cells || [];
     const ruled = cells.flatMap(x => (x.bad_if || []).flat().map(r => r.entity));
     const counted = cells.flatMap(x => ((x.count || {}).entities || []).map(e => e.entity));
-    return [...new Set([c.entity, (c.line || {}).statistic, chip.entity, chip.fault, ((c.note || {}).target || {}).entity, (c.meter || {}).entity, ...cells.map(x => x.entity), ...cells.map(x => (x.note || {}).entity), ...ruled, ...counted, (c.stepper || {}).entity].filter(Boolean))];
+    return [...new Set([c.entity, chip.entity, chip.fault, ((c.note || {}).target || {}).entity, (c.meter || {}).entity, ...cells.map(x => x.entity), ...cells.map(x => (x.note || {}).entity), ...ruled, ...counted, (c.stepper || {}).entity].filter(Boolean))];
   }
 
-  const LW = 341, LH = 88, LTOP = 8, LBOT = 4;
-
-  // One reading big, with a note, a chip, a meter, its hourly line, the reading and cells that open
+  // One reading big, with a note, a chip, a meter, the reading and cells that open
   // their history sheets and a stepper: Soojuspump's Küte and Soe vesi (ADR-011), Ventilatsioon's Toaõhk and Seade.
   // Every value reads its entity's unit, or the config's `unit` after its `scale`. The stepper's value moves at once and is
   // written once the taps settle (STEP_SETTLE); a pending value outlives redraws.
@@ -78,12 +49,10 @@ export default function init({ esc, hasValue, stateOf, words, withUnit, attrText
     _check(c) { if (!c.entity && !(c.cells || []).length) throw new Error('khe-reading-card: entity or cells is required'); }
     _watched() { return readingWatched(this._config); }
     _historyIds() { return (this._config.cells || []).filter(x => (x.note || {}).last_on).map(x => x.entity); }
-    _requests(now) { const l = this._config.line; return l ? { line: lineRequest(l.statistic, l.hours || 48, now) } : {}; }
     _html(states, pal) {
-      const c = this._config, now = Date.now(), st = states[c.entity], w = this._w, L = this._lang;
+      const c = this._config, st = states[c.entity], w = this._w, L = this._lang;
       this._actions = new Map();
       this._sheets = new Map();
-      this._point = null;
       // the cells alone (Valve's doors and Süsteem), with the note's text under them
       if (!c.entity) {
         const parts = [this._cells(states)];
@@ -91,48 +60,18 @@ export default function init({ esc, hasValue, stateOf, words, withUnit, attrText
         return `<div class="glass main">${parts.join('<span class="hr"></span>')}</div>`;
       }
       const value = valueText(st, c.decimals, L, c);
-      const l = c.line, hours = (l && l.hours) || 48, floor = l ? l.floor : undefined;
-      const { chart = '', key = '', range = null, unit = '' } = l ? this._line(states, pal, l, hours, now) : {};
       const n = c.note || {};
       let note = n.text || '';
       if (n.target) {
         const t = attrText(states[n.target.entity], n.target.attribute, L);
-        note = t ? `${w.target(t)}${floor != null ? w.notBelow(fmtN(floor, 0, L)) : ''}` : '';
-      } else if (n.range && range) {
-        const at = v => withUnit(fmtN(v, c.decimals ?? 1, L), unit);
-        note = w.rangeNote(hours, at(range.lo), at(range.hi));
+        note = t ? `${w.target(t)}${n.target.floor != null ? w.notBelow(fmtN(n.target.floor, 0, L)) : ''}` : '';
       }
-      this._sheets.set('v', cellSheet({ entity: c.entity, name: c.label, decimals: c.decimals, scale: c.scale, unit: c.unit, color: (l || {}).color, history: c.history }, states));
+      this._sheets.set('v', cellSheet({ entity: c.entity, name: c.label, decimals: c.decimals, scale: c.scale, unit: c.unit, color: c.color, history: c.history }, states));
       const top = `<span class="hd"><button type="button" class="l press" data-k="v" aria-label="${esc(w.history(`${c.label || ''} ${value}`))}"><span class="lab">${esc(c.label || '')}</span><span class="big"><span class="n num">${esc(value)}</span></span>${note ? `<span class="sub">${esc(note)}</span>` : ''}</button>${this._chip(states)}</span>`;
-      const parts = [`${top}${c.meter ? this._meter(states) : ''}${chart ? `<span class="ch">${chart}</span>${key}` : ''}`];
+      const parts = [`${top}${c.meter ? this._meter(states) : ''}`];
       if ((c.cells || []).length) parts.push(this._cells(states));
       if (c.stepper) parts.push(this._stepper(states));
       return `<div class="glass main">${parts.join('<span class="hr"></span>')}</div>`;
-    }
-    // the hourly line, its floor key and its { lo, hi } for the note; sets what pointing reads
-    _line(states, pal, l, hours, now) {
-      const d = this._data, w = this._w, L = this._lang;
-      if (!d) return { chart: `<span class="msg">${w.loading}</span>` };
-      if (d.error) return { chart: `<span class="msg">${w.dataFailed}</span>` };
-      const lst = states[l.statistic], live = hasValue(lst) ? num(lst.state) : null, unit = unitOf(lst);
-      const series = lineSeries(d.res.line, l.statistic, live, now);
-      const t0 = Math.floor(d.now / HOUR) * HOUR - hours * HOUR;
-      const range = lineStats(series, t0, now), r = lineRange(range, l.floor);
-      if (!r) return { chart: `<span class="msg">${w.noData}</span>` };
-      const color = a3Color(l.color)[0], dec = this._config.decimals ?? 1;
-      const p = chartPaths(series, { w: LW, h: LH, top: LTOP, bot: LBOT, t0, t1: now, lo: r.lo, hi: r.hi });
-      const y = v => LH - LBOT - ((v - r.lo) / (r.hi - r.lo)) * (LH - LTOP - LBOT);
-      const grid = [1 / 3, 2 / 3].map(f => `M0 ${(LH * f).toFixed(1)}H${LW}`).join('');
-      const floored = l.floor != null;
-      const floor = floored ? `<path d="M0 ${y(l.floor).toFixed(1)}H${LW}" stroke="${pal.sub}" stroke-dasharray="3 3" stroke-opacity="0.7" fill="none" vector-effect="non-scaling-stroke"/>` : '';
-      const pts = series.points;
-      this._point = {
-        pick: f => nearest(pts, t0 + f * (now - t0)),
-        read: i => ({ x: ((pts[i].t - t0) / (now - t0)) * LW, v: withUnit(fmtN(pts[i].v, dec, L), unit), when: pts[i].live ? w.now : whenLabel(pts[i].t, '24h', true, now, L) })
-      };
-      const chart = `<svg class="ln" viewBox="0 0 ${LW} ${LH}" preserveAspectRatio="none" role="img" aria-label="${esc(l.aria || this._config.label)}"><path d="${grid}" stroke="${pal.hair}" fill="none" vector-effect="non-scaling-stroke"/>${floor}<path d="${p.area}" fill="${color}" fill-opacity="0.16"/><path d="${p.line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${SEL(pal.text)}</svg><span class="lx" aria-hidden="true">${lineAxis(t0, now, L).map(x => `<span>${esc(x)}</span>`).join('')}</span>`;
-      const key = floored ? `<span class="key"><span><i style="height:2px;background:${color}"></i>${esc(l.name || '')}</span><span><i style="border-top:1px dashed ${pal.sub}"></i>${esc(w.limit(fmtN(l.floor, 0, L)))}</span></span>` : '';
-      return { chart, key, range, unit };
     }
     // Küte sees, Küte väljas, or Küte seisab while the fault is on
     _chip(states) {
@@ -197,21 +136,6 @@ export default function init({ esc, hasValue, stateOf, words, withUnit, attrText
       if (b) { if (!b.disabled) this._tap(Number(b.dataset.st)); return; }
       super._click(ev);
     }
-    // pointing at the line shows that hour's value and time in place of the value now
-    _wire() {
-      const P = this._point, svg = this._root.querySelector('svg.ln');
-      if (!P || !svg) return;
-      const hd = this._root.querySelector('.hd'), lab = hd.querySelector('.lab'), n = hd.querySelector('.n'), sel = svg.querySelector('.sel');
-      const was = [lab.textContent, n.textContent];
-      wirePoint(svg, P.pick, i => {
-        hd.classList.toggle('pointing', i !== null);
-        if (i === null) { sel.setAttribute('d', ''); [lab.textContent, n.textContent] = was; return; }
-        const r = P.read(i);
-        sel.setAttribute('d', `M${r.x.toFixed(1)} 0V${LH}`);
-        lab.textContent = cap(r.when);
-        n.textContent = r.v;
-      });
-    }
   }
 
   // the reading card's markup for a config, states and loaded data (`hist` the off-to-on times),
@@ -222,9 +146,9 @@ export default function init({ esc, hasValue, stateOf, words, withUnit, attrText
   }
 
   return {
-    exports: { lineRequest, lineSeries, lineRange, lineAxis, stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup },
+    exports: { stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup },
     elements: [
-    ["khe-reading-card", ReadingCard, "KHE reading", "One reading with its hourly line, cells and a stepper (A3)."],
+    ["khe-reading-card", ReadingCard, "KHE reading", "One reading with its cells and a stepper (A3)."],
   ]
   };
 }

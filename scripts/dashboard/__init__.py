@@ -9,13 +9,11 @@ from .climate import pergola, soojuspump, ventilatsioon
 from .energia import energia
 from .entities import (
     ACTIVE_ALARMS,
-    AHU_ENERGY,
     ALARM_MODES,
     ALARMS,
     BASE_UPDATES,
     BOILER_MONTH,
     BOILER_TEMP,
-    BOILER_TODAY,
     CONSUMPTION,
     COST,
     DHW,
@@ -34,6 +32,7 @@ from .entities import (
     HEATER_MONTH,
     HEATING,
     HEATING_FAULT,
+    HEATING_WATER,
     HOUSE3D_PATH,
     HUMIDITY,
     LEAVING,
@@ -139,7 +138,6 @@ from .security import (
 
 __all__ = [
     "ACTIVE_ALARMS",
-    "AHU_ENERGY",
     "ALARMS",
     "ALARM_MODES",
     "BACKGROUND",
@@ -147,7 +145,6 @@ __all__ = [
     "BELOW_FOUR",
     "BOILER_MONTH",
     "BOILER_TEMP",
-    "BOILER_TODAY",
     "COLUMNS",
     "CONSUMPTION",
     "COST",
@@ -168,6 +165,7 @@ __all__ = [
     "HEATER_MONTH",
     "HEATING",
     "HEATING_FAULT",
+    "HEATING_WATER",
     "HERO_HEIGHT",
     "HOUSE3D_PATH",
     "HUMIDITY",

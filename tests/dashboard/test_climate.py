@@ -30,6 +30,23 @@ def vent_tiles(node):
     return [c for c in walk(node) if c.get("entity") == D.MODE and c.get("modes")]
 
 
+def after_the_span(view):
+    """The view's cards that follow the span card, in order: kind, title, statistics, since."""
+    cards = view["sections"][1]["cards"]
+    at = [c["type"] for c in cards].index("custom:khe-span-card")
+    rows = []
+    for c in cards[at + 1 :]:
+        since = c.get("since")
+        if c["type"] == "custom:khe-trend-card":
+            series = [s["statistic"] for s in c["series"]]
+            rows.append(("trend", c["title"], series, since))
+        elif c["type"] == "custom:khe-payback-card":
+            rows.append(("payback", None, [c["recovered"], c["used"], c["heater"]], since))
+        elif c["type"] == "custom:khe-period-card":
+            rows.append(("period", None, [c["part"]["statistic"]], since["kwh"]))
+    return rows
+
+
 class Soojuspump(unittest.TestCase):
     def test_entities_links_and_metadata(self):
         expected = {
@@ -37,23 +54,28 @@ class Soojuspump(unittest.TestCase):
             D.HEATING_FAULT,
             D.TANK_FAULT,
             D.PANEL_TEMP,
-            D.LEAVING,
+            D.HEATING_WATER,
             D.PUMP_OUTDOOR,
             D.SHIFT,
             D.BOILER_TEMP,
             D.DHW,
-            D.BOILER_TODAY,
             D.BOILER_MONTH,
-            D.MONTH,
             D.SHADOW_OFFSET,
             D.SHADOW_DHW,
             D.DHW_AUTO,
             D.DHW_RULE,
         }
         self.assertLessEqual(expected, ids(without_sheets(SOOJUSPUMP)))
-        self.assertLessEqual({"/lovelace/soojuspump-seaded", "/lovelace/energia"}, links(SOOJUSPUMP))
+        self.assertLessEqual(
+            {"/lovelace/soojuspump-seaded", "/lovelace/energia"}, links(SOOJUSPUMP)
+        )
         self.assertEqual(
-            (SOOJUSPUMP["title"], SOOJUSPUMP["path"], SOOJUSPUMP["icon"], SOOJUSPUMP["max_columns"]),
+            (
+                SOOJUSPUMP["title"],
+                SOOJUSPUMP["path"],
+                SOOJUSPUMP["icon"],
+                SOOJUSPUMP["max_columns"],
+            ),
             ("Soojuspump", "soojuspump", "mdi:heat-pump", 2),
         )
         self.assertEqual(SOOJUSPUMP["background"], VIEW["background"])
@@ -81,7 +103,39 @@ class Soojuspump(unittest.TestCase):
     def test_the_stepper_is_the_shift_and_the_floor_is_the_boilers(self):
         readings = [c for c in walk(SOOJUSPUMP) if c.get("type") == "custom:khe-reading-card"]
         self.assertEqual([c["stepper"]["entity"] for c in readings if "stepper" in c], [D.SHIFT])
-        self.assertEqual([c["line"].get("floor") for c in readings], [None, D.DHW_FLOOR])
+        floors = [c["note"]["target"]["floor"] for c in readings if "note" in c]
+        self.assertEqual(floors, [D.DHW_FLOOR])
+
+    def test_the_trends_and_the_boilers_electricity_follow_the_span_card(self):
+        self.assertEqual(
+            after_the_span(SOOJUSPUMP),
+            [
+                ("trend", "Toas", [D.PANEL_TEMP], D.SINCE["readings"]),
+                (
+                    "trend",
+                    "Küttevesi ja väljas",
+                    [D.HEATING_WATER, D.PUMP_OUTDOOR],
+                    D.SINCE["heating"],
+                ),
+                ("trend", "Boileri vesi", [D.BOILER_TEMP], D.SINCE["readings"]),
+                ("period", None, [D.BOILER_MONTH], D.SINCE["parts"]),
+            ],
+        )
+        (part,) = [c for c in walk(SOOJUSPUMP) if c.get("type") == "custom:khe-period-card"]
+
+    def test_nothing_on_the_page_reads_the_old_statistics(self):
+        for view in (SOOJUSPUMP, VENTILATSIOON):
+            types = {c.get("type") for c in walk(view)}
+            self.assertNotIn("custom:khe-days-card", types)
+            self.assertFalse([c for c in walk(view) if "line" in c])
+        self.assertNotIn(D.LEAVING, ids(SOOJUSPUMP))
+
+    def test_the_pumps_temperatures_are_the_template_twins(self):
+        yaml = (ROOT / "config/packages/daikin.yaml").read_text()
+        names = re.findall(r'name: "([^"]+)"', yaml)
+        slug = {re.sub(r"[^a-z0-9]+", "_", n.lower().replace("ä", "a")) for n in names}
+        for entity in (D.HEATING_WATER, D.PUMP_OUTDOOR):
+            self.assertIn(entity.split(".")[1], slug)
 
     def test_every_sheet_names_its_source(self):
         for c in walk(SOOJUSPUMP):
@@ -125,7 +179,6 @@ class Ventilatsioon(unittest.TestCase):
             D.VENT_POWER_USE,
             D.EXCHANGER,
             D.RECOVERED,
-            D.AHU_ENERGY,
             D.VENT_MONTH,
             D.HEATER_MONTH,
             D.ACTIVE_ALARMS,
@@ -144,7 +197,7 @@ class Ventilatsioon(unittest.TestCase):
         self.assertEqual(VENTILATSIOON["background"], VIEW["background"])
         types = {c["type"] for s in VENTILATSIOON["sections"] for c in s["cards"]}
         self.assertTrue(all(t.startswith("custom:khe-") for t in types))
-        self.assertLessEqual({"custom:khe-reading-card", "custom:khe-days-card"}, types)
+        self.assertLessEqual({"custom:khe-reading-card", "custom:khe-payback-card"}, types)
 
     def test_mode_confirmations_and_tile_layout(self):
         confirmed = [
@@ -191,16 +244,17 @@ class Ventilatsioon(unittest.TestCase):
         self.assertEqual([n["entity"] for n in chips["notes"]], [D.FLOW_DOWN])
         self.assertEqual(chips["status"]["entity"], D.VENT_POWER)
 
-    def test_the_payback_overlays_the_units_electricity_with_a_ratio(self):
-        (days,) = [c for c in walk(VENTILATSIOON) if c.get("type") == "custom:khe-days-card"]
-        (s,) = days["series"]
-        self.assertEqual((s["statistic"], s["overlay"]["statistic"]), (D.RECOVERED, D.AHU_ENERGY))
-        self.assertEqual(s["headline"], "ratio")
-        self.assertEqual(days["days"], 16)
-        cells = {c.get("entity", c.get("kind")): c for c in days["cells"]}
-        self.assertEqual(cells[D.VENT_MONTH]["note_last"], "last_period")
-        self.assertEqual(cells[D.HEATER_MONTH]["bad_above"], 0)
-        self.assertIn("avg", cells)
+    def test_the_trends_and_the_payback_follow_the_span_card(self):
+        since = D.SINCE["readings"]
+        self.assertEqual(
+            after_the_span(VENTILATSIOON),
+            [
+                ("trend", "Niiskus", [D.HUMIDITY], since),
+                ("trend", "Õhk", [D.SUPPLY, D.EXTRACT, D.OUTDOOR], since),
+                ("payback", None, [D.RECOVERED, D.VENT_MONTH, D.HEATER_MONTH], D.SINCE["parts"]),
+                ("trend", "Filter", [D.FILTER], since),
+            ],
+        )
 
     def test_the_alarms_tile_shows_only_with_alarms(self):
         (t,) = [
