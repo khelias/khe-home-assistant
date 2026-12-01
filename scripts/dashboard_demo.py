@@ -617,15 +617,6 @@ entry(
     hind="14,4 c/kWh",
     **KWH,
 )
-entry(
-    "sensor.maja_eelmine_kuu",
-    "sensor.demo_house_last_month",
-    "612",
-    "Eelmine kuu",
-    kulu="84,12 €",
-    hind="13,7 c/kWh",
-    **KWH,
-)
 entry(dc.FORECAST, "sensor.demo_price_forecast", "36", "Prognoos katab", unit_of_measurement="h")
 entry("sensor.elektri_hind_see_tund", "sensor.demo_price_hour", "0.139", "Hind see tund", **PRICE)
 entry("sensor.elektri_hind_kokku", "sensor.demo_price_total", "0.143", "Kokku, 15 min", **PRICE)
@@ -1062,7 +1053,6 @@ def demo_recorder():
             "today": ids[dc.TODAY],
             "yesterday": ids[dc.YESTERDAY],
             "month": ids[dc.MONTH],
-            "last_month": ids[dc.LAST_MONTH],
         },
         # today's and tomorrow's prices, and the level sensor's word, price and spot price now;
         # the spot price is the price less `fees`

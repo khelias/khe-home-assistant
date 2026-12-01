@@ -229,7 +229,6 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
       out[h.today] = total(d0, now);
       out[h.yesterday] = total(d1, d0);
       out[h.month] = total(m0, now, true);
-      out[h.last_month] = total(m1, m0, true);
     }
     const f = spec.forecast;
     if (f) {

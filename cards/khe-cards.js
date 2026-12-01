@@ -9,7 +9,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 31;
+export const KHE_CARDS_VERSION = 32;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media'];
@@ -79,7 +79,7 @@ export const {
 } = core;
 
 export const {
-  RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotSeries, usageSheet, daysSheet, daysRequests
+  RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotSeries, monthStarts, usageSheet, daysSheet, daysRequests
 } = sheet;
 
 export const {
@@ -91,7 +91,7 @@ export const {
 } = leaves.tile.exports;
 
 export const {
-  monthPace, lastMonthValue, splitRows, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria
+  monthPace, monthsRequest, monthRows, monthTable, monthTableMarkup, lastMonthValue, splitRows, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria
 } = leaves.energy.exports;
 
 export const {

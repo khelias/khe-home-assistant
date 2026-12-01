@@ -20,7 +20,6 @@ def energia():
                         "month-card",
                         title="Energia",
                         month=E.MONTH,
-                        last_month=E.LAST_MONTH,
                         today=E.TODAY,
                         yesterday=E.YESTERDAY,
                         consumption=E.CONSUMPTION,
@@ -79,6 +78,7 @@ def energia():
                         parts=[
                             {
                                 "entity": E.BOILER_MONTH,
+                                "statistic": E.BOILER_TODAY,
                                 "name": "Boiler",
                                 "icon": "flame",
                                 "color": "orange",

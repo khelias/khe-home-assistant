@@ -170,12 +170,18 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
   // The days sheet's ranges (ADR-013): slots of HA's calendar days or months, the last one now
   const DAYS_RANGES = { '30d': { days: 30 }, '90d': { days: 90 }, '12m': { months: 12 } };
 
-  // { period, before, starts, end } of a days sheet's range in HA's zone: the start of the slot
-  // before the window, the slots' starts, oldest first, and the end of the last one
+  // { period, before, starts, end } of the last n months in HA's zone, this one last: the start of
+  // the month before the window, the months' starts, oldest first, and the end of the last one
+  function monthStarts(n, now, tz) {
+    const p = zoneParts(now, tz), at = i => dayStart(p.y, p.m - n + 1 + i, 1, tz);
+    return { period: 'month', before: at(-1), starts: Array.from({ length: n }, (_, i) => at(i)), end: at(n) };
+  }
+
+  // the same for a days sheet's range, by its months or its days
   function daysRange(range, now, tz) {
-    const r = DAYS_RANGES[range] || DAYS_RANGES['30d'], p = zoneParts(now, tz), n = r.months || r.days;
-    const at = i => (r.months ? dayStart(p.y, p.m - n + 1 + i, 1, tz) : dayStart(p.y, p.m, p.d - n + 1 + i, tz));
-    return { period: r.months ? 'month' : 'day', before: at(-1), starts: r.months ? Array.from({ length: n }, (_, i) => at(i)) : dayStarts(n, now, tz), end: at(n) };
+    const r = DAYS_RANGES[range] || DAYS_RANGES['30d'], p = zoneParts(now, tz), n = r.days;
+    if (r.months) return monthStarts(r.months, now, tz);
+    return { period: 'day', before: dayStart(p.y, p.m, p.d - n, tz), starts: dayStarts(n, now, tz), end: dayStart(p.y, p.m, p.d + 1, tz) };
   }
 
   // the WebSocket message for a days sheet (daysSheet's spec) over a range, from the slot before it:
@@ -185,23 +191,33 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     return { type: 'recorder/statistics_during_period', start_time: new Date(r.before).toISOString(), statistic_ids: [spec.statistic], period: r.period, types: [spec.type] };
   }
 
-  // a days sheet's slots, { period, end, pts, stats }: pts are { t, v, out } with v scaled, null
-  // without data; out says why a slot is kept out of the numbers: 'open' for the last, unfinished
-  // one, 'partial' for a statistic's first day or month (it begins mid-period: the slot before it
-  // has no data), 'late' past a delayed
-  // counter's cutoff. stats over the counted slots, { avg, total, small, big, last } with the
-  // last three slots, or null when none counts.
-  function slotSeries(resp, spec, range, now, tz, cutoff = Infinity) {
-    const { period, before, starts, end } = daysRange(range, now, tz);
-    const key = t => { const p = zoneParts(t, tz); return period === 'month' ? `${p.y}-${p.m}` : `${p.y}-${p.m}-${p.d}`; };
-    const rows = new Map(((resp || {})[spec.statistic] || []).map(r => [key(r.start), r]));
-    const scale = spec.scale || 1;
-    const pts = starts.map((t, i) => {
-      const r = rows.get(key(t)), v = r ? num(r[spec.type]) : null, e = i + 1 < starts.length ? starts[i + 1] : end;
-      return { t, v: v === null ? null : v * scale, out: i === starts.length - 1 ? 'open' : e > cutoff ? 'late' : false };
-    });
+  // why each slot of a delayed counter is kept out of the numbers, on pts { t, v } in order up to
+  // `end`: 'open' for the last, unfinished one, 'partial' for a statistic's first day or month (it
+  // begins mid-period: the slot before the window has no data either), 'late' past the cutoff
+  function markSlots(pts, end, cutoff, hasBefore) {
+    pts.forEach((p, i) => { const e = i + 1 < pts.length ? pts[i + 1].t : end; p.out = i === pts.length - 1 ? 'open' : e > cutoff ? 'late' : false; });
     const first = pts.findIndex(p => p.v !== null);
-    if (first >= 0 && !pts[first].out && (first > 0 || !rows.has(key(before)))) pts[first].out = 'partial';
+    if (first >= 0 && !pts[first].out && (first > 0 || !hasBefore)) pts[first].out = 'partial';
+    return pts;
+  }
+
+  // a statistic's slots over a span (daysRange): { t, v, out } with v scaled, null without data; out
+  // says why a slot is kept out of the numbers (markSlots)
+  function slotPoints(resp, id, type, { period, before, starts, end }, tz, cutoff, scale = 1) {
+    const key = t => { const p = zoneParts(t, tz); return period === 'month' ? `${p.y}-${p.m}` : `${p.y}-${p.m}-${p.d}`; };
+    const rows = new Map(((resp || {})[id] || []).map(r => [key(r.start), r]));
+    const pts = starts.map(t => {
+      const r = rows.get(key(t)), v = r ? num(r[type]) : null;
+      return { t, v: v === null ? null : v * scale };
+    });
+    return markSlots(pts, end, cutoff, rows.has(key(before)));
+  }
+
+  // a days sheet's slots, { period, end, pts, stats }: the points of slotPoints, and stats over the
+  // counted ones, { avg, total, small, big, last } with the last counted slot, or null when none counts
+  function slotSeries(resp, spec, range, now, tz, cutoff = Infinity) {
+    const span = daysRange(range, now, tz), { period, end } = span;
+    const pts = slotPoints(resp, spec.statistic, spec.type, span, tz, cutoff, spec.scale || 1);
     const counted = pts.filter(p => p.v !== null && !p.out);
     if (!counted.length) return { period, end, pts, stats: null };
     const total = counted.reduce((a, p) => a + p.v, 0);
@@ -512,5 +528,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     }
   }
 
-  return { RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotSeries, usageSheet, daysSheet, daysRequests, SHEET_CSS, Sheet };
+  return { RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotPoints, slotSeries, monthStarts, usageSheet, daysSheet, daysRequests, SHEET_CSS, Sheet };
 }

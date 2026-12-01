@@ -166,7 +166,6 @@ EN = {
     "Börs järgmine": "Spot next",
     "Börs praegu": "Spot now",
     "ECO sees": "ECO on",
-    "Eelmine kuu": "Last month",
     "Eemal": "Away",
     "Eile": "Yesterday",
     "Elekter": "Electricity",

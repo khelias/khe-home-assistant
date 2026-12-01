@@ -1,6 +1,6 @@
 # ADR-013: A days card opens a long-range sheet: 30 days, 90 days, 12 months
 
-- **Status:** Accepted (2026-11-13); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
+- **Status:** Accepted (2026-11-13, amended 2026-12-01: what the month period feeds and when the statistics begin); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
 - **Related:** extends [ADR-005](005-a3-glass-cards-history-sheet.md) decision 5, [ADR-008](008-a3-page-cards-read-statistics.md) decision 1 and [ADR-012](012-the-demo-is-the-houses-overview.md) decision 3
 
 ## Context
@@ -15,8 +15,8 @@ The sheet's ranges are fixed at 24 hours, 7 and 30 days (ADR-005 decision
 5), justified by the recorder keeping 30 days. Long-term statistics are
 never purged, so a statistic that the days cards read holds every day and
 month since it began. In the house that is the summer of 2026: the price
-from June, consumption and cost from July, the boiler and the recovered
-heat from August, each with a partial first month.
+from July, consumption and cost from August, the boiler and the recovered
+heat from September, each with a partial first month.
 
 ## Decision
 
@@ -60,7 +60,7 @@ Tile and reading sheets keep 24 hours, 7 and 30 days (ADR-005 decision 5).
 
 ## Consequences
 
-- 12 months shows 4 to 6 bars in 2026 and fills up as the statistics age.
-- A frontend or recorder change to the `month` period blanks only the
-  sheet's 12 months; the HA bump check in `docs/operational-notes.md`
+- 12 months shows 4 to 6 bars at the end of 2026 and fills up as the statistics age.
+- A frontend or recorder change to the `month` period blanks the sheet's
+  12 months and the month card's table (ADR-008); the HA bump check in `docs/operational-notes.md`
   covers it with the other statistics reads.

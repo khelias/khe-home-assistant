@@ -1,6 +1,6 @@
 # ADR-008: A3 page cards read the recorder's daily statistics themselves
 
-- **Status:** Accepted (2026-11-12); decision 1 extended to hourly lines by [ADR-011](011-a3-hourly-lines-and-a-written-setpoint.md) and to the month period of the days sheet by [ADR-013](013-days-cards-open-a-long-range-sheet.md); decision 2 extended to a stacked series' live today by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
+- **Status:** Accepted (2026-11-12, amended 2026-12-01: decisions 1 and 2 by the month card's months, decision 3 narrowed to the sub-meters); decision 1 extended to hourly lines by [ADR-011](011-a3-hourly-lines-and-a-written-setpoint.md) and to the month period of the days sheet by [ADR-013](013-days-cards-open-a-long-range-sheet.md); decision 2 extended to a stacked series' live today by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
 - **Related:** [ADR-002](002-own-dashboard-cards.md), [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-007](007-a3-in-the-overview.md)
 
 ## Context
@@ -20,17 +20,26 @@ card, which do not take A3's look.
    milliseconds, so a range across a clock change and a phone in another
    zone see HA's own days. A card loads when it first draws and again when
    the hour in HA's zone changes; cards asking the same thing in the same
-   hour share one request. The generator names each statistic.
+   hour share one request. The generator names each statistic. The month
+   card also reads `period: "month"`, for the two statistics its config
+   names (`consumption` and `usage_history.cost`): this month and the 13
+   before it, from the 1st one month earlier, so it can tell a month that
+   began before the window from one whose statistic starts in it.
 2. **A delayed counter has a cutoff.** Estfeed delivers hours late, so the
    cards read the counter by the hour for the last two days and treat the
    end of its last hour with data as the cutoff: days past it are drawn
    lighter and kept out of the averages and extremes, and the month's pace
-   is measured to it.
+   is measured to it. On the month card a month that ends past the cutoff
+   is drawn lighter, like a statistic's partial first month, and neither is
+   compared. The cost has its own cutoff there, since its prices can fail to
+   load. Without a cutoff there is no pace and no comparison, and the newest
+   month with a row counts as past it.
 3. **Last month per sub-meter comes from each sensor's own attribute**: the
    utility meters' `last_period`, and on Daikin's monthly boiler energy the
    attribute named by the previous month in English. On the first two days
    of a month last month's numbers are left out, since a sensor may still
-   hold the month before.
+   hold the month before. The house's own last month is the month card's
+   statistics row, named by its own start, so it shows from the 1st.
 
 ## Alternatives considered
 

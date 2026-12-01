@@ -325,9 +325,9 @@ behind every value and device. It replaced the Bubble Card trial of
   the average per counted day or month. The series' `title` names the sheet
   and its `more` is the entity "Rohkem" opens, since an `estfeed:`
   statistic has no state. Long-term statistics are not purged, but they
-  start in the summer of 2026 (the price in June, consumption and cost in
-  July, the boiler and the recovered heat in August), so 12 months shows 4
-  to 6 bars in 2026.
+  start in the summer of 2026 (the price in July, consumption and cost in
+  August, the boiler and the recovered heat in September), so 12 months
+  shows 4 to 6 bars at the end of 2026.
 - **Limits:** the pergola roof is a group without position and its state
   is `unknown`, so its tiles show no state, no command shows pressed and a
   tap opens more-info, not a sheet.
@@ -338,7 +338,8 @@ behind every value and device. It replaced the Bubble Card trial of
   switch it to 7 and 30 days, and a days card's headline to 12 months
   (the `month` period): the two WebSocket commands and the
   `background` handling (`hui-view-background.ts`) can change with the
-  frontend. Open Energia too: its cards read the same statistics command.
+  frontend. Open Energia too: its cards read the same statistics command,
+  and the month card's table the `month` period.
   On Soojuspump tap the shift once up and once back and see the unit take
   each (one `number.set_value` per settled change).
   On a wide screen check that the hero still stretches beside Elekter: it
@@ -365,8 +366,9 @@ behind every value and device. It replaced the Bubble Card trial of
   list or counters changed (ADR-017). Tap Lülita välja and cancel HA's
   confirmation.
 - **Energia** ([ADR-008](decisions/008-a3-page-cards-read-statistics.md)):
-  the month card reads `maja_sel_kuul`, `maja_eelmine_kuu`, `maja_tana` and
-  `maja_eile` with their `kulu` and `hind` attributes; the days cards read
+  the month card reads `maja_sel_kuul`, `maja_tana` and `maja_eile` with
+  their `kulu` and `hind` attributes, and the monthly statistics of Estfeed's
+  consumption and cost for its table. The days cards read
   daily statistics in HA's time zone (Estfeed consumption and cost, 31 days;
   `estfeed:estfeed_price` mean and max, 30 days), loading again each hour.
   Estfeed arrives hours late (about five on 2026-11-12): the end of its last
@@ -375,7 +377,9 @@ behind every value and device. It replaced the Bubble Card trial of
   the utility meters' `last_period` and the boiler's attribute named by the
   previous month in English (`October`), in January `Last December`
   (Daikin names the previous year's months so; seen on 2026-11-12); on the
-  first two days of a month it is left out.
+  first two days of a month it is left out. The boiler row's sheet reads
+  `boiler_energy_today`: the month sensor's statistics count Daikin's false
+  readings as use, though its own value for the month is right.
 - **Soojuspump** ([ADR-011](decisions/011-a3-hourly-lines-and-a-written-setpoint.md)):
   the chips card's `status` line (ok only while the heating switch is on
   and both Daikin faults read `off`, the faults as chips under it), then two

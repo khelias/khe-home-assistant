@@ -78,7 +78,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   @media (prefers-reduced-motion: reduce){.press:active{transform:none}}
   `;
 
-  // a progress track, the month card's and the reading card's meter
+  // a progress track, the reading card's meter
   const TRACK_CSS = `
   .track{position:relative;display:block;height:8px;border-radius:4px;background:var(--track);overflow:hidden}
   .track i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
@@ -327,10 +327,12 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return best;
   }
 
+  const monthName = (t, tz, locale) => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: tz }).format(new Date(t));
+
   // last month's name, Estonian ("oktoober") and as Daikin's month attributes name it ("October")
   function lastMonthName(now, tz, locale = 'et-EE') {
     const p = zoneParts(now, tz);
-    return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: tz }).format(new Date(dayStart(p.y, p.m - 1, 15, tz)));
+    return monthName(dayStart(p.y, p.m - 1, 15, tz), tz, locale);
   }
 
   const hourOfDay = (t, tz) => hh(zoneParts(t, tz).h);
@@ -622,5 +624,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return Number.isFinite(t) && t < dayStart(p.y, p.m, p.d, tz) ? 0 : Math.max(0, v);
   }
 
-  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H };
+  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H };
 }

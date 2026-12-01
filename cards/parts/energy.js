@@ -1,14 +1,77 @@
 // Energia and daily series cards: MonthCard, DaysCard, SplitCard and stacked-days helpers.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, words, formatNumber, withUnit, num, numOf, cap, unitOf, fmtN, a3Color, TRACK_CSS, PRICE_A3_CSS, W, SEL, wirePoint, chartKey, swatch, GRAY, parseEt, zoneParts, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, dayName, lastMonthName, tzOf, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, durText, colText, todayHours, barRect, usageSheet, daysSheet, daysRequests, KheCard, LoadingCard, DAY, icon, priceLevel, weekdayOf } = {}) {
+export default function init({ esc, hasValue, stateOf, words, formatNumber, withUnit, num, numOf, cap, unitOf, fmtN, a3Color, PRICE_A3_CSS, W, SEL, wirePoint, chartKey, swatch, GRAY, parseEt, zoneParts, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, dayName, monthName, lastMonthName, tzOf, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, durText, colText, todayHours, barRect, usageSheet, daysSheet, daysRequests, monthStarts, slotPoints, KheCard, LoadingCard, DAY, icon, priceLevel, weekdayOf } = {}) {
   // the month's cost at its pace: cost over the elapsed share of the month up to the data cutoff;
-  // null on the first two days, before any data, or without a cost
+  // null on the first two days, without a cutoff or without a cost
   function monthPace(cost, cutoff, now, tz) {
-    if (cost === null || cost === undefined || earlyInMonth(now, tz)) return null;
+    if (cost === null || cost === undefined || cutoff === null || earlyInMonth(now, tz)) return null;
     const [a, b] = monthSpan(now, tz);
-    const frac = (Math.min(cutoff ?? now, now) - a) / (b - a);
+    const frac = (Math.min(cutoff, now) - a) / (b - a);
     return frac > 0 ? cost / frac : null;
+  }
+
+  // the months the month card reads, this one included: the last of them has its year ago among them
+  // also when the newest row is last month
+  const MONTHS = 14;
+
+  // the WebSocket message for the months of a counter and its cost
+  const monthsRequest = (ids, now, tz) => ({ type: 'recorder/statistics_during_period', start_time: new Date(monthStarts(MONTHS, now, tz).before).toISOString(), statistic_ids: ids, period: 'month', types: ['change'] });
+
+  // the months of a counter (kWh) and its cost (€), oldest first: { t, kwh, eur, price, out }, price
+  // in cents/kWh. kwh and eur are null unless both statistics have the month, and out is set when
+  // either one's is. `cutoff` is { kwh, eur }, where each one's data ends (the cost's is the earlier
+  // when its prices failed to load); null, no row in the last two days, may have ended anywhere in
+  // the newest month with a row, so that one is late unless it is this month.
+  function monthRows(resp, consumption, cost, now, tz, cutoff) {
+    const span = monthStarts(MONTHS, now, tz);
+    const newest = id => Math.max(0, ...((resp || {})[id] || []).filter(r => num(r.change) !== null).map(r => r.start));
+    const points = (id, cut) => slotPoints(resp, id, 'change', span, tz, cut ?? newest(id));
+    const use = points(consumption, cutoff.kwh), money = points(cost, cutoff.eur);
+    return use.map((u, i) => {
+      const m = money[i], both = u.v !== null && m.v !== null;
+      return { t: u.t, kwh: both ? u.v : null, eur: both ? m.v : null, price: both && u.v > 0 ? (m.v / u.v) * 100 : null, out: u.out || m.out };
+    });
+  }
+
+  // the month card's table: { cur, rows, say } from monthRows. cur is this month at its pace,
+  // { t, eur, paceEur, paceKwh }, null on the first two days, without a cutoff and for a month of no
+  // kWh or €; rows are the four months before it, newest first, then, when it is whole, the same
+  // month a year before the first one shown (`ago`); say the sentence, '' without a cutoff and when a
+  // month it would compare is missing, partial, late or empty. `sensor` is this month's kWh and € so far.
+  function monthTable(months, sensor, cutoff, now, tz, lang = 'et') {
+    const w = words(lang), n = months.length, usable = m => !!m && !m.out && m.kwh > 0 && m.eur > 0;
+    let cur = null;
+    if (sensor.kwh > 0 && sensor.eur > 0) {
+      const paceEur = monthPace(sensor.eur, cutoff.eur, now, tz), paceKwh = monthPace(sensor.kwh, cutoff.kwh, now, tz);
+      if (paceEur !== null && paceKwh !== null) cur = { t: months[n - 1].t, eur: sensor.eur, paceEur, paceKwh };
+    }
+    const past = months.slice(-5, -1).reverse().filter(m => m.kwh !== null);
+    const ago = months[(cur ? n - 1 : months.indexOf(past[0])) - 12];
+    const rows = usable(ago) ? [...past, { ...ago, ago: true }] : past;
+    const last = months[n - 2], prev = months[n - 3];
+    const a = cur ? { kwh: cur.paceKwh, eur: cur.paceEur, price: (cur.paceEur / cur.paceKwh) * 100 } : last, b = cur ? last : prev;
+    if (cutoff.kwh === null || cutoff.eur === null || !usable(a) || !usable(b)) return { cur, rows, say: '' };
+    const pct = (x, y) => { const r = Math.round((x / y - 1) * 100); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)} %`; };
+    const d = a.eur - b.eur, diff = Math.round(Math.abs(d)), from = w.fromMonth[zoneParts(b.t, tz).m - 1];
+    const use = pct(a.kwh, b.kwh), price = pct(a.price, b.price);
+    const say = cur
+      ? w.paceSay(from, diff, d > 0, inLastMonth(now, tz, lang), use, price)
+      : w.monthSay(cap(monthName(a.t, tz, w.locale)), from, diff, d > 0, monthName(b.t, tz, w.locale), use, price);
+    return { cur, rows, say };
+  }
+
+  // the table's markup: a short month name, a bar of its € (this month's outlined to its pace), €,
+  // kWh and cents/kWh; '' without a row
+  function monthTableMarkup({ cur, rows }, tz, lang = 'et') {
+    if (!rows.length && !cur) return '';
+    const w = words(lang), top = Math.max(...rows.map(m => m.eur), cur ? cur.paceEur : 0) || 1;
+    const whole = v => String(Math.round(v)), pc = v => `${Math.max(0, v * 100).toFixed(1)}%`;
+    const label = m => { const p = zoneParts(m.t, tz), n = w.monthsShort[p.m - 1]; return m.ago ? `${n} ’${String(p.y).slice(2)}` : n; };
+    const row = (m, bar, eur, kwh, price, dim) => `<span class="tr${dim ? ' dim' : ''}"><span class="l">${esc(label(m))}</span>${bar}<span class="num">${eur}</span><span class="num">${kwh}</span><span class="num">${price}</span></span>`;
+    const head = `<span class="tr h" aria-hidden="true"><span></span><span></span><span>€</span><span>kWh</span><span>${w.centsCol}</span></span>`;
+    const curRow = cur ? row(cur, `<span class="bp" style="width:${pc(cur.paceEur / top)}"><i style="width:${pc(cur.eur / cur.paceEur)}"></i></span>`, `~${whole(cur.paceEur)}`, `~${whole(cur.paceKwh)}`, '') : '';
+    return `<span class="tb">${head}${curRow}${rows.map(m => row(m, `<span class="bb"><i style="width:${pc(m.eur / top)}"></i></span>`, whole(m.eur), whole(m.kwh), m.price === null ? '' : fmtN(m.price, 1, lang), m.out)).join('')}</span>`;
   }
 
   // Last month's value from a sensor's attributes: a utility meter's own one (`last_period`), or
@@ -106,59 +169,67 @@ export default function init({ esc, hasValue, stateOf, words, formatNumber, with
     return out;
   }
 
-  // the price card's look (.main, .hd, .lab, .big, .badge, .hr), and the month's own parts
-  const MONTH_CSS = `${PRICE_A3_CSS}${TRACK_CSS}
+  // the price card's look (.main, .hd, .lab, .big, .hr), and the month's own parts
+  const MONTH_CSS = `${PRICE_A3_CSS}
   .head{display:flex;flex-direction:column;gap:4px;padding:4px 4px 2px}
   h1{margin:0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-0.022em}
   .date{font-size:15px;font-weight:600;color:var(--sub)}
   .wrap{display:flex;flex-direction:column;gap:12px}
   .main{padding:16px}
   .big .u{font-size:17px}
-  .prog{display:flex;flex-direction:column;gap:6px}
-  .track i{background:#5e5ce6}
-  .pl{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--sub)}
-  .cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .tb{display:flex;flex-direction:column;gap:7px}
+  .tr{display:grid;grid-template-columns:70px minmax(0,1fr) 42px 54px 40px;align-items:center;font-size:14px;font-weight:600}
+  .tr > .num,.tr.h > span{text-align:right}
+  .tr.h{font-size:12px;color:var(--sub)}
+  .tr.dim{opacity:.55}
+  .tr .l{white-space:nowrap}
+  .bb,.bp{display:block;height:10px;border-radius:5px}
+  .bb i,.bp i{display:block;height:10px;border-radius:5px;background:#5e5ce6}
+  .bp{outline:1.5px dashed #5e5ce6;outline-offset:-1.5px}
+  .say{font-size:14px}
+  .cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .cells > span{display:flex;flex-direction:column;gap:1px;min-width:0}
   .cells .v{font-size:20px;font-weight:700;letter-spacing:-0.02em}
   .cells .v small{font-size:13px;font-weight:600;color:var(--sub)}
   .foot{font-size:12px;color:var(--sub)}
   `;
 
-  // Energia's top: the title and date, the month's cost and pace, today, yesterday and last month
+  // Energia's top: the title and date, the month's cost, the months side by side (from the monthly
+  // statistics of `consumption` and `usage_history.cost`), today and yesterday
   class MonthCard extends LoadingCard {
     static css = MONTH_CSS;
     _check(c) { if (!c.month) throw new Error('khe-month-card: month is required'); }
-    _watched() { const c = this._config; return [c.month, c.last_month, c.today, c.yesterday].filter(Boolean); }
-    _requests(now) { return this._config.consumption ? { cutoff: hourlyRequest(this._config.consumption, now) } : {}; }
+    _watched() { const c = this._config; return [c.month, c.today, c.yesterday].filter(Boolean); }
+    _requests(now, tz) {
+      const c = this._config, cost = (c.usage_history || {}).cost;
+      if (!c.consumption || !cost) return {};
+      return { cutoff: hourlyRequest(c.consumption, now), costCutoff: hourlyRequest(cost, now), months: monthsRequest([c.consumption, cost], now, tz) };
+    }
     _html(states) {
       const c = this._config, now = Date.now(), tz = tzOf(this._hass), p = zoneParts(now, tz), w = this._w, L = this._lang;
       const d = this._data && !this._data.error ? this._data : null;
-      const cutoff = d && d.res.cutoff ? dataCutoff(d.res.cutoff, c.consumption) : null;
       const st = states[c.month], a = hasValue(st) ? st.attributes || {} : {};
       const cost = parseEt(a.kulu), price = parseEt(a.hind), kwh = hasValue(st) ? formatNumber(st.state, 0, L) : null;
-      const lm = states[c.last_month], la = hasValue(lm) ? lm.attributes || {} : {};
-      const lastName = lastMonthName(now, tz, w.locale), early = earlyInMonth(now, tz), lastPrice = early ? null : parseEt(la.hind);
-      let badge = '';
-      if (price !== null && lastPrice) {
-        const r = price / lastPrice;
-        const tone = r > 1.03 ? 'high' : r < 0.97 ? 'good' : 'mid';
-        badge = `<span class="badge ${tone}">${esc(w.compare[tone](inLastMonth(now, tz, L)))}</span>`;
-      }
-      const [m0, m1] = monthSpan(now, tz), days = Math.round((m1 - m0) / DAY);
-      const pace = monthPace(cost, cutoff, now, tz);
-      const monthName = new Intl.DateTimeFormat(w.locale, { month: 'long', timeZone: tz }).format(new Date(now));
       this._sheets = new Map(c.usage_history ? [['m', usageSheet(c.month, c.usage_history, L)]] : []);
       this._actions = new Map();
-      const cell = (name, e, dec, show = true) => {
-        const s = states[e], ok = show && hasValue(s);
+      const failed = this._data && this._data.error;
+      let table = '', say = failed ? w.historyFailed : '';
+      if (d && d.res.months) {
+        const cutoff = { kwh: dataCutoff(d.res.cutoff, c.consumption), eur: dataCutoff(d.res.costCutoff, c.usage_history.cost) };
+        const months = monthRows(d.res.months, c.consumption, c.usage_history.cost, now, tz, cutoff);
+        const t = monthTable(months, { eur: cost, kwh: numOf(st) }, cutoff, now, tz, L);
+        table = monthTableMarkup(t, tz, L);
+        say = t.say;
+      }
+      const cell = (name, e, dec) => {
+        const s = states[e], ok = hasValue(s);
         return `<span><span class="lab">${esc(name)}</span><span class="v num">${ok ? `${formatNumber(s.state, dec, L)} <small>kWh</small>` : '–'}</span><span class="sub">${ok ? esc((s.attributes || {}).kulu || '') : ''}</span></span>`;
       };
-      const top = `<span class="hd"><span class="l"><span class="lab">${w.thisMonth}</span>${cost !== null ? `<span class="big"><span class="n num">${fmtN(cost, 2, L)}</span><span class="u">€</span></span>` : `<span class="big"><span class="u">${w.costUnknown}</span></span>`}${kwh ? `<span class="sub">${kwh} kWh${price !== null ? w.average(fmtN(price, 1, L)) : ''}</span>` : ''}</span>${badge}</span>`;
-      const prog = `<span class="prog"><span class="track" aria-hidden="true"><i style="width:${(((now - m0) / (m1 - m0)) * 100).toFixed(1)}%"></i></span><span class="pl"><span>${w.dayOf(p.d, days)}</span>${pace !== null ? `<span>${w.pace(Math.round(pace))}</span>` : ''}</span></span>`;
-      const cells = `<span class="cells">${cell(w.todayCell, c.today, 1)}${cell(w.yesterdayCell, c.yesterday, 1)}${cell(cap(lastName), c.last_month, 0, !early)}</span>`;
-      const inner = `${top}${prog}<span class="hr"></span>${cells}<span class="foot">${w.noFees}</span>`;
-      const main = c.usage_history ? `<button type="button" class="glass press main" data-k="m" aria-label="${w.monthAria}">${inner}</button>` : `<div class="glass main">${inner}</div>`;
-      return `<div class="wrap"><div class="head"><h1>${esc(c.title || w.energy)}</h1><span class="date">${esc(w.monthDate(monthName, p.d))}</span></div>${main}</div>`;
+      const top = `<span class="hd"><span class="l"><span class="lab">${w.thisMonth}</span>${cost !== null ? `<span class="big"><span class="n num">${fmtN(cost, 2, L)}</span><span class="u">€</span></span>` : `<span class="big"><span class="u">${w.costUnknown}</span></span>`}${kwh ? `<span class="sub">${kwh} kWh${price !== null ? w.average(fmtN(price, 1, L)) : ''}</span>` : ''}</span></span>`;
+      const cells = `<span class="cells">${cell(w.todayCell, c.today, 1)}${cell(w.yesterdayCell, c.yesterday, 1)}</span>`;
+      const inner = `${top}${table}${say ? `<span class="say">${esc(say).replace(/ (?=[%€])/g, '&nbsp;')}</span>` : ''}<span class="hr"></span>${cells}<span class="foot">${w.noFees}</span>`;
+      const main = c.usage_history ? `<button type="button" class="glass press main" data-k="m" aria-label="${esc(say ? `${w.monthAria}. ${say}` : w.monthAria)}">${inner}</button>` : `<div class="glass main">${inner}</div>`;
+      return `<div class="wrap"><div class="head"><h1>${esc(c.title || w.energy)}</h1><span class="date">${esc(w.monthDate(monthName(now, tz, w.locale), p.d))}</span></div>${main}</div>`;
     }
   }
 
@@ -389,7 +460,8 @@ export default function init({ esc, hasValue, stateOf, words, formatNumber, with
         const note = r.rest ? (stale ? w.late : w.restNote) : r.last !== null ? w.inLast(inLastMonth(Date.now(), tzOf(this._hass), L), kwh(r.last)) : '';
         const body = `<i style="background:${color(r)}">${icon(r.icon || 'bolt', 18, 'currentColor')}</i><span class="m"><span class="n">${esc(r.name)}</span><span class="sub">${esc(note)}</span></span><span class="e"><b class="num">${kwh(r.kwh)} kWh</b><span class="sub">${r.share} %</span></span>`;
         if (r.rest) return `<div class="r">${body}</div>`;
-        this._sheets.set(`r${i}`, { title: r.name, entity: r.entity, more: r.entity, decimals: 1, unit: 'kWh', color: r.color, view: r.view, history: { source: 'statistics', type: 'change', entity: r.entity } });
+        const id = r.statistic || r.entity;
+        this._sheets.set(`r${i}`, { title: r.name, entity: r.entity, more: id, decimals: 1, unit: 'kWh', color: r.color, view: r.view, history: { source: 'statistics', type: 'change', entity: id } });
         return `<button type="button" class="r press" data-k="r${i}" aria-label="${esc(w.splitAria(r.name, kwh(r.kwh)))}">${body}</button>`;
       }).join('');
       return `<div class="glass box">${bar ? `<span class="bar" aria-hidden="true">${bar}</span>` : ''}<span class="rows">${list || `<span class="sub">${w.noDataShort}</span>`}</span></div>`;
@@ -397,9 +469,9 @@ export default function init({ esc, hasValue, stateOf, words, formatNumber, with
   }
 
   return {
-    exports: { monthPace, lastMonthValue, splitRows, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria },
+    exports: { monthPace, monthsRequest, monthRows, monthTable, monthTableMarkup, lastMonthValue, splitRows, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria },
     elements: [
-    ["khe-month-card", MonthCard, "KHE month", "The month's energy cost, its pace, today, yesterday and last month (A3)."],
+    ["khe-month-card", MonthCard, "KHE month", "The month's energy cost, the months side by side, today and yesterday (A3)."],
     ["khe-days-card", DaysCard, "KHE days", "Daily bars of a statistic, several behind a switch (A3)."],
     ["khe-split-card", SplitCard, "KHE split", "Who used the month's energy (A3)."],
   ]

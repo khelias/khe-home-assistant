@@ -17,7 +17,7 @@ const py = `import json, sys; sys.path.insert(0, 'scripts'); import dashboard_de
 m = __import__('house3d_model'); fx = m.with_room_names(m.merge(m.read_layers('tests/house3d/fixture-demo.md'), m.CARD))
 ids = {k: v['id'] for k, v in d.CATALOGUE.items()}
 print(json.dumps({'spec': d.demo_recorder(), 'en': d.demo_states_en(fx)['levels'], 'et': d.demo_states(fx)['levels'],
-  'ids': {k: ids[getattr(dc, k)] for k in ('MONTH', 'TODAY', 'YESTERDAY', 'LAST_MONTH', 'BOILER_MONTH', 'BOILER_TODAY', 'VENT_MONTH', 'AHU_ENERGY', 'RECOVERED', 'OUTDOOR', 'HUMIDITY', 'FORECAST', 'PRICE_LEVEL', 'PERGOLA_LIGHT')},
+  'ids': {k: ids[getattr(dc, k)] for k in ('MONTH', 'TODAY', 'YESTERDAY', 'BOILER_MONTH', 'BOILER_TODAY', 'VENT_MONTH', 'AHU_ENERGY', 'RECOVERED', 'OUTDOOR', 'HUMIDITY', 'FORECAST', 'PRICE_LEVEL', 'PERGOLA_LIGHT')},
   'stats': {k: d.STATISTICS[getattr(dc, k)] for k in ('CONSUMPTION', 'COST', 'PRICE_STAT')}}))`;
 const { spec, en, et, ids, stats } = JSON.parse(execFileSync('python3', ['-I', '-c', py], { cwd: ROOT, encoding: 'utf8' }));
 const rec = createRecorder(spec, { zoneParts, dayStart, lastMonthName });
@@ -54,7 +54,7 @@ test('an unknown id answers empty, an unknown command fails', async () => {
 test('the counters equal their days on the 1st, the 2nd and the 28th of a month', async () => {
   for (const at of ['2026-11-01T09:30:00Z', '2026-11-02T21:10:00Z', '2026-11-28T00:20:00Z', '2027-01-01T05:00:00Z']) {
     const now = Date.parse(at), s = rec.dated(now, { levels: et });
-    const p = zoneParts(now, TZ), m0 = dayStart(p.y, p.m, 1, TZ), m1 = dayStart(p.y, p.m - 1, 1, TZ), d0 = dayStart(p.y, p.m, p.d, TZ);
+    const p = zoneParts(now, TZ), m0 = dayStart(p.y, p.m, 1, TZ), d0 = dayStart(p.y, p.m, p.d, TZ);
     const days = id => stat(now, id, 'day', ['change'], m0).then(r => sumOf(r[id] || []));
     assert.equal(s[ids.MONTH].state, (await days(stats.CONSUMPTION)).toFixed(1), at);
     assert.equal(s[ids.BOILER_MONTH].state, (await days(ids.BOILER_MONTH)).toFixed(1), at);
@@ -63,8 +63,6 @@ test('the counters equal their days on the 1st, the 2nd and the 28th of a month'
     assert.equal(s[ids.VENT_MONTH].state, (await days(ids.AHU_ENERGY)).toFixed(1), at);
     const today = (await stat(now, stats.CONSUMPTION, 'day', ['change'], d0))[stats.CONSUMPTION];
     assert.equal(s[ids.TODAY].state, (today ? sumOf(today) : 0).toFixed(1), at);
-    const last = (await stat(now, stats.CONSUMPTION, 'day', ['change'], m1))[stats.CONSUMPTION].filter(r => r.start < m0);
-    assert.equal(s[ids.LAST_MONTH].state, sumOf(last).toFixed(1), at);
     // the month's cost and price come from the same hours, in Estonian
     const cost = await days(stats.COST);
     assert.equal(s[ids.MONTH].attributes.kulu, `${cost.toFixed(2).replace('.', ',')} €`, at);

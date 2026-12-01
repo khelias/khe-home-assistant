@@ -14,7 +14,6 @@ class Energia(unittest.TestCase):
     def test_entities_and_links_are_present(self):
         expected = {
             D.MONTH,
-            D.LAST_MONTH,
             D.TODAY,
             D.YESTERDAY,
             D.CONSUMPTION,
@@ -58,6 +57,16 @@ class Energia(unittest.TestCase):
             with self.subTest(part=part["name"]):
                 self.assertIn(part["last"], ("month", "last_period"))
                 self.assertTrue(part["view"].startswith("/lovelace/"))
+        boiler = next(p for p in split["parts"] if p["entity"] == D.BOILER_MONTH)
+        # the month's own statistics count false readings
+        self.assertEqual(boiler["statistic"], D.BOILER_TODAY)
+        self.assertFalse(any("statistic" in p for p in split["parts"] if p is not boiler))
+
+    def test_the_months_come_from_the_statistics_the_card_names(self):
+        (month,) = [c for c in walk(ENERGIA) if c.get("type") == "custom:khe-month-card"]
+        self.assertNotIn("last_month", month)
+        self.assertEqual(month["consumption"], D.CONSUMPTION)
+        self.assertEqual(month["usage_history"]["cost"], D.COST)
 
 
 if __name__ == "__main__":
