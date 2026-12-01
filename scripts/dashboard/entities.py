@@ -55,6 +55,9 @@ PRICE_LEVEL = "sensor.elektri_hinna_tase"
 PRICE_NOW = "sensor.elektri_hind_see_tund"
 PRICE_STAT = "estfeed:estfeed_price"
 PRICE_BANDS = [0.15, 0.25]
+# first day of each statistic Energia's period card and split read (ADR-020): use and cost, the
+# price, and the counters that split the use
+SINCE = {"kwh": "2026-08-12", "price": "2026-07-13", "parts": "2026-09-13"}
 WASH = "sensor.odavaim_aken_pesu"
 SAUNA = "sensor.odavaim_aken_saun"
 TOMORROW = "sensor.homme_elekter"
@@ -66,10 +69,11 @@ MONTH = "sensor.maja_sel_kuul"
 BOILER_MONTH = "sensor.boiler_energy_month"
 VENT_MONTH = "sensor.ventilatsioon_sel_kuul"
 HEATER_MONTH = "sensor.jarelkute_sel_kuul"
+# the period each figure opens on Energia (ADR-020)
 USAGE = [
-    (TODAY, "Täna"),
-    (YESTERDAY, "Eile"),
-    (MONTH, "Sel kuul"),
+    (TODAY, "Täna", {"kind": "day"}),
+    (YESTERDAY, "Eile", {"kind": "day", "back": 1}),
+    (MONTH, "Sel kuul", {"kind": "month"}),
 ]
 CONSUMPTION = "estfeed:estfeed_consumption_642b"
 COST = "estfeed:estfeed_cost_642b"

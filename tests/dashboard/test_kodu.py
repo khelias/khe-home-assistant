@@ -23,7 +23,7 @@ VIEW = CONFIG["views"][0]
 
 
 class FirstPage(unittest.TestCase):
-    def test_required_entities_are_on_the_page_and_usage_stats_in_sheet(self):
+    def test_required_entities_are_on_the_page(self):
         on_page = ids(without_sheets(VIEW))
         expected = {
             D.OUTDOOR,
@@ -57,8 +57,20 @@ class FirstPage(unittest.TestCase):
             *[e for e, _ in PEOPLE],
         }
         self.assertLessEqual(expected, on_page)
-        sheets = [d["usage_history"] for d in walk(VIEW) if "usage_history" in d]
-        self.assertLessEqual({D.CONSUMPTION, D.COST}, ids(sheets))
+
+    def test_every_figure_of_use_opens_its_period_on_energia(self):
+        cards = [d for d in walk(VIEW) if d.get("usage")]
+        self.assertTrue(cards)
+        for price in cards:
+            self.assertEqual(price["usage_path"], "/lovelace/energia")
+            self.assertEqual(
+                [(u["entity"], u["period"]) for u in price["usage"]],
+                [
+                    (D.TODAY, {"kind": "day"}),
+                    (D.YESTERDAY, {"kind": "day", "back": 1}),
+                    (D.MONTH, {"kind": "month"}),
+                ],
+            )
 
     def test_cards_are_the_repos_own(self):
         types = {c["type"] for s in VIEW["sections"] for c in s["cards"]}
@@ -121,7 +133,7 @@ class Actions(unittest.TestCase):
 
     def test_every_sheet_names_its_source(self):
         for c in walk(VIEW):
-            h = c.get("history") or c.get("usage_history")
+            h = c.get("history")
             if isinstance(h, dict) and "type" in c:
                 with self.subTest(card=c.get("name") or c["type"]):
                     self.assertIn(h["source"], ("statistics", "history"))

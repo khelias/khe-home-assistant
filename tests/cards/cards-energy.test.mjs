@@ -1,4 +1,4 @@
-// Tests of A3 Energia helpers: HA time zone, daily statistics, pace and split (ADR-008).
+// Tests of A3 Energia helpers: HA time zone, daily statistics and pace (ADR-008).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cards as A3, st, TZ, NOW, iso, fixture } from './cards-harness.mjs';
@@ -65,7 +65,7 @@ test('Energia: daily series from the house, a missing day as null, tomorrow left
   assert.equal(pts[30].label, '12.11');
   const price = A3.dailySeries(DAILY.daily_price, 'sensor.c', 'mean', 30, DAILY.now, TZ);
   assert.equal(price.length, 30);
-  assert.ok(price.every(p => p.max !== null && p.max >= p.v));
+  assert.ok(price.every(p => p.v !== null));
   const gap = A3.dailySeries({ 'sensor.a': DAILY.daily_change['sensor.a'].slice(2) }, 'sensor.a', 'change', 31, DAILY.now, TZ);
   assert.equal(gap[0].v, null);
   assert.deepEqual(A3.dailySeries({}, 'sensor.a', 'change', 3, DAILY.now, TZ).map(p => p.v), [null, null, null]);
@@ -90,13 +90,6 @@ test('Energia: the cutoff of a delayed counter, and the days it keeps out', () =
   assert.equal(A3.dayStats(pts.map(p => ({ ...p, v: null }))), null);
 });
 
-test('Energia: price stats with the dearest hour', () => {
-  const pts = A3.dailySeries(DAILY.daily_price, 'sensor.c', 'mean', 30, DAILY.now, TZ);
-  const s = A3.dayStats(pts);
-  assert.equal(s.peak.v, Math.max(...pts.map(p => p.max)));
-  assert.equal(s.small.v, Math.min(...pts.map(p => p.v)));
-});
-
 test('Energia: the pace to the cutoff, hidden on the first two days and without data', () => {
   const now = Date.parse('2026-11-16T10:00:00Z'), cutoff = Date.parse('2026-11-15T22:00:00Z');
   // 15 of 30 days to the cutoff: twice the cost so far
@@ -106,53 +99,6 @@ test('Energia: the pace to the cutoff, hidden on the first two days and without 
   assert.equal(A3.monthPace(100, Date.parse('2026-10-30T00:00:00Z'), now, TZ), null);
   // a cutoff in the future counts to now
   assert.ok(Math.abs(A3.monthPace(100, now + 1e9, now, TZ) - A3.monthPace(100, now, now, TZ)) < 1e-9);
-});
-
-const SPLIT = {
-  total: 'sensor.total', fresh: 'binary_sensor.fresh',
-  parts: [
-    { entity: 'sensor.boiler', name: 'Boiler', last: 'month' },
-    { entity: 'sensor.vent', name: 'Ventilatsioon', last: 'last_period' },
-    { entity: 'sensor.heater', name: 'Järelküte', last: 'last_period', hide_zero: true }
-  ]
-};
-const splitStates = (over = {}) => ({
-  'sensor.total': st('362'), 'binary_sensor.fresh': st('on'),
-  'sensor.boiler': st('50', { October: 106, December: '-', 'Last December': 43 }), 'sensor.vent': st('15.879', { last_period: '42.589' }),
-  'sensor.heater': st('0', { last_period: '0' }), ...over
-});
-
-test('Energia: the split, Järelküte out at 0, last month per sensor, the rest of the house', () => {
-  const { rows, stale } = A3.splitRows(splitStates(), SPLIT, NOW, TZ);
-  assert.deepEqual(rows.map(r => [r.name, r.kwh, r.share, r.last]), [
-    ['Boiler', 50, 14, 106], ['Ventilatsioon', 15.879, 4, 42.589], ['Ülejäänud maja', 362 - 50 - 15.879, 82, null]
-  ]);
-  assert.equal(stale, false);
-  const heated = A3.splitRows(splitStates({ 'sensor.heater': st('3.2', { last_period: '0' }) }), SPLIT, NOW, TZ).rows;
-  assert.equal(heated[2].name, 'Järelküte');
-});
-
-test('Energia: a delayed total never makes the rest negative or the shares pass 100', () => {
-  const { rows, stale } = A3.splitRows(splitStates({ 'sensor.total': st('40'), 'binary_sensor.fresh': st('off') }), SPLIT, NOW, TZ);
-  const rest = rows[rows.length - 1];
-  assert.equal(rest.kwh, 0);
-  assert.ok(rows.reduce((a, r) => a + r.share, 0) <= 101);
-  assert.equal(stale, true);
-});
-
-test('Energia: last month hidden on the first two days, and a dash or missing month left out', () => {
-  const early = A3.splitRows(splitStates(), SPLIT, Date.parse('2026-11-01T10:00:00Z'), TZ).rows;
-  assert.ok(early.every(r => r.last === null));
-  // in January last month is Daikin's `Last December`, not this year's December ("-")
-  const jan = A3.splitRows(splitStates(), SPLIT, Date.parse('2027-01-10T10:00:00Z'), TZ).rows;
-  assert.equal(jan[0].last, 43);
-  const gone = A3.splitRows(splitStates({ 'sensor.vent': st('unavailable') }), SPLIT, NOW, TZ).rows;
-  assert.deepEqual(gone.map(r => r.name), ['Boiler', 'Ülejäänud maja']);
-});
-
-test('Energia: the usage sheet spec both the price card and the month card open', () => {
-  const h = { entity: 'stat:a', cost: 'stat:b', source: 'statistics', type: 'change' };
-  assert.deepEqual(A3.usageSheet('sensor.m', h), { title: 'Tarbimine', entity: 'sensor.m', more: 'sensor.m', decimals: 1, unit: 'kWh', color: 'indigo', history: h });
 });
 
 test('dayName: the weekday and date in HA\'s zone', () => {
@@ -348,9 +294,11 @@ test('months: the table, scaled to the largest €, dimmed and labelled', () => 
   const first = markup(HOUSE, at('2026-12-01T18:00:00'));
   assert.equal((first.match(/class="tr/g) || []).length, 5);
   assert.match(first, /<span>€<\/span><span>kWh<\/span><span>senti<\/span>/);
-  assert.match(first, /<span class="tr"><span class="l">nov<\/span><span class="bb"><i style="width:100\.0%"><\/i><\/span><span class="num">250<\/span><span class="num">1000<\/span><span class="num">25,0<\/span>/);
-  assert.match(first, /<span class="tr dim"><span class="l">aug<\/span><span class="bb"><i style="width:28\.8%">/);
+  assert.match(first, /<button type="button" class="tr" data-k="m\d+"><span class="l">nov<\/span><span class="bb"><i style="width:100\.0%"><\/i><\/span><span class="num">250<\/span><span class="num">1000<\/span><span class="num">25,0<\/span>/);
+  assert.match(first, /<button type="button" class="tr dim" data-k="m\d+"><span class="l">aug<\/span><span class="bb"><i style="width:28\.8%">/);
   assert.ok(!first.includes('class="bp"'));
+  // a month's row is a button holding its own month, the head row is not
+  assert.deepEqual([...first.matchAll(/data-k="m(\d+)"/g)].map(m => Number(m[1])), ['2026-11', '2026-10', '2026-09', '2026-08'].map(monthAt));
   const cutoff = monthAt('2026-12') + (monthAt('2027-01') - monthAt('2026-12')) / 2;
   const mid = markup({ ...HOUSE, '2026-12': [600, 200] }, cutoff + 5 * 3600e3, { kwh: 600, eur: 200 }, cutoff);
   // the pace is the largest €: its outline is full width, half of it solid, and no cents

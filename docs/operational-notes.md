@@ -186,8 +186,10 @@ with `?v=${KHE_CARDS_VERSION}` and retry):
 `custom:khe-chips-card`, `custom:khe-heading-card` and
 `custom:khe-status-card`, with `style: a3` on the first three
 ([ADR-005](decisions/005-a3-glass-cards-history-sheet.md)), and for Energia
-`custom:khe-month-card`, `custom:khe-days-card` and `custom:khe-split-card`
-([ADR-008](decisions/008-a3-page-cards-read-statistics.md)), and for
+`custom:khe-month-card`
+([ADR-008](decisions/008-a3-page-cards-read-statistics.md)),
+`custom:khe-period-card` and `custom:khe-split-card`
+([ADR-020](decisions/020-energia-one-period-and-one-unit.md)), and for
 Soojuspump `custom:khe-reading-card`
 ([ADR-011](decisions/011-a3-hourly-lines-and-a-written-setpoint.md)), which
 Ventilatsioon uses too with any unit, a meter and three cells, beside a days
@@ -309,19 +311,16 @@ behind every value and device. It replaced the Bubble Card trial of
   Without `height` the card is as before.
 - **The sheet's data:** `recorder/statistics_during_period` for entities with
   long-term statistics (5-minute, hourly and daily means for 24 h, 7 and
-  30 days; hourly and daily `change` for the Estfeed counters, which arrive
-  with Estfeed's own delay), and `history/history_during_period` with the
+  30 days; hourly and daily `change` for energy counters), and `history/history_during_period` with the
   minimal response for the rest, including the heating water's temperature,
   which keeps no statistics. Empty statistics fall back to history. The
   recorder keeps 30 days. The price sheet shows the 48-hour forecast; it is
   not recorded, so it has no ranges.
 - **The days sheet** ([ADR-013](decisions/013-days-cards-open-a-long-range-sheet.md)):
-  a days card's headline opens the picked series (Energia's kWh or Eurod)
-  as daily statistics for 30 and 90 days and `period: "month"` for 12
+  a days card's headline opens its series as daily statistics for 30 and 90 days and `period: "month"` for 12
   months, counted in HA's calendar with today or this month the last slot.
-  The last slot, a statistic's first day or month (the sheet reads one slot
-  before the window to tell) and Estfeed's
-  days past its cutoff are lighter and out of the numbers; the big value is
+  The last slot and a statistic's first day or month (the sheet reads one
+  slot before the window to tell) are lighter and out of the numbers; the big value is
   the average per counted day or month. The series' `title` names the sheet
   and its `more` is the entity "Rohkem" opens, since an `estfeed:`
   statistic has no state. Long-term statistics are not purged, but they
@@ -338,8 +337,9 @@ behind every value and device. It replaced the Bubble Card trial of
   switch it to 7 and 30 days, and a days card's headline to 12 months
   (the `month` period): the two WebSocket commands and the
   `background` handling (`hui-view-background.ts`) can change with the
-  frontend. Open Energia too: its cards read the same statistics command,
-  and the month card's table the `month` period.
+  frontend. Open Energia too: step Päev, Nädal, Kuu and Aasta in each unit
+  (the hour, day and month periods of the same command), and compare a
+  finished month's kWh with the month card's table.
   On Soojuspump tap the shift once up and once back and see the unit take
   each (one `number.set_value` per settled change).
   On a wide screen check that the hero still stretches beside Elekter: it
@@ -365,21 +365,23 @@ behind every value and device. It replaced the Bubble Card trial of
   "Täna pole veel vaadatud." while the TV is on means the package's session
   list or counters changed (ADR-017). Tap Lülita välja and cancel HA's
   confirmation.
-- **Energia** ([ADR-008](decisions/008-a3-page-cards-read-statistics.md)):
+- **Energia** ([ADR-008](decisions/008-a3-page-cards-read-statistics.md),
+  [ADR-020](decisions/020-energia-one-period-and-one-unit.md)):
   the month card reads `maja_sel_kuul`, `maja_tana` and `maja_eile` with
   their `kulu` and `hind` attributes, and the monthly statistics of Estfeed's
-  consumption and cost for its table. The days cards read
-  daily statistics in HA's time zone (Estfeed consumption and cost, 31 days;
-  `estfeed:estfeed_price` mean and max, 30 days), loading again each hour.
-  Estfeed arrives hours late (about five on 2026-11-12): the end of its last
-  hour with data is the cutoff, days past it are lighter and out of the
-  numbers, and the month's pace counts to it. The split card's last month is
-  the utility meters' `last_period` and the boiler's attribute named by the
-  previous month in English (`October`), in January `Last December`
-  (Daikin names the previous year's months so; seen on 2026-11-12); on the
-  first two days of a month it is left out. The boiler row's sheet reads
-  `boiler_energy_today`: the month sensor's statistics count Daikin's false
-  readings as use, though its own value for the month is right.
+  consumption and cost for its table. The period card shows a day, a week, a
+  month or a year in €, kWh or senti, from hour, day or month statistics of
+  consumption, cost and `estfeed:estfeed_price` from the start of the period
+  before; the month card's rows, Täna and Eile, and Kodu's use row set that
+  period, and the split follows it. The period and the unit live in the open
+  page only. Estfeed arrives hours late (about five on 2026-11-12): the end
+  of its last hour with data is the cutoff, slots past it are lighter and out
+  of the numbers, and the month's pace counts to it. The split reads hourly
+  statistics of `boiler_energy_today` (the month sensor's statistics count
+  Daikin's false readings as use; it reports whole kWh, so its euros carry
+  "~"), `ventilatsioon_sel_kuul` and `jarelkute_sel_kuul`, each hour at its own
+  price; a year reads the house's total by the month. Where the statistics
+  begin is `SINCE` in `entities.py`.
 - **Soojuspump** ([ADR-011](decisions/011-a3-hourly-lines-and-a-written-setpoint.md)):
   the chips card's `status` line (ok only while the heating switch is on
   and both Daikin faults read `off`, the faults as chips under it), then two

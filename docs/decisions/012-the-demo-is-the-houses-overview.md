@@ -1,6 +1,6 @@
 # ADR-012: The demo is the house's Overview, and the cards carry their own English
 
-- **Status:** Accepted (2026-11-12); decision 3 extended to the month period by [ADR-013](013-days-cards-open-a-long-range-sheet.md) and to the TV's watch time by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md); amended (2026-11-23) to point decision 1 at `dashboard.overview()` after the legacy Kodu stock views were retired (ADR-007).
+- **Status:** Accepted (2026-11-12); amended 2026-12-01; decision 3 extended to the month period by [ADR-013](013-days-cards-open-a-long-range-sheet.md), to the price's known hours ahead by [ADR-020](020-energia-one-period-and-one-unit.md) and to the TV's watch time by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md); amended (2026-11-23) to point decision 1 at `dashboard.overview()` after the legacy Kodu stock views were retired (ADR-007).
 - **Related:** [ADR-002](002-own-dashboard-cards.md), [ADR-003](003-demo-in-english.md), [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-007](007-a3-in-the-overview.md), [ADR-008](008-a3-page-cards-read-statistics.md)
 
 ## Context
@@ -47,8 +47,9 @@ words. A translation of the config cannot reach those.
    from it.** The generator writes per-statistic profiles to
    `recorder.json` (a measurement's wave around a level, a counter's daily
    shape, the price's day, an on/off entity's hours); `demo/recorder.js`
-   answers `recorder/statistics_during_period` (5-minute, hour and day;
-   mean, min, max, change) and `history/history_during_period` in the
+   answers `recorder/statistics_during_period` (5-minute, hour, day and
+   month; mean, min, max, change; a price to the end of tomorrow, as its
+   hours are known ahead) and `history/history_during_period` in the
    house's response shapes, relative to the moment asked, in the zone the
    demo sets (`config.time_zone`, Europe/Tallinn). At load it computes from
    the same profiles the states that depend on the date: today's and this

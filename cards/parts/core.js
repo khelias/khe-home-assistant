@@ -107,8 +107,8 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   .ln{display:flex;gap:10px;align-items:flex-start}
   .ln svg{flex:none;margin-top:-1px}
   .ln b{font-weight:600}
-  .use{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;padding:14px 16px;border-radius:22px}
-  .use > span{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .use{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;box-sizing:border-box;padding:14px 16px;border-radius:22px}
+  .use > span,.use > button{display:flex;flex-direction:column;gap:1px;min-width:0}
   .use .v{font-size:20px;font-weight:700;letter-spacing:-0.02em}
   .use .v small{font-size:13px;font-weight:600;color:var(--sub)}
   .empty{font-size:14px;color:var(--sub)}
@@ -145,12 +145,15 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
 
   const W = 350, H = 170;
 
+  // the pointer's place across el, 0 to 1
+  const pointFrac = (el, ev) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - r.left) / (r.width || 1))); };
+
   // pointing at a chart: pick(f) turns the pointer's place across el (0 to 1) into an index or null,
   // show(index or null, f) draws it. A mouse shows what is under it and clears on leaving; a finger
   // keeps what it touched until it taps the same again, unless touch is false: the tap is the card's
   function wirePoint(el, pick, show, touch = true) {
     let shown = null, before = null, f = 0;
-    const at = ev => { const r = el.getBoundingClientRect(); f = Math.max(0, Math.min(1, (ev.clientX - r.left) / (r.width || 1))); return pick(f); };
+    const at = ev => { f = pointFrac(el, ev); return pick(f); };
     const set = j => { shown = j; show(j, f); };
     const mouse = ev => ev.pointerType === 'mouse';
     el.addEventListener('pointermove', ev => { if (mouse(ev) || (touch && ev.buttons)) set(at(ev)); });
@@ -279,10 +282,10 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   // the weekday of a moment in a zone, 0 for Sunday
   const weekdayOf = (t, tz) => { const p = zoneParts(t, tz); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); };
 
-  function dayName(t, tz, lang = 'et') {
-    const p = zoneParts(t, tz), w = words(lang);
-    return `${w.weekdays[weekdayOf(t, tz)]} ${w.dayMonth(p.d, p.m)}`;
-  }
+  // a moment's date in a zone: '11.11' ('11/11')
+  const dateOf = (t, tz, lang = 'et') => { const p = zoneParts(t, tz); return words(lang).dayMonth(p.d, p.m); };
+
+  const dayName = (t, tz, lang = 'et') => `${words(lang).weekdays[weekdayOf(t, tz)]} ${dateOf(t, tz, lang)}`;
 
   const hh = n => String(n).padStart(2, '0');
 
@@ -378,6 +381,100 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
 
   const dateIn = (t, tz) => { const p = zoneParts(t, tz); return `${p.y}-${hh(p.m)}-${hh(p.d)}`; };
 
+  // Energia's period and unit (ADR-020), page state the cards of Energia and Kodu share while the
+  // app stays open: `kind` day, week, month or year, `day` any moment of the period's day, null for
+  // the current period, which then follows the clock, and `unit` eur, kwh or cents. Until a period
+  // is picked (`touched`) it is this month, on a month's first two days the month before.
+  const exploreStore = () => {
+    const subs = new Set();
+    let state = { kind: 'month', day: null, unit: 'eur', touched: false }, scroll = false;
+    const set = patch => { state = { ...state, ...patch }; for (const f of [...subs]) f(); };
+    return {
+      get: () => state,
+      set,
+      // a card's own period: `day` a moment in it, or `back` days before today; the period card
+      // scrolls into view when it has drawn it
+      show({ kind, day = null, back = 0 }, now, tz) {
+        const p = zoneParts(now, tz);
+        scroll = true;
+        set({ ...periodAt(kind, back ? dayStart(p.y, p.m, p.d - back, tz) : day, now, tz), touched: true });
+      },
+      pending: () => scroll,
+      scrolled() { scroll = false; },
+      subscribe(f) { subs.add(f); return () => { subs.delete(f); }; },
+      size: () => subs.size
+    };
+  };
+
+  const explore = exploreStore();
+
+  // a period by a moment in it, as the store keeps it: null when it holds now
+  function periodAt(kind, day, now, tz) {
+    if (day === null) return { kind, day };
+    const { start, end } = spanOf(kind, day, tz);
+    return { kind, day: start <= now && now < end ? null : day };
+  }
+
+  const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+  // the period a moment is in: its edges and slots ({ start, end, period, starts }), all in the zone
+  function spanOf(kind, t, tz) {
+    const p = zoneParts(t, tz), at = (y, m, d) => dayStart(y, m, d, tz);
+    const list = n => f => Array.from({ length: n }, (_, i) => f(i));
+    if (kind === 'day') {
+      const start = at(p.y, p.m, p.d), end = at(p.y, p.m, p.d + 1);
+      return { start, end, period: 'hour', starts: list(Math.round((end - start) / HOUR))(i => start + i * HOUR) };
+    }
+    if (kind === 'week') {
+      const d = p.d - (weekdayOf(t, tz) + 6) % 7;
+      return { start: at(p.y, p.m, d), end: at(p.y, p.m, d + 7), period: 'day', starts: list(7)(i => at(p.y, p.m, d + i)) };
+    }
+    if (kind === 'year') return { start: at(p.y, 1, 1), end: at(p.y + 1, 1, 1), period: 'month', starts: list(12)(i => at(p.y, i + 1, 1)) };
+    const [start, end] = monthSpan(t, tz);
+    return { start, end, period: 'day', starts: list(daysIn(p.y, p.m))(i => at(p.y, p.m, i + 1)) };
+  }
+
+  // the period a store's state is on at `now`: { kind, start, end, period, starts, prev, current },
+  // prev the period before it
+  function periodSpan(state, now, tz) {
+    const p = zoneParts(now, tz);
+    const { kind, day } = state.touched ? state : { kind: 'month', day: earlyInMonth(now, tz) ? dayStart(p.y, p.m, 0, tz) : null };
+    const span = spanOf(kind, day ?? now, tz);
+    return { kind, ...span, prev: spanOf(kind, span.start - 1, tz), current: span.start <= now && now < span.end };
+  }
+
+  // the state one period back (-1) or on (1): the same day of it, the last one of a shorter month
+  function periodShift(state, dir, now, tz) {
+    const { kind, start } = periodSpan(state, now, tz);
+    const p = zoneParts(state.touched ? state.day ?? now : start, tz);
+    const months = kind === 'month' ? dir : kind === 'year' ? dir * 12 : 0, days = kind === 'day' ? dir : kind === 'week' ? dir * 7 : 0;
+    return { ...periodAt(kind, dayStart(p.y, p.m + months, months ? Math.min(p.d, daysIn(p.y, p.m + months)) : p.d + days, tz), now, tz), touched: true };
+  }
+
+  // the moments a unit's periods lie between, from the first days with data (`since`, "YYYY-MM-DD"):
+  // the price's for cents, else the consumption's
+  function periodLimits(since, unit, now, tz) {
+    return { first: sinceDay(unit === 'cents' ? since.price : since.kwh, tz), last: now };
+  }
+
+  // a "YYYY-MM-DD" day's start in the zone
+  const sinceDay = (date, tz) => { const [y, m, d] = String(date).split('-').map(Number); return dayStart(y, m, d, tz); };
+
+  // the state on another kind of period, its day kept within the limits
+  function periodKind(state, kind, limits) {
+    return { kind, day: state.day === null ? null : Math.max(limits.first, Math.min(state.day, limits.last)), touched: true };
+  }
+
+  // a period's name: '30. november', '23.11 – 29.11', 'november 2026', '2026', with the year on a day
+  // or a week of another year
+  function periodTitle({ kind, start, end }, now, tz, lang = 'et') {
+    const p = zoneParts(start, tz), q = zoneParts(end - 1, tz), w = words(lang), y = kind !== 'year' && kind !== 'month' && q.y !== zoneParts(now, tz).y ? ` ${q.y}` : '';
+    if (kind === 'year') return String(p.y);
+    if (kind === 'month') return whenLabel(start, '12m', true, now, lang, tz);
+    if (kind === 'week') return `${dateOf(start, tz, lang)} – ${dateOf(end - 1, tz, lang)}${y}`;
+    return `${w.monthDate(monthName(start, tz, w.locale), p.d)}${y}`;
+  }
+
   // the WebSocket message for daily statistics of the last `days` days in HA's time zone
   function dailyRequest(ids, types, days, now, tz) {
     return { type: 'recorder/statistics_during_period', start_time: new Date(dayStarts(days, now, tz)[0]).toISOString(), statistic_ids: ids, period: 'day', types };
@@ -388,42 +485,40 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   // be shared)
   const hourlyRequest = (id, now, hours = 48, types = ['change']) => ({ type: 'recorder/statistics_during_period', start_time: new Date(Math.floor(now / HOUR) * HOUR - hours * HOUR).toISOString(), statistic_ids: [id], period: 'hour', types });
 
+  // the cutoff requests of a consumption and its cost, the same messages on every card that asks
+  const cutoffRequests = (c, now) => ({ cutoff: hourlyRequest(c.consumption, now), costCutoff: hourlyRequest(c.cost, now) });
+
   // where a delayed counter's data ends: the end of its last hour with a value, or null
   function dataCutoff(resp, id) {
     const rows = ((resp || {})[id] || []).filter(r => num(r.change) !== null);
     return rows.length ? rows[rows.length - 1].start + HOUR : null;
   }
 
-  // one point per day, oldest first: { t, label, v, max, late }; a day the response lacks is null, a
-  // day that had not ended by a delayed counter's cutoff is late
+  // one point per day, oldest first: { t, label, v, late }; a day the response lacks is null, a
+  // day that had not ended by the cutoff is late
   function dailySeries(resp, id, type, days, now, tz, cutoff = Infinity, lang = 'et') {
     const key = t => { const p = zoneParts(t, tz); return `${p.y}-${p.m}-${p.d}`; };
     const rows = new Map(((resp || {})[id] || []).map(r => [key(r.start), r]));
     const starts = dayStarts(days, now, tz);
     return starts.map((t, i) => {
       const r = rows.get(key(t)), p = zoneParts(t, tz);
-      return { t, label: words(lang).dayMonth(p.d, p.m), v: r ? num(r[type]) : null, max: r ? num(r.max) : null, late: (i + 1 < days ? starts[i + 1] : Infinity) > cutoff };
+      return { t, label: words(lang).dayMonth(p.d, p.m), v: r ? num(r[type]) : null, late: (i + 1 < days ? starts[i + 1] : Infinity) > cutoff };
     });
   }
 
-  // { avg, big, small, peak } over the days with a value that are not late; big and small are those
-  // days, peak is { v, label } of the dearest max; null when no day counts
+  // { avg, big, small } over the days with a value that are not late; big and small are those
+  // days; null when no day counts
   function dayStats(points) {
     const full = points.filter(p => p.v !== null && !p.late);
     if (!full.length) return null;
     const pick = better => full.reduce((a, p) => (better(p.v, a.v) ? p : a));
-    const withMax = full.filter(p => p.max !== null);
-    const peak = withMax.length ? withMax.reduce((a, p) => (p.max > a.max ? p : a)) : null;
     return {
       avg: full.reduce((a, p) => a + p.v, 0) / full.length,
-      big: pick((a, b) => a > b), small: pick((a, b) => a < b),
-      peak: peak && { v: peak.max, label: peak.label }
+      big: pick((a, b) => a > b), small: pick((a, b) => a < b)
     };
   }
 
   const dailyKey = types => `daily:${types.join(',')}`;
-
-  const seriesTypes = s => (s.peak ? [s.type, 'max'] : [s.type]);
 
   // one fetch per message and HA-zone hour, shared by the cards on a page (the month and days cards
   // both ask for the data cutoff); a daily request is the same message all day, so the hour is part
@@ -624,5 +719,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return Number.isFinite(t) && t < dayStart(p.y, p.m, p.d, tz) ? 0 : Math.max(0, v);
   }
 
-  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H };
+  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, pointFrac, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dateOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, cutoffRequests, dataCutoff, dailySeries, dayStats, dailyKey, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H, explore, exploreStore, periodSpan, periodShift, periodLimits, periodAt, periodKind, periodTitle, sinceDay };
 }

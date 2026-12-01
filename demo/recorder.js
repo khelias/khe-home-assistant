@@ -94,11 +94,13 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
     return out;
   }
   function statistics(msg, now) {
-    const start = Date.parse(msg.start_time), end = Math.min(msg.end_time ? Date.parse(msg.end_time) : now, now);
+    const start = Date.parse(msg.start_time), asked = msg.end_time ? Date.parse(msg.end_time) : Infinity;
     const out = {};
     for (const id of msg.statistic_ids || []) {
       const p = profiles[id];
       if (!p || p.kind === 'duty') continue;
+      // today's and tomorrow's prices are there before their hours
+      const known = p.kind === 'price' ? nextDay(nextDay(dayOf(now))) : now, end = Math.min(asked, known);
       const counter = p.kind === 'counter' || p.kind === 'cost' || p.kind === 'watch';
       const rows = [];
       for (const [a, b] of periods(msg.period, start, end)) {
@@ -106,12 +108,12 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
         if (counter) {
           // an hour not yet compiled has no row; a day sums the hours compiled so far
           if (a >= hourStart(now)) continue;
-          r.change = round(sum(id, a, b, now), 3);
+          r.change = round(sum(id, a, b, now), 5);
         } else {
-          // a day's or a month's mean is over its hours
-          const step = msg.period === 'day' || msg.period === 'month' ? HOUR : FIVE;
+          // a day's or a month's mean is over its hours, and a price is one for the hour
+          const step = msg.period === 'day' || msg.period === 'month' || (msg.period === 'hour' && p.kind === 'price') ? HOUR : FIVE;
           const vals = [];
-          for (let t = a; t < Math.min(b, now); t += step) vals.push(at(id, t));
+          for (let t = a; t < Math.min(b, known); t += step) vals.push(at(id, t));
           if (!vals.length) continue;
           r.mean = round(vals.reduce((x, v) => x + v, 0) / vals.length, 3);
           r.min = round(Math.min(...vals), 3);

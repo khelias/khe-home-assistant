@@ -1,6 +1,6 @@
 # ADR-013: A days card opens a long-range sheet: 30 days, 90 days, 12 months
 
-- **Status:** Accepted (2026-11-13, amended 2026-12-01: what the month period feeds and when the statistics begin); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
+- **Status:** Accepted (2026-11-13, amended 2026-12-01: what the month period feeds, when the statistics begin, and Energia's days cards replaced by [ADR-020](020-energia-one-period-and-one-unit.md)); decisions 3 and 4 do not apply to a stacked series, [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)
 - **Related:** extends [ADR-005](005-a3-glass-cards-history-sheet.md) decision 5, [ADR-008](008-a3-page-cards-read-statistics.md) decision 1 and [ADR-012](012-the-demo-is-the-houses-overview.md) decision 3
 
 ## Context
@@ -20,11 +20,11 @@ heat from September, each with a partial first month.
 
 ## Decision
 
-1. **A tap on a days card's headline opens a sheet for the series shown**
-   (Energia's kWh or Eurod, whichever is picked), with the ranges 30 days,
-   90 days and 12 months, opening on 30 days. The card itself stays as it
-   is. The overlay and the ratio of Ventilatsioon's card, and the price's
-   dearest hour, stay on the card; the sheet shows the one series.
+1. **A tap on a days card's headline opens a sheet for the series shown**,
+   with the ranges 30 days, 90 days and 12 months, opening on 30 days. The
+   card itself stays as it is. The overlay and the ratio of Ventilatsioon's
+   card stay on the card; the sheet shows the one series. Energia has no
+   days card since ADR-020.
 2. **The window is counted in HA's calendar, by slots.** 30 and 90 days
    read `period: "day"` from midnight in HA's zone 29 and 89 days back;
    12 months reads `period: "month"` from the 1st 11 months back. Today or
@@ -34,12 +34,9 @@ heat from September, each with a partial first month.
    extends ADR-008 decision 1 with the month period.
 3. **Only finished, whole slots count.** The last slot, a statistic's
    first day or month (it may begin mid-period; the sheet reads one slot
-   before the window to tell),
-   and for a delayed counter
-   the slots past ADR-008 decision 2's cutoff are drawn lighter and kept
-   out of the numbers. The big value is the average per counted day or
-   month, worked out from the sheet's data, not a state; a days sheet never
-   falls back to history.
+   before the window to tell) are drawn lighter and kept out of the numbers.
+   The big value is the average per counted day or month, worked out from the
+   sheet's data, not a state; a days sheet never falls back to history.
 4. **Each days series names its sheet's `title` and a real entity for
    "Rohkem"** in the generator, since an external statistic
    (`estfeed:...`) has no state and no more-info.
@@ -51,7 +48,7 @@ Tile and reading sheets keep 24 hours, 7 and 30 days (ADR-005 decision 5).
 
 ## Alternatives considered
 
-- **A period switch on the card itself.** The card's place on the page is
+- **A period switch on the card itself** (ADR-020 took it for Energia, where the period and the unit are the page's). The card's place on the page is
   for the recent days; a second control there competes with Energia's unit
   switch.
 - **Longer ranges for every sheet.** A measurement's 5-minute and hourly

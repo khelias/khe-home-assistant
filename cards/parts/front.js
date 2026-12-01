@@ -1,7 +1,7 @@
 // Front-page and A3 summary cards: SummaryCard, PriceCard, HeadingCard, ChipsCard, StatusCard.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, hasValue, stateOf, words, sensorWords, joinEt, formatNumber, stateWord, num, numOf, cap, unitOf, splitValue, valueText, fmtN, litPair, a3Palette, a3Color, PRICE_A3_CSS, actionDetail, navigate, priceBars, levelTone, hourSpan, wirePoint, faultsOn, statusLine, barRect, usageSheet, KheCard, HOUR } = {}) {
+export default function init({ icon, esc, hasValue, stateOf, words, sensorWords, joinEt, formatNumber, stateWord, num, numOf, cap, unitOf, splitValue, valueText, fmtN, litPair, a3Palette, a3Color, PRICE_A3_CSS, actionDetail, navigate, priceBars, levelTone, hourSpan, wirePoint, faultsOn, statusLine, barRect, KheCard, HOUR, explore, tzOf } = {}) {
   // { text, warn }: the house in one or two sentences
   function sentence(states, conf, lang = 'et') {
     const triggered = (conf.alarms || []).filter(a => stateOf(states, a.entity) === 'triggered');
@@ -357,21 +357,23 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
     const main = `<button type="button" class="glass press main" data-k="price" aria-label="${w.priceAria}">${top}${chart}${lines.length ? `<span class="hr"></span><span class="lines">${lines.join('')}</span>` : ''}</button>`;
     let use = '';
     if ((c.usage || []).length) {
-      const cells = c.usage.map(u => {
+      // each figure opens its period on Energia (ADR-020)
+      const cells = c.usage.map((u, i) => {
         const st = states[u.entity];
         const n = hasValue(st) && formatNumber(st.state, undefined, L);
         const kulu = hasValue(st) && (st.attributes || {}).kulu;
-        return `<span><span class="lab">${esc(u.name)}</span><span class="v num">${n ? `${n} <small>${esc((st.attributes || {}).unit_of_measurement || '')}</small>` : '–'}</span><span class="sub">${esc(kulu || '')}</span></span>`;
+        const body = `<span class="lab">${esc(u.name)}</span><span class="v num">${n ? `${n} <small>${esc((st.attributes || {}).unit_of_measurement || '')}</small>` : '–'}</span><span class="sub">${esc(kulu || '')}</span>`;
+        if (!c.usage_path || !u.period) return `<span>${body}</span>`;
+        card._actions.set(`use${i}`, () => { explore.show(u.period, Date.now(), tzOf(card._hass)); card._fire(navigate(c.usage_path)); });
+        return `<button type="button" class="press" data-k="use${i}">${body}</button>`;
       }).join('');
-      const h = c.usage_history;
-      if (h) card._sheets.set('use', usageSheet(c.usage[0].entity, h, L));
-      use = h ? `<button type="button" class="glass press use" data-k="use" aria-label="${w.useAria}">${cells}</button>` : `<div class="glass use">${cells}</div>`;
+      use = `<div class="glass use">${cells}</div>`;
     }
     return `<div class="stack">${main}${use}</div>`;
   }
 
   return {
-    exports: { sentence, securityText, peopleText, chips, statusItems },
+    exports: { PriceCard, sentence, securityText, peopleText, chips, statusItems },
     elements: [
     ["khe-summary-card", SummaryCard, "KHE summary", "The house in one sentence, with summary chips."],
     ["khe-price-card", PriceCard, "KHE price", "The electricity price now, the hourly bars and the cheapest windows."],

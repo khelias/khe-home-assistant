@@ -248,7 +248,6 @@ test('languages: the helpers in English', () => {
   assert.equal(A3.stepNote(-2, 'en'), 'Heating water 2° cooler than the curve');
   assert.deepEqual(A3.splitValue(st('5.087', { unit_of_measurement: '°C' }), 1, 'en'), { value: '5.1°', unit: '' });
   assert.equal(A3.axisLabels('24h', 0, 3600e3, 'en')[4], 'now');
-  assert.equal(A3.usageSheet('sensor.m', {}, 'en').title, 'Use');
   assert.equal(A3.statusLine({}, { status: { entity: 'binary_sensor.x', ok: 'Works' } }, 'en').text, 'State not known');
 });
 

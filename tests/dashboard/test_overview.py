@@ -145,7 +145,7 @@ class DaysSheets(unittest.TestCase):
             if c.get("type") == "custom:khe-days-card"
             for s in c["series"]
         ]
-        self.assertEqual(len(series), 6)
+        self.assertEqual(len(series), 3)
         stacks = [s for s in series if "stack" in s]
         self.assertEqual(len(stacks), 1)
         self.assertTrue(all("statistic" not in s and "more" not in s for s in stacks))

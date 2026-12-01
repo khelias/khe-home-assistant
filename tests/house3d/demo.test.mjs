@@ -29,9 +29,9 @@ try {
   rmSync(out, { recursive: true, force: true });
 }
 
-// every object with a type, nested cards, features and badges included; a khe card's history,
-// usage_history and series say what the recorder holds, not a card
-const NOT_CARDS = new Set(['history', 'usage_history', 'series']);
+// every object with a type, nested cards, features and badges included; a khe card's history and
+// series say what the recorder holds, not a card
+const NOT_CARDS = new Set(['history', 'series']);
 function typed(o, found = []) {
   if (Array.isArray(o)) o.forEach(x => typed(x, found));
   else if (o && typeof o === 'object') {

@@ -191,11 +191,7 @@ test('Ventilatsioon: the overlay rides in the same request, its own when its typ
   assert.deepEqual([other['daily:change'].statistic_ids, other['daily:mean'].statistic_ids, other['daily:mean'].types], [['sensor.r'], ['sensor.m'], ['mean']]);
 });
 
-test('Energia and Soojuspump: their days requests are as before', () => {
-  const energia = { days: 31, cutoff: 'sensor.a', series: [{ statistic: 'sensor.a', type: 'change' }, { statistic: 'sensor.b', type: 'change' }] };
-  assert.deepEqual(A3.daysRequests(energia, NOW, TZ), { 'daily:change': A3.dailyRequest(['sensor.a', 'sensor.b'], ['change'], 31, NOW, TZ), cutoff: A3.hourlyRequest('sensor.a', NOW) });
-  const price = { days: 30, series: [{ statistic: 'sensor.c', type: 'mean', peak: true }] };
-  assert.deepEqual(A3.daysRequests(price, NOW, TZ), { 'daily:mean,max': A3.dailyRequest(['sensor.c'], ['mean', 'max'], 30, NOW, TZ) });
+test('Soojuspump: its days request is as before', () => {
   const boiler = { days: 16, series: [{ statistic: 'sensor.c', type: 'change' }] };
   assert.deepEqual(A3.daysRequests(boiler, NOW, TZ), { 'daily:change': A3.dailyRequest(['sensor.c'], ['change'], 16, NOW, TZ) });
 });
@@ -264,13 +260,13 @@ test('Ventilatsioon: last month\'s note is empty on days 1-2', () => {
 
 test('Ventilatsioon: pointing shows both values of a day, its end restores the ratio', () => {
   const pts = ventDays(), head = A3.ratioHeadline(A3.dayRatio(pts), { caption: 'rohkem' });
-  const P = { pts, fmt: v => A3.formatNumber(v.toFixed(1), 1), unit: 'kWh', over: { name: 'seadme elekter', unit: 'kWh', fmt: v => A3.formatNumber(v.toFixed(2), 2) }, tz: TZ, lang: 'et', avg: head, unfinished: true };
+  const P = { pts, fmt: v => A3.formatNumber(v.toFixed(1), 1), unit: 'kWh', over: { name: 'seadme elekter', unit: 'kWh', fmt: v => A3.formatNumber(v.toFixed(2), 2) }, tz: TZ, lang: 'et', avg: head };
   const [n, u] = A3.dayPoint(P, 14);
   assert.equal(n, A3.formatNumber(pts[14].v.toFixed(1), 1));
   assert.equal(u, `kWh · seadme elekter ${A3.formatNumber(pts[14].o.toFixed(2), 2)} kWh · ${A3.dayName(pts[14].t, TZ)}`);
   assert.match(A3.dayPoint(P, 15)[1], /päev pole läbi$/);
   assert.equal(A3.dayPoint(P, null), head);
-  // without an overlay, as Energia and Soojuspump point
+  // without an overlay, as Soojuspump points
   assert.equal(A3.dayPoint({ ...P, over: undefined }, 14)[1], `kWh · ${A3.dayName(pts[14].t, TZ)}`);
 });
 

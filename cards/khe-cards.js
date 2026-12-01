@@ -1,7 +1,8 @@
 // Home Assistant cards of the redesigned views (ADR-002, ADR-005): khe-summary-card,
 // khe-price-card, khe-tile-card and, for Kodu A3, khe-chips-card, khe-heading-card and
 // khe-status-card, with `style: a3` drawing glass boxes and a tap opening a history sheet;
-// Energia's month, days and split cards (ADR-008), a days card's long-range sheet (ADR-013),
+// Energia's month, period and split cards (ADR-008, ADR-020) and the days card with its long-range
+// sheet (ADR-013),
 // Soojuspump's reading card (ADR-011), Pergola's forecast card (ADR-014) and Valve's motion card
 // with the cells-only reading card, both on state history (ADR-015), Kaamerad's stills (ADR-016)
 // and Teler's now and watch-time cards with a stacked days series (ADR-017).
@@ -9,10 +10,10 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 32;
+export const KHE_CARDS_VERSION = 33;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
-const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media'];
+const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
 const ALL_PARTS = [...CORE_PARTS, ...LEAF_PARTS];
 
 async function importRetry(urlFor, { tries = 2, delay = 1500 } = {}) {
@@ -75,15 +76,17 @@ export const {
 } = i18n;
 
 export const {
-  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours
+  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours, explore, exploreStore, periodSpan, periodShift, periodLimits, periodKind, periodTitle
 } = core;
 
 export const {
-  RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotSeries, monthStarts, usageSheet, daysSheet, daysRequests
+  RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotSeries, monthStarts, daysSheet, daysRequests
 } = sheet;
 
+export const { LoadingCard } = base;
+
 export const {
-  sentence, securityText, peopleText, chips, statusItems
+  PriceCard, sentence, securityText, peopleText, chips, statusItems
 } = leaves.front.exports;
 
 export const {
@@ -91,7 +94,7 @@ export const {
 } = leaves.tile.exports;
 
 export const {
-  monthPace, monthsRequest, monthRows, monthTable, monthTableMarkup, lastMonthValue, splitRows, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria
+  MonthCard, monthPace, monthsRequest, monthRows, monthTable, monthTableMarkup, lastMonthValue, withOverlay, daysTop, dayRatio, ratioHeadline, dayPoint, dayCells, stackPoints, stackStats, stackLabel, stackAria
 } = leaves.energy.exports;
 
 export const {
@@ -109,3 +112,7 @@ export const {
 export const {
   cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionRows
 } = leaves.media.exports;
+
+export const {
+  ExploreCard, PeriodCard, SplitCard, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote
+} = leaves.period.exports;

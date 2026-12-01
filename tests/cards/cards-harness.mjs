@@ -4,6 +4,19 @@ import { readFileSync } from 'node:fs';
 
 process.env.TZ = 'Europe/Tallinn';
 
+// as much of the DOM as a card needs to be built, connected and drawn
+globalThis.HTMLElement ??= class {
+  isConnected = false;
+  fired = [];
+  attachShadow() {
+    const el = () => ({ textContent: '', innerHTML: '', dataset: {}, querySelector: () => null, querySelectorAll: () => [] });
+    this.shadowRoot = { firstChild: el(), lastChild: el(), activeElement: null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+    return this.shadowRoot;
+  }
+  dispatchEvent(ev) { this.fired.push(ev); }
+  getBoundingClientRect() { return { top: 0, bottom: 0 }; }
+};
+
 export const TZ = 'Europe/Tallinn';
 export const NOW = Date.parse('2026-11-12T14:00:00Z');
 export const iso = t => new Date(t).toISOString();

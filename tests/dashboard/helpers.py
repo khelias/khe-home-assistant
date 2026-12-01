@@ -94,18 +94,19 @@ def ids(node):
 
 def without_sheets(node):
     if isinstance(node, dict):
-        return {
-            k: without_sheets(v) for k, v in node.items() if k not in ("history", "usage_history")
-        }
+        return {k: without_sheets(v) for k, v in node.items() if k != "history"}
     if isinstance(node, list):
         return [without_sheets(v) for v in node]
     return node
 
 
 def links(node):
-    """Every view a page links to: its navigate actions and its sheets' view buttons."""
+    """Every view a page links to: its navigate actions, its sheets' view buttons and its paths."""
     return {d["navigation_path"] for d in walk(node) if d.get("action") == "navigate"} | {
-        d["view"] for d in walk(node) if isinstance(d.get("view"), str)
+        d[k]
+        for d in walk(node)
+        for k in ("view", "energy_path", "usage_path")
+        if isinstance(d.get(k), str)
     }
 
 

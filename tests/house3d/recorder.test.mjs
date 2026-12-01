@@ -263,3 +263,15 @@ test("the TV's state, its apps today, yesterday and today's sessions agree with 
     assert.equal(s[W.yesterday].state, y.reduce((x, r) => x + (r && r.start === d1 ? r.change : 0), 0).toFixed(2), at);
   }
 });
+
+test("the price's hours are there before they come, a counter's are not", async () => {
+  const now = Date.parse('2026-11-12T14:07:00Z'), d0 = dayStart(2026, 11, 12, TZ);
+  const res = await rec.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(d0).toISOString(), end_time: new Date(dayStart(2026, 11, 13, TZ)).toISOString(), statistic_ids: [stats.PRICE_STAT, stats.CONSUMPTION], period: 'hour', types: ['mean', 'change'] }, now);
+  assert.equal(res[stats.PRICE_STAT].length, 24);
+  assert.equal(res[stats.CONSUMPTION].length, 16);
+  const all = (await stat(now, stats.PRICE_STAT, 'hour', ['mean'], d0))[stats.PRICE_STAT];
+  assert.equal(all.length, 48);
+  // the forecast's hours, as the price card shows them
+  const prices = rec.dated(now, { levels: et })[ids.FORECAST].attributes.prices;
+  assert.deepEqual(all.map(r => r.start / 1000), prices.map(x => x.s));
+});

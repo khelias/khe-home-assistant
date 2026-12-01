@@ -1,6 +1,7 @@
-"""Tests of the A3 Energia view (ADR-008, ADR-013)."""
+"""Tests of the A3 Energia view (ADR-008, ADR-020)."""
 
 import unittest
+from datetime import date
 
 from helpers import HOUSE, MODEL, PEOPLE, ids, links, walk
 
@@ -19,11 +20,10 @@ class Energia(unittest.TestCase):
             D.CONSUMPTION,
             D.COST,
             D.STALE,
-            D.BOILER_MONTH,
+            D.BOILER_TODAY,
             D.VENT_MONTH,
             D.HEATER_MONTH,
             D.PRICE_STAT,
-            D.PRICE_LEVEL,
         }
         self.assertLessEqual(expected, ids(ENERGIA))
         self.assertLessEqual(
@@ -41,32 +41,49 @@ class Energia(unittest.TestCase):
         types = {c["type"] for s in ENERGIA["sections"] for c in s["cards"]}
         self.assertTrue(all(t.startswith("custom:khe-") for t in types))
         self.assertLessEqual(
-            {"custom:khe-month-card", "custom:khe-days-card", "custom:khe-split-card"}, types
+            {"custom:khe-month-card", "custom:khe-period-card", "custom:khe-split-card"}, types
         )
 
-    def test_price_bands_and_days_cards(self):
-        (days, price) = [c for c in walk(ENERGIA) if c.get("type") == "custom:khe-days-card"]
-        self.assertNotIn("cells", days)
-        self.assertNotIn("foot", days)
-        self.assertEqual(price["days"], 30)
-        self.assertEqual(price["series"][0]["bands"], D.PRICE_BANDS)
+    def card(self, kind):
+        (found,) = [c for c in walk(ENERGIA) if c.get("type") == f"custom:khe-{kind}-card"]
+        return found
+
+    def test_the_period_card_and_the_split_read_the_same_statistics(self):
+        period, split = self.card("period"), self.card("split")
+        for key, want in {
+            "consumption": D.CONSUMPTION,
+            "cost": D.COST,
+            "price": D.PRICE_STAT,
+            "since": D.SINCE,
+        }.items():
+            with self.subTest(key):
+                self.assertEqual(period[key], want)
+                self.assertEqual(split[key], want)
+        self.assertEqual(period["bands"], D.PRICE_BANDS)
+        self.assertEqual(period["energy_path"], "/energy")
+
+    def test_every_statistic_has_its_first_day(self):
+        self.assertEqual(set(D.SINCE), {"kwh", "price", "parts"})
+        for day in D.SINCE.values():
+            self.assertEqual(date.fromisoformat(day).isoformat(), day)
 
     def test_every_split_row_has_a_statistic_and_a_view(self):
-        (split,) = [c for c in walk(ENERGIA) if c.get("type") == "custom:khe-split-card"]
-        for part in split["parts"]:
+        parts = self.card("split")["parts"]
+        for part in parts:
             with self.subTest(part=part["name"]):
-                self.assertIn(part["last"], ("month", "last_period"))
                 self.assertTrue(part["view"].startswith("/lovelace/"))
-        boiler = next(p for p in split["parts"] if p["entity"] == D.BOILER_MONTH)
-        # the month's own statistics count false readings
-        self.assertEqual(boiler["statistic"], D.BOILER_TODAY)
-        self.assertFalse(any("statistic" in p for p in split["parts"] if p is not boiler))
+        # the boiler's month statistic counts false readings
+        self.assertEqual(
+            [p["statistic"] for p in parts], [D.BOILER_TODAY, D.VENT_MONTH, D.HEATER_MONTH]
+        )
+        # the boiler reports whole kWh, so its hours and euros are about right
+        self.assertEqual([p["name"] for p in parts if p.get("approx")], ["Boiler"])
 
     def test_the_months_come_from_the_statistics_the_card_names(self):
-        (month,) = [c for c in walk(ENERGIA) if c.get("type") == "custom:khe-month-card"]
+        month = self.card("month")
         self.assertNotIn("last_month", month)
         self.assertEqual(month["consumption"], D.CONSUMPTION)
-        self.assertEqual(month["usage_history"]["cost"], D.COST)
+        self.assertEqual(month["cost"], D.COST)
 
 
 if __name__ == "__main__":

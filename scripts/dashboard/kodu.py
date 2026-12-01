@@ -113,13 +113,8 @@ def price():
         ],
         tomorrow=E.TOMORROW,
         tomorrow_flag=E.TOMORROW_READY,
-        usage=[{"entity": e, "name": n} for e, n in E.USAGE],
-        usage_history={
-            "entity": E.CONSUMPTION,
-            "cost": E.COST,
-            "source": "statistics",
-            "type": "change",
-        },
+        usage=[{"entity": e, "name": n, "period": p} for e, n, p in E.USAGE],
+        usage_path="/lovelace/energia",
         grid_options={"columns": "full"},
     )
 

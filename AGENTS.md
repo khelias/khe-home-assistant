@@ -39,8 +39,9 @@ This file holds rules and pointers; the reference lives in:
   Teler's cards reading the session list, with a stacked days series
   ([ADR-017](docs/decisions/017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)),
   the hero covering the left half on four-column screens, two of three
-  columns on three ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md))
-  and Foto in the hero and on a first visit ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
+  columns on three ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
+  Foto in the hero and on a first visit ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
+  and Energia's one period and one unit ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
 - [ROADMAP.md](ROADMAP.md) - house automation, near-term and the long form
 
 House documentation (HA rollout, dashboard layout, HVAC protocols, energy)
@@ -54,9 +55,10 @@ own.
 ```
 cards/             the dashboard's own Lovelace cards (khe-cards.js entry point
                    loading zero-import modules under cards/parts/ with ?v= and
-                   retry; ADR-002, ADR-005, ADR-008, ADR-011): summary, price,
-                   tile, chips, heading, status, Energia's month, days and split,
-                   Soojuspump's and Ventilatsioon's reading, Pergola's forecast
+                   retry; ADR-002, ADR-005, ADR-008, ADR-011):
+                   summary, price, tile, chips, heading, status, Energia's month,
+                   period and split (ADR-008, ADR-020), Ventilatsioon's and
+                   Soojuspump's days, Soojuspump's and Ventilatsioon's reading, Pergola's forecast
                    (ADR-014), Valve's motion with the house plan (ADR-015),
                    Kaamerad's stills (ADR-016) and Teler's now and watch time
                    (ADR-017), with the history sheet (a days card's over 30 days,
@@ -83,7 +85,7 @@ house3d/           3D house view: the HA card house3d-card.js, and the engine's
 scripts/           dashboard/ package (entities.py as the single source of house
                    entity ids, primitives.py, view modules kodu/energia/climate/
                    security/media/settings and overview.py, no I/O; ADR-005 to
-                   ADR-018),
+                   ADR-020),
                    ha-dashboard.py (reads the private inputs, saves overview()),
                    dashboard_demo.py (the demo's made-up entities, texts,
                    series and recorder profiles for the same config),

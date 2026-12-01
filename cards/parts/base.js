@@ -99,7 +99,8 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
       if (!b || b.closest('dialog')) return;
       const k = b.dataset.k;
       if (this._sheets && this._sheets.has(k)) { this._openSheet(this._sheets.get(k)); return; }
-      this._fire(this._actions && this._actions.get(k));
+      const a = this._actions && this._actions.get(k);
+      if (typeof a === 'function') a(); else this._fire(a);
     }
     _openSheet(spec) {
       if (!this._sheet) this._sheet = new Sheet(this);
@@ -113,6 +114,9 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
   // A card with _historyIds() also reads their state history (ADR-015): under the name `hist`, not
   // shared, reloaded when it is connected again with data older than five minutes, its live
   // off-to-on changes merged in between, and redrawn on a minute key of its own.
+  // _reduce() makes of an answer what the card keeps, where the rows themselves are many.
+  // A card whose data depends on more than the hour names that in _dataKey(): data of another key is
+  // not drawn, and an answer that comes after the key changed is dropped.
   // each config's last load, so a card HA rebuilds or configures again (on every dashboard save)
   // draws its data at once instead of collapsing to "loading", which pulls the page up under the
   // reader's finger; a stale one still reloads (_ensure, connectedCallback) over it
@@ -120,9 +124,14 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
 
   class LoadingCard extends KheCard {
     static a3only = true;
-    _loadKey() { return this._hass ? hourKeyOf(Date.now(), tzOf(this._hass)) : 0; }
+    _hour() { return this._hass ? hourKeyOf(Date.now(), tzOf(this._hass)) : 0; }
+    _dataKey() { return ''; }
+    _loadKey() { const k = this._dataKey(); return k ? `${this._hour()}|${k}` : this._hour(); }
+    // one request of _requests, shared with the page's other cards unless the card says otherwise
+    _fetch(name, msg) { return fetchShared(this._hass, msg, this._hour()); }
     _clock() { return this._hist().length && this._hass ? minuteKeyOf(Date.now()) : this._loadKey(); }
     _requests() { return {}; }
+    _reduce(res) { return res; }
     _historyIds() { return []; }
     // the history entities, once per config
     _hist() { return (this._hids ??= this._config ? this._historyIds() : []); }
@@ -143,26 +152,37 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
       super.hass = hass;
     }
     get hass() { return this._hass; }
-    _draw() { this._ensure(); super._draw(); }
+    _draw() {
+      if (this._data && this._data.key !== this._dataKey()) { this._data = null; this._loadedFor = null; this._retryAt = 0; }
+      this._ensure();
+      super._draw();
+    }
     _ensure() {
       if (!this._hass || !this._config || !this.isConnected) return;
-      const hour = this._loadKey(), now = Date.now();
-      if (this._loadedFor === hour || now < (this._retryAt || 0)) return;
-      this._loadedFor = hour;
+      const load = this._loadKey(), key = this._dataKey(), now = Date.now();
+      if (this._loadedFor === load || now < (this._retryAt || 0)) return;
+      this._loadedFor = load;
       const tz = tzOf(this._hass), token = (this._token = {}), ids = this._hist();
       const named = Object.entries({ ...this._requests(now, tz), ...(ids.length ? { hist: stateHistoryRequest(ids, now) } : {}) });
-      Promise.all(named.map(([k, m]) => (k === 'hist' ? this._hass.callWS(m) : fetchShared(this._hass, m, hour))))
+      Promise.all(named.map(([k, m]) => (k === 'hist' ? this._hass.callWS(m) : this._fetch(k, m))))
         .then(res => {
           const out = Object.fromEntries(named.map(([k], i) => [k, res[i]]));
           // the raw rows are not kept: only their off-to-on changes
           if (out.hist) out.hist = onTimes(out.hist, ids);
-          return { res: out, now, tz };
-        }, () => ({ error: true }))
+          return { res: key === this._dataKey() ? this._reduce(out, tz) : out, now, tz, key };
+        })
+        .catch(() => ({ error: true, key }))
         .then(d => {
           if (this._token !== token) return;
+          if (key !== this._dataKey()) { this._loadedFor = null; return; }
           this._data = d;
-          if (d.error) { this._loadedFor = null; this._retryAt = Date.now() + 60e3; }
-          else LOADED.set(this._key, { data: d, loadedFor: hour });
+          if (d.error) {
+            this._loadedFor = null; this._retryAt = Date.now() + 60e3;
+            // nothing else may redraw the card before the hour changes; a Node test does not wait for it
+            const again = setTimeout(() => { if (this._token === token && this.isConnected) this._draw(); }, 61e3);
+            again.unref?.();
+          }
+          else LOADED.set(this._key, { data: d, loadedFor: load });
           super._draw();
         });
     }

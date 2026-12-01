@@ -16,8 +16,8 @@ test('A3 sheet: the request per range and source', () => {
   assert.equal(A3.historyRequest(meas, '7d', NOW).period, 'hour');
   assert.equal(A3.historyRequest(meas, '30d', NOW).period, 'day');
   assert.equal(A3.historyRequest(meas, '30d', NOW).start_time, '2026-10-13T14:00:00.000Z');
-  const energy = { entity: 'stat:energy', cost: 'stat:cost', source: 'statistics', type: 'change' };
-  assert.deepEqual(A3.historyRequest(energy, '24h', NOW).statistic_ids, ['stat:energy', 'stat:cost']);
+  const energy = { entity: 'stat:energy', source: 'statistics', type: 'change' };
+  assert.deepEqual(A3.historyRequest(energy, '24h', NOW).statistic_ids, ['stat:energy']);
   assert.deepEqual(A3.historyRequest(energy, '24h', NOW).types, ['change']);
   assert.equal(A3.historyRequest(energy, '24h', NOW).period, 'hour');
   assert.equal(A3.historyRequest(energy, '7d', NOW).period, 'day');
@@ -33,10 +33,9 @@ test('A3 sheet: responses to points, empty, unavailable and energy change', () =
   assert.equal(meas.points.length, 36);
   assert.ok(meas.points.every(p => Number.isFinite(p.t) && Number.isFinite(p.v)));
   assert.equal(A3.seriesFrom(REC.statistics_empty, { entity: 'sensor.a', source: 'statistics' }).kind, 'empty');
-  const e = A3.seriesFrom(REC.statistics_hour_change, { entity: 'stat:energy', cost: 'stat:cost', source: 'statistics', type: 'change' });
+  const e = A3.seriesFrom(REC.statistics_hour_change, { entity: 'stat:energy', source: 'statistics', type: 'change' });
   assert.equal(e.kind, 'bars');
-  const sum = REC.statistics_hour_change['stat:cost'].reduce((a, r) => a + r.change, 0);
-  assert.ok(Math.abs(e.cost - sum) < 1e-9);
+  assert.deepEqual(e.points.map(p => p.v), REC.statistics_hour_change['stat:energy'].map(r => r.change));
   const onoff = A3.seriesFrom(REC.history_onoff, { entity: 'light.a', source: 'history' });
   assert.equal(onoff.kind, 'step');
   const gap = onoff.points.find(p => p.s === 'unavailable');
@@ -66,8 +65,8 @@ test('A3 sheet: min, mean and max; on count and hours; energy totals', () => {
   // on, a restart's unavailable gap, on again: no new switch
   const gap = { kind: 'step', points: [{ t: T, v: false }, { t: T + H, v: true }, { t: T + 2 * H, v: null }, { t: T + 2.1 * H, v: true }] };
   assert.equal(A3.stepStats(gap, T - 1, T + 3 * H).times, 1);
-  const e = A3.barStats({ kind: 'bars', points: [{ t: 0, v: 1.5 }, { t: 1, v: null }, { t: 2, v: 2.5 }], cost: 0.7 });
-  assert.deepEqual(e, { total: 4, peak: 2.5, cost: 0.7 });
+  const e = A3.barStats({ kind: 'bars', points: [{ t: 0, v: 1.5 }, { t: 1, v: null }, { t: 2, v: 2.5 }] });
+  assert.deepEqual(e, { total: 4, peak: 2.5 });
   assert.equal(A3.barStats({ kind: 'bars', points: [] }), null);
   assert.equal(A3.lineStats({ kind: 'line', points: [{ t: 0, v: null }] }, 0, 1), null);
 });
@@ -197,26 +196,12 @@ test('days sheet: a statistic that begins inside 90 days has its first day out',
   assert.equal(s.stats.total, 2 * 83);
 });
 
-test('days sheet: days past the cutoff are late, today is open', () => {
+test('days sheet: today is open and out of the numbers', () => {
   const now = Date.parse('2026-11-13T10:00:00Z'), r = A3.daysRange('30d', now, TZ);
   const rows = rowsOf([r.before, ...r.starts], i => ({ change: i }));
-  // the counter's data ends at 15:00 on the 11th: the 11th and the 12th are late
-  const cutoff = day(2026, 11, 11) + 15 * 3600e3;
-  const s = A3.slotSeries({ 'sensor.a': rows }, { statistic: 'sensor.a', type: 'change' }, '30d', now, TZ, cutoff);
-  assert.deepEqual(s.pts.slice(-4).map(p => p.out), [false, 'late', 'late', 'open']);
-  assert.equal(s.stats.total, (27 * 28) / 2);
-  assert.equal(s.stats.last.v, 27);
-});
-
-test('days sheet: the price is a line of day means at scale 100', () => {
-  const now = Date.parse('2026-11-13T10:00:00Z'), r = A3.daysRange('30d', now, TZ);
-  // the day means swing 0.10 to 0.20 €/kWh; a dear single hour (max) is not a day mean
-  const rows = rowsOf([r.before, ...r.starts], i => ({ mean: 0.1 + ((i + 10) % 11) / 100, max: 0.9 }));
-  const s = A3.slotSeries({ 'sensor.c': rows }, { statistic: 'sensor.c', type: 'mean', scale: 100 }, '30d', now, TZ);
-  assert.ok(Math.abs(s.stats.small.v - 10) < 1e-9);
-  assert.ok(Math.abs(s.stats.big.v - 20) < 1e-9);
-  assert.ok(s.pts.every(p => p.v <= 20 + 1e-9));
-  assert.ok(Math.abs(s.stats.last.v - (0.1 + (28 % 11) / 100) * 100) < 1e-9);
+  const s = A3.slotSeries({ 'sensor.a': rows }, { statistic: 'sensor.a', type: 'change' }, '30d', now, TZ);
+  assert.deepEqual(s.pts.slice(-2).map(p => p.out), [false, 'open']);
+  assert.equal(s.stats.total, (29 * 30) / 2);
 });
 
 test('days sheet: when and the axis in HA zone, not the browser one', () => {
@@ -241,21 +226,11 @@ test('days sheet: when and the axis in HA zone, not the browser one', () => {
   assert.equal(A3.axisLabels('30d', eve, eve + 30 * 864e5, 'et')[0], '1.11');
 });
 
-test('days sheet: the spec from the picked series, with more and the cutoff', () => {
-  const conf = {
-    cutoff: 'estfeed:c', series: [
-      { name: 'kWh', title: 'Maja elekter', statistic: 'estfeed:c', type: 'change', unit: 'kWh', decimals: 1, color: 'indigo', more: 'sensor.today' },
-      { name: 'Hind', title: 'Elektri hind', statistic: 'estfeed:p', type: 'mean', scale: 100, decimals: 1, unit: 'senti/kWh', more: 'sensor.level' }
-    ]
-  };
-  assert.deepEqual(A3.daysSheet(conf, 0), { days: true, title: 'Maja elekter', statistic: 'estfeed:c', type: 'change', color: 'indigo', unit: 'kWh', scale: 1, decimals: 1, more: 'sensor.today', cutoff: 'estfeed:c' });
-  assert.deepEqual(A3.daysSheet(conf, 1), { days: true, title: 'Elektri hind', statistic: 'estfeed:p', type: 'mean', color: undefined, unit: 'senti/kWh', scale: 100, decimals: 1, more: 'sensor.level' });
-  const eur = A3.daysSheet({ series: [{ name: 'Eurod', statistic: 'estfeed:k', type: 'change', unit: '€', decimals: 2, scale: 0.5, more: 'sensor.today' }], cutoff: 'estfeed:c' }, 0);
-  assert.equal(eur.scale, 0.5);
-  assert.equal(eur.cutoff, 'estfeed:c');
-  const boiler = A3.daysSheet({ series: [{ name: 'kWh', title: 'Boileri elekter', statistic: 'sensor.b', type: 'change', unit: 'kWh', more: 'sensor.b' }] }, 0);
-  assert.equal(boiler.cutoff, undefined);
-  assert.equal(boiler.decimals, 1);
+test('days sheet: the spec from the series, with more', () => {
+  const sheet = x => A3.daysSheet({ series: [x] });
+  assert.deepEqual(sheet({ name: 'kWh', title: 'Boileri elekter', statistic: 'sensor.b', type: 'change', unit: 'kWh', color: 'orange', more: 'sensor.b' }), { days: true, title: 'Boileri elekter', statistic: 'sensor.b', type: 'change', color: 'orange', unit: 'kWh', decimals: 1, more: 'sensor.b' });
+  const eur = sheet({ name: 'Eurod', statistic: 'stat:k', type: 'change', unit: '€', decimals: 2, more: 'sensor.today' });
+  assert.deepEqual([eur.title, eur.decimals], ['Eurod', 2]);
 });
 
 test('days sheet: tile sheets keep 24 h, 7 and 30 days; the days sheet has its own three', () => {
@@ -263,4 +238,3 @@ test('days sheet: tile sheets keep 24 h, 7 and 30 days; the days sheet has its o
   assert.deepEqual(Object.keys(A3.DAYS_RANGES), ['30d', '90d', '12m']);
   for (const L of A3.LANGUAGES) for (const k of [...Object.keys(A3.RANGES), ...Object.keys(A3.DAYS_RANGES)]) assert.ok(A3.words(L).ranges[k], `${L} ${k}`);
 });
-

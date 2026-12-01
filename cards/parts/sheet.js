@@ -1,7 +1,7 @@
 // A3 history sheet dialog (Sheet) and its pure chart/range/statistics helpers.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, formatNumber, withUnit, stateWord, num, rowTime, numOf, cap, unitOf, splitValue, valueText, fmtN, A3, a3Color, HOUR, W, H, wirePoint, SEL, actionDetail, priceBars, zoneParts, dayStart, dayStarts, dayName, hh, hourSpan, whenLabel, localZone, nearest, tzOf, hourKeyOf, hourStartIn, dailyRequest, hourlyRequest, dataCutoff, dailySeries, dayStats, dailyKey, seriesTypes, fetchShared, todayHours, durText, colText, a3Palette, navigate } = {}) {
+export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, formatNumber, withUnit, stateWord, num, rowTime, numOf, cap, unitOf, splitValue, valueText, fmtN, a3Color, HOUR, W, H, wirePoint, SEL, actionDetail, priceBars, zoneParts, dayStart, dayStarts, dayName, hh, hourSpan, whenLabel, localZone, nearest, tzOf, hourStartIn, dailyRequest, dailySeries, dayStats, dailyKey, todayHours, durText, colText, a3Palette, navigate } = {}) {
   // The ranges: the statistics period for a measurement and for an energy counter, and the span.
   const RANGES = {
     '24h': { ms: 24 * HOUR, period: '5minute', energy: 'hour' },
@@ -17,7 +17,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       const change = h.type === 'change';
       return {
         type: 'recorder/statistics_during_period', start_time, end_time,
-        statistic_ids: [h.entity, ...(h.cost ? [h.cost] : [])],
+        statistic_ids: [h.entity],
         period: change ? r.energy : r.period,
         types: change ? ['change'] : ['mean', 'min', 'max']
       };
@@ -25,7 +25,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     return { type: 'history/history_during_period', start_time, end_time, entity_ids: [h.entity], minimal_response: true, no_attributes: true };
   }
 
-  // A response as a series: { kind: 'line' | 'bars' | 'step' | 'empty', points, cost }. Points are
+  // A response as a series: { kind: 'line' | 'bars' | 'step' | 'empty', points }. Points are
   // { t, v } with t in ms; an unavailable or unknown sample is a gap (v null); a step point's v is
   // whether the state counts as active (the tile's `active` list, else 'on').
   function seriesFrom(resp, h) {
@@ -33,8 +33,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     if (!rows.length) return { kind: 'empty', points: [] };
     if (h.source === 'statistics') {
       if (h.type === 'change') {
-        const cost = ((resp[h.cost] || []).reduce((s, r) => s + (num(r.change) || 0), 0));
-        return { kind: 'bars', points: rows.map(r => ({ t: r.start, v: num(r.change) })), cost: h.cost && resp[h.cost] ? cost : null };
+        return { kind: 'bars', points: rows.map(r => ({ t: r.start, v: num(r.change) })) };
       }
       return { kind: 'line', points: rows.map(r => ({ t: r.start, v: num(r.mean), min: num(r.min), max: num(r.max) })) };
     }
@@ -99,11 +98,11 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     return { times, hours: ms / HOUR };
   }
 
-  // { total, peak, cost } of an energy series
+  // { total, peak } of an energy series
   function barStats(series) {
     const vals = series.points.map(p => p.v).filter(v => v !== null);
     if (!vals.length) return null;
-    return { total: vals.reduce((a, v) => a + v, 0), peak: vals.reduce((a, v) => Math.max(a, v), -Infinity), cost: series.cost };
+    return { total: vals.reduce((a, v) => a + v, 0), peak: vals.reduce((a, v) => Math.max(a, v), -Infinity) };
   }
 
   // one bar as SVG path data: a w x h rectangle at x, y
@@ -201,48 +200,80 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     return pts;
   }
 
-  // a statistic's slots over a span (daysRange): { t, v, out } with v scaled, null without data; out
+  // a statistic's slots over a span (daysRange): { t, v, out }, v null without data; out
   // says why a slot is kept out of the numbers (markSlots)
-  function slotPoints(resp, id, type, { period, before, starts, end }, tz, cutoff, scale = 1) {
+  function slotPoints(resp, id, type, { period, before, starts, end }, tz, cutoff) {
     const key = t => { const p = zoneParts(t, tz); return period === 'month' ? `${p.y}-${p.m}` : `${p.y}-${p.m}-${p.d}`; };
     const rows = new Map(((resp || {})[id] || []).map(r => [key(r.start), r]));
     const pts = starts.map(t => {
-      const r = rows.get(key(t)), v = r ? num(r[type]) : null;
-      return { t, v: v === null ? null : v * scale };
+      const r = rows.get(key(t));
+      return { t, v: r ? num(r[type]) : null };
     });
     return markSlots(pts, end, cutoff, rows.has(key(before)));
   }
 
   // a days sheet's slots, { period, end, pts, stats }: the points of slotPoints, and stats over the
-  // counted ones, { avg, total, small, big, last } with the last counted slot, or null when none counts
-  function slotSeries(resp, spec, range, now, tz, cutoff = Infinity) {
+  // counted ones, { avg, total, small, big }, or null when none counts
+  function slotSeries(resp, spec, range, now, tz) {
     const span = daysRange(range, now, tz), { period, end } = span;
-    const pts = slotPoints(resp, spec.statistic, spec.type, span, tz, cutoff, spec.scale || 1);
+    const pts = slotPoints(resp, spec.statistic, spec.type, span, tz, Infinity);
     const counted = pts.filter(p => p.v !== null && !p.out);
     if (!counted.length) return { period, end, pts, stats: null };
     const total = counted.reduce((a, p) => a + p.v, 0);
     const pick = better => counted.reduce((a, p) => (better(p.v, a.v) ? p : a));
-    return { period, end, pts, stats: { avg: total / counted.length, total, small: pick((a, b) => a < b), big: pick((a, b) => a > b), last: counted[counted.length - 1] } };
+    return { period, end, pts, stats: { avg: total / counted.length, total, small: pick((a, b) => a < b), big: pick((a, b) => a > b) } };
   }
 
-  // A3's usage sheet: an energy entity's value now, its consumption and cost by hour and by day
-  function usageSheet(entity, history, lang = 'et') {
-    return { title: words(lang).use, entity, more: entity, decimals: 1, unit: 'kWh', color: 'indigo', history };
-  }
+  // why a slot is out of the numbers, in words
+  const slotNotes = (w, period) => ({
+    open: { hour: w.hourNotOver, day: w.dayNotOver, month: w.monthNotOver }[period],
+    partial: period === 'month' ? w.partialMonth : w.partialDay
+  });
 
-  // what a tap on a days card's headline opens: the picked series over 30 days, 90 days and 12
-  // months (ADR-013), with the card's cutoff for a counter; `more` is a real entity, since an
-  // external statistic has no state
-  function daysSheet(conf, i) {
-    const s = conf.series[i];
+  // a page card's bar chart of n bars up to the value hi, `height` high with `gap` between the bars:
+  // bar() adds one, svg() draws them over the grid, with the selected one's band, hidden at null
+  function barBox(n, hi, height, gap) {
+    const WIDE = 341, TOP = 8, BOT = 2, bw = (WIDE - gap * (n - 1)) / n, step = bw + gap, paths = new Map();
+    const y = v => height - BOT - (Math.max(0, v) / hi) * (height - TOP - BOT);
     return {
-      days: true, title: s.title || s.name, statistic: s.statistic, type: s.type, color: s.color, unit: s.unit || '',
-      scale: s.scale || 1, decimals: s.decimals ?? 1, more: s.more, ...(s.type === 'change' && conf.cutoff ? { cutoff: conf.cutoff } : {})
+      bw, step, y,
+      bar(x, v, w, fill, op, min = 2) {
+        const k = `${fill}|${op}`;
+        paths.set(k, (paths.get(k) || '') + barRect(x, y(v), w, Math.max(min, height - BOT - y(v))));
+      },
+      svg(pal, attrs, over = '', sel = null) {
+        const bars = [...paths].map(([k, d]) => { const [f, op] = k.split('|'); return `<path d="${d}" fill="${f}"${op !== '1' ? ` fill-opacity="${op}"` : ''}/>`; }).join('');
+        const grid = [0.25, 0.5, 0.75].map(f => `M0 ${(TOP + (height - TOP - BOT) * f).toFixed(1)}H${WIDE}`).join('');
+        return `<svg class="c" viewBox="0 0 ${WIDE} ${height}" preserveAspectRatio="none" ${attrs}><rect class="sel" x="${((sel ?? 0) * step).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${height}" fill="${pal.text}" fill-opacity="0.1" visibility="${sel === null ? 'hidden' : 'visible'}"/><path d="${grid}" stroke="${pal.hair}" fill="none" vector-effect="non-scaling-stroke"/>${bars}${over}</svg>`;
+      }
     };
   }
 
-  // the days card's requests: one daily request per set of types holding every series' and
-  // overlay's statistic of those types, and the cutoff's hourly one
+  // the box, chart, axis and numbers of a card that draws with barBox
+  const BARS_CSS = `
+  .box{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:24px}
+  svg.c{display:block;width:100%;touch-action:pan-y}
+  .msg{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
+  .ax{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;font-weight:600;color:var(--sub)}
+  .hr{height:1px;background:var(--hair)}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .stats > span{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .stats .k{font-size:13px;font-weight:600;color:var(--sub)}
+  .stats .v{font-size:17px;font-weight:700}
+  `;
+
+  // what a tap on a days card's headline opens: its series over 30 days, 90 days and 12 months
+  // (ADR-013); `more` is a real entity, since an external statistic has no state
+  function daysSheet(conf) {
+    const s = conf.series[0];
+    return {
+      days: true, title: s.title || s.name, statistic: s.statistic, type: s.type, color: s.color, unit: s.unit || '',
+      decimals: s.decimals ?? 1, more: s.more
+    };
+  }
+
+  // the days card's requests: one daily request per set of types holding the series', its parts' or
+  // its overlay's statistics of those types
   function daysRequests(conf, now, tz) {
     const byType = new Map();
     const add = (types, id) => {
@@ -250,13 +281,11 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       if (!byType.has(k)) byType.set(k, { types, ids: [] });
       if (!byType.get(k).ids.includes(id)) byType.get(k).ids.push(id);
     };
-    for (const s of conf.series) {
-      if (s.stack) { for (const p of s.stack) add(['change'], p.statistic); continue; }
-      add(seriesTypes(s), s.statistic);
-      if (s.overlay) add([s.overlay.type], s.overlay.statistic);
-    }
-    const reqs = Object.fromEntries([...byType].map(([k, r]) => [k, dailyRequest(r.ids, r.types, conf.days || 31, now, tz)]));
-    return conf.cutoff ? { ...reqs, cutoff: hourlyRequest(conf.cutoff, now) } : reqs;
+    const [s] = conf.series;
+    if (s.stack) for (const p of s.stack) add(['change'], p.statistic);
+    else add([s.type], s.statistic);
+    if (s.overlay) add([s.overlay.type], s.overlay.statistic);
+    return Object.fromEntries([...byType].map(([k, r]) => [k, dailyRequest(r.ids, r.types, conf.days || 31, now, tz)]));
   }
 
   const SHEET_CSS = `
@@ -353,12 +382,8 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       try {
         const hass = this.card._hass;
         if (sp.days) {
-          // the card's own cutoff request, shared with it in the same hour; without it only the
-          // last slot is out, as the card does
           const tz = tzOf(hass);
-          const cutReq = sp.cutoff ? fetchShared(hass, hourlyRequest(sp.cutoff, now), hourKeyOf(now, tz)).catch(() => null) : null;
-          const [resp, cut] = await Promise.all([hass.callWS(daysSheetRequest(sp, range, now, tz)), cutReq]);
-          series = { kind: 'slots', tz, ...slotSeries(resp, sp, range, now, tz, (cut && dataCutoff(cut, sp.cutoff)) ?? Infinity) };
+          series = { kind: 'slots', tz, ...slotSeries(await hass.callWS(daysSheetRequest(sp, range, now, tz)), sp, range, now, tz) };
         } else {
           const h = sp.history;
           series = seriesFrom(await hass.callWS(historyRequest(h, range, now)), h);
@@ -434,48 +459,33 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     blank(msg) {
       return `<div class="chart"><div class="msg">${msg}</div></div><div class="axis"><span>&nbsp;</span></div>${this.stats([['', '–'], ['', '–'], ['', '–']])}`;
     }
-    // a days sheet: bars or a line in equal slots of HA's days or months, the slots out of the
+    // a days sheet: bars in equal slots of HA's days or months, the slots out of the
     // numbers lighter (ADR-013)
     slotChart() {
       const sp = this.spec, { series, range, now } = this.data, L = this.card._lang, w = this.card._w;
       const { pts, stats, period, tz } = series;
       if (!stats) return this.blank(w.noData);
-      const n = pts.length, slot = W / n, bars = sp.type === 'change', month = period === 'month';
+      const n = pts.length, slot = W / n, bw = slot * 0.72, month = period === 'month';
       const color = a3Color(sp.color)[0], pal = a3Palette(this.card._hass.themes && this.card._hass.themes.darkMode);
-      const vals = pts.filter(p => p.v !== null).map(p => p.v);
-      let lo = 0, hi = Math.max(...vals) || 1;
-      if (!bars) { const a = Math.min(...vals), pad = (hi - a) * 0.08 || 0.5; lo = a - pad; hi += pad; }
-      const y = v => H - 12 - ((v - lo) / ((hi - lo) || 1)) * (H - 26), x = i => (i + 0.5) * slot, f = v => v.toFixed(1);
+      const hi = Math.max(...pts.filter(p => p.v !== null).map(p => p.v)) || 1;
       const d = { in: '', out: '' };
       pts.forEach((p, i) => {
         if (p.v === null) return;
-        if (bars) {
-          const bw = slot * 0.72, bh = Math.max(1, H - 12 - y(p.v));
-          d[p.out ? 'out' : 'in'] += barRect(i * slot + (slot - bw) / 2, H - 12 - bh, bw, bh);
-          return;
-        }
-        // a line from the slot before, or a dot where it stands alone
-        const q = pts[i - 1], r = pts[i + 1];
-        if (q && q.v !== null) d[p.out || q.out ? 'out' : 'in'] += `M${f(x(i - 1))} ${f(y(q.v))}L${f(x(i))} ${f(y(p.v))}`;
-        else if (!r || r.v === null) d[p.out ? 'out' : 'in'] += `M${f(x(i))} ${f(y(p.v))}h0.01`;
+        const bh = Math.max(1, (p.v / hi) * (H - 26));
+        d[p.out ? 'out' : 'in'] += barRect(i * slot + (slot - bw) / 2, H - 12 - bh, bw, bh);
       });
-      const draw = (k, op) => {
-        const o = op < 1 ? ` ${bars ? 'fill' : 'stroke'}-opacity="${op}"` : '';
-        return bars ? `<path d="${d[k]}" fill="${color}"${o}/>` : `<path d="${d[k]}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"${o}/>`;
-      };
+      const draw = (k, op) => `<path d="${d[k]}" fill="${color}"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`;
       const fmt = v => fmtN(v, sp.decimals, L), u = v => withUnit(fmt(v), sp.unit);
-      const note = { open: month ? w.monthNotOver : w.dayNotOver, partial: month ? w.partialMonth : w.partialDay, late: w.late };
+      const note = slotNotes(w, period);
       this.point = {
         pick: q => Math.min(n - 1, Math.floor(q * n)),
-        read: i => ({ x: x(i), v: pts[i].v === null ? '–' : fmt(pts[i].v), u: [sp.unit, whenLabel(pts[i].t, range, true, now, L, tz), note[pts[i].out]].filter(Boolean).join(' · ') })
+        read: i => ({ x: (i + 0.5) * slot, v: pts[i].v === null ? '–' : fmt(pts[i].v), u: [sp.unit, whenLabel(pts[i].t, range, true, now, L, tz), note[pts[i].out]].filter(Boolean).join(' · ') })
       };
       const grid = `<path d="M0 42.5H${W}M0 85H${W}M0 127.5H${W}" stroke="${pal.hair}" vector-effect="non-scaling-stroke"/>`;
       // a label at the slot under each quarter of the width: months are not equally long
       const label = axisLabel(range, L, tz), marks = [0, 1, 2, 3].map(q => label(pts[Math.round((q * n) / 4)].t)).concat(w.now);
       const axis = `<div class="axis" aria-hidden="true">${marks.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
-      const list = bars
-        ? [[w.total, u(stats.total)], [month ? w.smallestMonth : w.smallestDay, u(stats.small.v)], [month ? w.largestMonth : w.peakDay, u(stats.big.v)]]
-        : [[w.lowest, u(stats.small.v)], [w.highest, u(stats.big.v)], [w.last, u(stats.last.v)]];
+      const list = [[w.total, u(stats.total)], [month ? w.smallestMonth : w.smallestDay, u(stats.small.v)], [month ? w.largestMonth : w.peakDay, u(stats.big.v)]];
       return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(w.history(sp.title))}">${grid}${draw('in', 1)}${draw('out', 0.4)}${SEL(pal.text)}</svg></div>${axis}${this.stats(list)}`;
     }
     seriesChart() {
@@ -517,8 +527,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
         if (!s) return this.blank(w.noData);
         const p = chartPaths(series, { t0, t1, lo: 0, hi: s.peak || 1 });
         const per = RANGES[range].energy === 'hour' ? w.peakHour : w.peakDay;
-        const middle = s.cost === null || s.cost === undefined ? [w.mean, `${fmt(s.total / series.points.length)}${unit}`] : [w.cost, `${formatNumber(s.cost.toFixed(2), 2, L)} €`];
-        return `${svg(`<path d="${p.bars}" fill="${color}"/>`)}${this.stats([[w.total, `${fmt(s.total)}${unit}`], middle, [per, `${fmt(s.peak)}${unit}`]])}`;
+        return `${svg(`<path d="${p.bars}" fill="${color}"/>`)}${this.stats([[w.total, `${fmt(s.total)}${unit}`], [w.mean, `${fmt(s.total / series.points.length)}${unit}`], [per, `${fmt(s.peak)}${unit}`]])}`;
       }
       const s = series.kind === 'line' && lineStats(series, t0, now);
       if (!s) return this.blank(w.noData);
@@ -528,5 +537,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
     }
   }
 
-  return { RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotPoints, slotSeries, monthStarts, usageSheet, daysSheet, daysRequests, SHEET_CSS, Sheet };
+  return { RANGES, historyRequest, seriesFrom, countSeries, lineStats, stepStats, barStats, barRect, chartPaths, axisLabel, axisLabels, DAYS_RANGES, daysRange, daysSheetRequest, slotPoints, slotSeries, slotNotes, barBox, BARS_CSS, monthStarts, daysSheet, daysRequests, SHEET_CSS, Sheet };
 }
