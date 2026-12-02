@@ -257,8 +257,9 @@ def ventilatsioon():
             ),
             section(
                 [
-                    vent_tile([{"entity": E.MODE_LABEL}, {"entity": E.ECO, "label": "ECO"}]),
-                    wide(
+                    heading("Juhtimine"),
+                    full(vent_tile([{"entity": E.MODE_LABEL}, {"entity": E.ECO, "label": "ECO"}])),
+                    full(
                         tile(
                             E.ACTIVE_ALARMS,
                             "Aktiivsed alarmid",
@@ -270,10 +271,12 @@ def ventilatsioon():
                             ],
                         )
                     ),
-                    settings_row(
-                        E.MODE,
-                        "Ajakava, ECO, kamin, eemal",
-                        "/lovelace/komfovent-seaded",
+                    full(
+                        settings_row(
+                            E.MODE,
+                            "Ajakava, ECO, kamin, eemal",
+                            "/lovelace/komfovent-seaded",
+                        )
                     ),
                 ],
                 span=2,
@@ -393,6 +396,7 @@ def pergola():
             ),
             section(
                 [
+                    heading("Juhtimine"),
                     wide(
                         tile(
                             E.ROOF,

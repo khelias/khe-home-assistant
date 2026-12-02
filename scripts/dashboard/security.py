@@ -252,7 +252,7 @@ def valve(model):
             groups=groups,
             alarms=alarms,
             minutes=15,
-            grid_options={"columns": "full"},
+            grid_options={"columns": 12},
         )
 
     notice = "Teavitus tuleb tulekahjust, häirest, paanikanupust, toite kadumisest ja rikkumisest."
@@ -281,6 +281,7 @@ def valve(model):
             ),
             section(
                 [
+                    heading("Juhtimine"),
                     *[alarm_tile(e, n) for e, n in E.ALARMS],
                     heading("Uksed"),
                     card("reading-card", cells=doors, grid_options={"columns": "full"}),
@@ -290,12 +291,12 @@ def valve(model):
                 [
                     heading("Liikumine"),
                     motion("plan", **({"plan": plan} if plan else {})),
+                    motion("rows"),
                 ],
                 span=2,
             ),
             section(
                 [
-                    motion("rows"),
                     heading("Süsteem"),
                     card(
                         "reading-card",

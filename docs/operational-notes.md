@@ -399,9 +399,11 @@ behind every value and device. It replaced the Bubble Card trial of
   full width (`span=COLUMNS`, which HA clamps to the column count), in the
   phone's order. The chips card has a full-width section, and so has the
   span card, which sets the period of every card after it through the
-  page-wide store, not through its section. HA's grid is not dense, so at
-  two columns Energia, Pergola and Valve leave a cell empty beside their
-  first section, and at three a row may end ragged. In a two-column section
+  page-wide store, not through its section. When one section in a row
+  opens with a heading, all do, so the cards start level: the controls go
+  under Juhtimine. HA's grid is not dense, so at two columns Energia,
+  Pergola and Valve leave a cell empty beside their first section, and at
+  three a row may end ragged. In a two-column section
   a `wide()` tile is half the width, so two stand side by side; `full()`
   spans it.
 - **Energia** ([ADR-008](decisions/008-a3-page-cards-read-statistics.md),

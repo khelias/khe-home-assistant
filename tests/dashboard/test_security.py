@@ -37,9 +37,9 @@ class Valve(unittest.TestCase):
             layout(VALVE),
             [
                 ("F", ["chips-card"]),
-                (1, [*(n for _, n in D.ALARMS), "Uksed", "reading-card"]),
-                (2, ["Liikumine", "motion-card"]),
-                (1, ["motion-card", "Süsteem", "reading-card"]),
+                (1, ["Juhtimine", *(n for _, n in D.ALARMS), "Uksed", "reading-card"]),
+                (2, ["Liikumine", "motion-card", "motion-card"]),
+                (1, ["Süsteem", "reading-card"]),
             ],
         )
         plan, rows = cards_of(VALVE, "motion-card")

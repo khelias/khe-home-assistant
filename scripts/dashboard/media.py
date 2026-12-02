@@ -50,6 +50,7 @@ def teler(h):
             ),
             section(
                 [
+                    heading("Juhtimine"),
                     card(
                         "tv-card",
                         entity=E.TV,
@@ -84,10 +85,6 @@ def teler(h):
                         compare={"entity": E.TV_YESTERDAY},
                         grid_options={"columns": "full"},
                     ),
-                ]
-            ),
-            section(
-                [
                     heading("Täna ajas"),
                     card(
                         "usage-card",
@@ -107,7 +104,8 @@ def teler(h):
                         series=[{"name": "Nädal", "stack": stack}],
                         grid_options={"columns": "full"},
                     ),
-                ]
+                ],
+                span=2,
             ),
         ],
     }

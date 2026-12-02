@@ -183,7 +183,7 @@ class Ventilatsioon(unittest.TestCase):
             layout(VENTILATSIOON),
             [
                 ("F", ["chips-card"]),
-                (2, ["Ventilatsioon", "Aktiivsed alarmid", "Seaded"]),
+                (2, ["Juhtimine", "Ventilatsioon", "Aktiivsed alarmid", "Seaded"]),
                 (1, ["Toaõhk", "reading-card"]),
                 (1, ["Seade", "reading-card"]),
                 ("F", ["span-card"]),
@@ -248,8 +248,10 @@ class Ventilatsioon(unittest.TestCase):
         )
         self.assertNotIn("view", here["history"])
         self.assertEqual(kodu["history"]["view"], "/lovelace/ventilatsioon")
+        self.assertEqual(here["grid_options"], {"columns": "full"})
         self.assertEqual(
-            {**here, "state_text": kodu["state_text"]}, {**kodu, "history": here["history"]}
+            {**here, "state_text": kodu["state_text"], "grid_options": kodu["grid_options"]},
+            {**kodu, "history": here["history"]},
         )
 
     def test_kodus_tile_matches_spec(self):
@@ -312,7 +314,7 @@ class Pergola(unittest.TestCase):
             layout(PERGOLA),
             [
                 ("F", ["chips-card"]),
-                (1, ["Katus", "Valgus"]),
+                (1, ["Juhtimine", "Katus", "Valgus"]),
                 (2, ["Ilm", "forecast-card"]),
                 (1, ["Mida see ise teeb", "Vihm sulgeb katuse", "Õhtune valgus", "Seaded"]),
             ],

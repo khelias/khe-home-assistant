@@ -17,10 +17,9 @@ class Teler(unittest.TestCase):
             layout(TELER),
             [
                 ("F", ["chips-card"]),
-                (1, ["tv-card", "Teleri valgus"]),
-                (1, ["Täna", "usage-card"]),
-                (1, ["Täna ajas", "usage-card"]),
-                (1, ["Nädal", "days-card"]),
+                (1, ["Juhtimine", "tv-card", "Teleri valgus"]),
+                (1, ["Täna", "usage-card", "Täna ajas", "usage-card"]),
+                (2, ["Nädal", "days-card"]),
             ],
         )
 
