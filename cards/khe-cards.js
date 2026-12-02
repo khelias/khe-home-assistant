@@ -1,9 +1,8 @@
 // Home Assistant cards of the redesigned views (ADR-002, ADR-005): khe-summary-card,
 // khe-price-card, khe-tile-card and, for Kodu A3, khe-chips-card, khe-heading-card and
 // khe-status-card, with `style: a3` drawing glass boxes and a tap opening a history sheet;
-// Energia's month, period and split cards (ADR-008, ADR-020) and the days card with its long-range
-// sheet (ADR-013),
-// Soojuspump's reading card (ADR-011), Pergola's forecast card (ADR-014) and Valve's motion card
+// Energia's month card (ADR-008); the period, span, split, trend and payback cards on one period
+// for Energia, Soojuspump and Ventilatsioon (ADR-020); the readings now (ADR-011), Pergola's forecast card (ADR-014) and Valve's motion card
 // with the cells-only reading card, both on state history (ADR-015), Kaamerad's stills (ADR-016)
 // and Teler's now and watch-time cards with a stacked days series (ADR-017).
 // No build step and no CDN: this entry point loads ./parts/*.js with ?v=${KHE_CARDS_VERSION} and
