@@ -1,7 +1,7 @@
 # ADR-018: On four-column screens A3's hero covers the left half
 
 - **Status:** Accepted (2026-11-17); amended (2026-11-27): the demo takes the layouts at its own column counts, and decision 4 adds a layout for three columns, and the demo widths are its window's on khe.ee; amended (2026-12-02): decision 5 puts the house in the middle from 1440 to 1715 px, for the living-room tablet
-- **Related:** supersedes [ADR-010](010-a3-landscape-hero-beside-the-cards.md) decision 1 from 1716 px and extends its decision 3; [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-012](012-the-demo-is-the-houses-overview.md)
+- **Related:** supersedes [ADR-010](010-a3-landscape-hero-beside-the-cards.md) decision 1 from 1364 px (decisions 1, 4 and 5 here) and extends its decision 3; [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-012](012-the-demo-is-the-houses-overview.md)
 
 ## Context
 
@@ -43,13 +43,13 @@ Read from HA frontend 20261028.5 (HA 2026.11):
    four columns whatever the sidebar does. Below, ADR-010's layout stays
    except in decision 4's and decision 5's bands; the phone does not
    change.
-2. **Both layouts are in the view, every card of each under HA's screen
-   condition** (`(min-width: 1716px)` and its complement), keeping any
+2. **Every layout is in the view, every card of each under HA's screen
+   conditions** (here `(min-width: 1716px)` and its complement), keeping any
    visibility a card already had. The first section, ADR-010's, and its
    counterpart, two columns wide and three rows high, come first; Kliima is
    there twice, one column and two columns wide, after Juhtimine. A hidden
    card leaves the DOM, so one 3D view runs at a time, and a section of
-   hidden cards takes no cell, so each layout's grid is as if the other
+   hidden cards takes no cell, so each layout's grid is as if the others
    were not there.
 3. **The hero's stretch gets a second rule, `stretch: "beside"`.** The 3D
    card grows until its section ends where the lowest section right of it
