@@ -455,16 +455,50 @@ test('card: cameraRing walks round the house, right of a viewer looking out next
   assert.deepEqual(card.cameraRing(model.devices, 'camera.test_garden', card.houseCentre(model.rooms)), ['camera.test_garden', 'camera.test_drive']);
 });
 
-test('card: a camera with a look is drawn ahead on its fan, its pos stays the camera', () => {
-  const cam = { entity: 'camera.a', type: 'camera', pos: [1, 2.6, 1], look: [1, 0] };
-  const m = card.toMarker(cam, { state: 'idle' });
+test('card: a camera with a look outdoors is drawn ahead on its fan, its pos stays the camera', () => {
+  const cam = { entity: 'camera.a', type: 'camera', pos: [1, 2.6, 1], look: [1, 0], room: 'oues' };
+  const rooms = new Set(['hall']), at = (d, st = { state: 'idle' }) => card.toMarker(d, st, new Date(), 'et', rooms).at;
+  const m = card.toMarker(cam, { state: 'idle' }, new Date(), 'et', rooms);
   assert.deepEqual(m.pos, [1, 2.6, 1]);
   assert.deepEqual(m.at, [4, 2.6, 1]);
-  assert.equal(card.toMarker({ ...cam, look: undefined }, { state: 'idle' }).at, undefined);
-  assert.equal(card.toMarker({ ...cam, room: 'hall' }, { state: 'idle' }).at, undefined, 'an indoor camera stays at its device');
-  assert.deepEqual(card.toMarker({ ...cam, look: [0, 4] }, { state: 'idle' }).at, [1, 2.6, 4]);
-  assert.deepEqual(card.toMarker({ ...cam, look: [0, 0] }, { state: 'idle' }).at, [1, 2.6, 1]);
-  assert.equal(card.toMarker({ entity: 'light.a', type: 'light', pos: [1, 2, 1], look: [1, 0] }, { state: 'off' }).at, undefined);
+  assert.deepEqual(at({ ...cam, room: undefined }), [4, 2.6, 1], 'one with no room too');
+  assert.equal(at({ ...cam, look: undefined }), undefined);
+  assert.equal(at({ ...cam, room: 'hall' }), undefined, 'an indoor camera stays at its device');
+  assert.deepEqual(at({ ...cam, look: [0, 4] }), [1, 2.6, 4]);
+  assert.deepEqual(at({ ...cam, look: [0, 0] }), [1, 2.6, 1]);
+  assert.equal(at({ entity: 'light.a', type: 'light', pos: [1, 2, 1], look: [1, 0] }, { state: 'off' }), undefined);
+});
+
+test('card: the weather forecast picks the sky, clear or overcast, null for anything else', () => {
+  for (const state of ['sunny', 'clear-night', 'partlycloudy', 'windy']) assert.equal(card.skyOf({ state }), 'clear', state);
+  for (const state of ['cloudy', 'fog', 'rainy', 'pouring', 'snowy', 'snowy-rainy', 'hail', 'lightning', 'lightning-rainy', 'windy-variant']) {
+    assert.equal(card.skyOf({ state }), 'overcast', state);
+  }
+  for (const st of [{ state: 'unavailable' }, { state: 'exceptional' }, undefined]) assert.equal(card.skyOf(st), null);
+});
+
+test('card: hass sets the sky once per change, the season\'s while the sliders pick a time', () => {
+  const skies = [];
+  const el = Object.create(card.House3dCard.prototype);
+  Object.assign(el, { _config: { weather: 'weather.home' }, _time: null, _sky: null, _sunSet: true, _pushed: true, _devices: [], _states: new Map(),
+    _view: { setSky: k => skies.push(k), setTime() {} } });
+  const hass = state => ({ states: { 'weather.home': { state } } });
+  el.hass = hass('sunny');
+  el.hass = hass('sunny');
+  el.hass = hass('partlycloudy');
+  assert.deepEqual(skies, ['clear'], 'once per change of sky');
+  el.hass = hass('snowy');
+  assert.deepEqual(skies, ['clear', 'overcast']);
+  Object.assign(el, { _checkSeason() {}, _syncTime() {} });
+  el._setTime(new Date(2026, 6, 15, 12));
+  assert.deepEqual(skies, ['clear', 'overcast', null], 'a picked time shows the season');
+  el.hass = hass('sunny');
+  assert.equal(skies.length, 3, 'and holds it while the forecast changes');
+  el._setTime(null);
+  assert.deepEqual(skies, ['clear', 'overcast', null, 'clear']);
+  el._config = {};
+  el.hass = hass('sunny');
+  assert.equal(skies.at(-1), null, 'no weather in the config, the season');
 });
 
 test('card: cameraStillUrl adds a time to the picture, null without one', () => {

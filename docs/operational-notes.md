@@ -627,7 +627,10 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   tops, oak skirting and a soft shade on the floor along the walls, and the furniture shaped by
   its `kind`), and "Foto" (Päris with photographed textures, the lawn, street and sky, the
   house's wood, metal, concrete and clay and the oak and fabric inside, and
-  leaf cards on the crowns and hedges, the deciduous crowns bare in winter, a
+  leaf cards on the crowns and hedges, the deciduous crowns bare in winter, the
+  sky clear or overcast as the card's `weather` forecast says (the season's,
+  overcast in winter, with no forecast or while the sliders pick a time), the
+  snow beyond the lot blue-grey by day, a
   light tier on a device with few cores or little memory; its textures are
   the engine's `house3d/assets/`, loaded after the first frame, so khe.ee/ha
   allows a `blob:` worker, WebAssembly and eval for their decoder), chosen per

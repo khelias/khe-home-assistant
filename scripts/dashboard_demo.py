@@ -809,7 +809,8 @@ def _walk(o, key=None):
                 )
             o = {**o, "content": TEXTS[o["content"]]}
         if o.get("type") == "custom:house3d-card":
-            o = {k: v for k, v in o.items() if k != "model"}
+            # the demo's weather is fixed, so its sky stays the season's
+            o = {k: v for k, v in o.items() if k not in ("model", "weather")}
         o = {k: v for k, v in o.items() if k != "data_generator"}
         return {k: (v if k == "perform_action" else _walk(v, k)) for k, v in o.items()}
     if isinstance(o, list):

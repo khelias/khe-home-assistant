@@ -138,6 +138,7 @@ def kodu(h, model):
                 "model": model,
                 "views": camera_views(h),
                 "stills": camera_stills(h),
+                "weather": E.WEATHER,
                 "height": HERO_HEIGHT,
                 "stretch": True,
                 "full_view": "/lovelace/" + E.HOUSE3D_PATH,

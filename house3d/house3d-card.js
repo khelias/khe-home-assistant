@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 83;
+const HOUSE3D_VERSION = 84;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -327,12 +327,13 @@ export function motionGlow(st, now) {
 }
 
 // One device and its entity state -> a generic engine marker; a motion marker carries glow while
-// motionGlow() at now gives one. lang picks the decimal mark of a temperature.
-export function toMarker(d, st, now = new Date(), lang = 'et') {
+// motionGlow() at now gives one. lang picks the decimal mark of a temperature. A camera in none
+// of the model's rooms (rooms, their ids) is outdoors, as the engine's overlay reads it.
+export function toMarker(d, st, now = new Date(), lang = 'et', rooms = new Set()) {
   const { nf1 } = formatsFor(lang);
   const m = { id: d.entity, pos: d.pos, icon: d.type, room: d.room, label: d.name, state: 'idle' };
   if (d.look) m.look = d.look;
-  if (d.type === 'camera' && d.look && d.pos && !d.room) m.at = camAt(d);
+  if (d.type === 'camera' && d.look && d.pos && !rooms.has(d.room)) m.at = camAt(d);
   if (d.role) m.role = d.role;
   if (d.fixture) m.fixture = d.fixture;
   if (!st || st.state === 'unavailable') { m.state = 'off'; return m; }
@@ -444,6 +445,15 @@ export function besideBottoms(own, rects, mode) {
 export function stretchHeight({ min, top, rest, beside, bottom }) {
   if (!beside.length) return min;
   return Math.max(min, Math.floor(Math.min(bottom, Math.max(...beside)) - top - rest));
+}
+
+// the weather entity's state -> the engine's sky: clear, overcast, or null (the season's) for a
+// state that says neither, the entity missing or unavailable
+const CLEAR = ['sunny', 'clear-night', 'partlycloudy', 'windy'];
+const OVERCAST = ['cloudy', 'fog', 'rainy', 'pouring', 'snowy', 'snowy-rainy', 'hail', 'lightning', 'lightning-rainy', 'windy-variant'];
+export function skyOf(st) {
+  const s = st && st.state;
+  return CLEAR.includes(s) ? 'clear' : OVERCAST.includes(s) ? 'overcast' : null;
 }
 
 // heroMount(hero, style, layers, season) -> { style, quality?, layers, snowfall, ao }: what the
@@ -624,6 +634,7 @@ export class House3dCard extends Base {
     this._isHero = hero;
     this._style = heroMount(hero, heroChanged ? readStyle() : this._style).style;
     this._devices = config.model.devices || [];
+    this._rooms = new Set((config.model.rooms || []).map(r => r.id));
     this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
     // another model or home margin starts from its own home view; another language, a hero, an overlay or full_view redraws the card
     if (changed) { this._unmount(); this._states.clear(); this._keep = null; }
@@ -637,6 +648,7 @@ export class House3dCard extends Base {
     if (this._overlay) this._overlay.hass = hass;
     if (!this._view) return;
     if (!this._sunSet) this._applySun(hass);
+    this._applySky();
     // the first push after mount always runs, so entities missing from HA still show dimmed
     let changed = !this._pushed;
     for (const d of this._devices) {
@@ -866,6 +878,7 @@ export class House3dCard extends Base {
       this._carSt = undefined;
       this._carHome = undefined;
       this._sunSet = false;
+      this._sky = null;
       if (this._time) this._view.setTime(this._time);
       if (this._hass) this.hass = this._hass;
       if (keep.layers) this._openLayers();
@@ -942,6 +955,16 @@ export class House3dCard extends Base {
     this._sunSet = true;
   }
 
+  // the sky of config.weather while the time is live; a picked time has the season's, since
+  // today's weather does not belong to another day
+  _applySky() {
+    if (!this._view || !this._hass) return;
+    const sky = this._time ? null : skyOf(this._config.weather && this._hass.states[this._config.weather]);
+    if (sky === this._sky) return;
+    this._sky = sky;
+    this._view.setSky(sky);
+  }
+
   // a lit style (Päris, Foto) has the sun, its time sliders and a night; asked once the engine is in
   _lit() {
     return this._mod.resolveStyle({ style: this._style }).lit;
@@ -956,6 +979,7 @@ export class House3dCard extends Base {
   _setTime(t) {
     this._time = t;
     if (this._view) this._view.setTime(t);
+    this._applySky();
     this._checkSeason();
     this._syncTime();
   }
@@ -1029,7 +1053,7 @@ export class House3dCard extends Base {
     // the state goes into the marker's accessible name; toMarker has no hass to format it
     const markers = this._devices.map(d => {
       const st = this._states.get(d.entity);
-      return { ...toMarker(d, st, now, this._lang), stateText: this._stateText(st) };
+      return { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
     });
     this._view.setMarkers(markers);
     // a motion glow goes out with no state change, so the markers are pushed again once a minute

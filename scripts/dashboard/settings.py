@@ -467,6 +467,7 @@ def house3d_view(h, model):
                 "model": model,
                 "views": camera_views(h),
                 "stills": camera_stills(h),
+                "weather": E.WEATHER,
             }
         ],
     }

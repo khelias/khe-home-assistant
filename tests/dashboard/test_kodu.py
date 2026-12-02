@@ -278,6 +278,7 @@ class Layout(unittest.TestCase):
         self.assertIs(middle["stretch"], True)
         self.assertEqual(below["height"], D.HERO_HEIGHT)
         self.assertEqual(below["model"], MODEL)
+        self.assertEqual(below["weather"], D.WEATHER)
         for other in (four, three, middle):
             self.assertEqual(
                 {k: v for k, v in below.items() if k not in ("stretch", "visibility")},

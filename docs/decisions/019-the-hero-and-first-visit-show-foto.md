@@ -1,6 +1,6 @@
 # ADR-019: The hero and a first visit show Foto
 
-- **Status:** Accepted (2026-11-28)
+- **Status:** Accepted (2026-12-02)
 - **Supersedes:** [ADR-006](006-a3-front-page-live-hero.md) decision 2's style (the real style)
 - **Related:** [ADR-009](009-hero-shows-the-surroundings.md), [ADR-001](001-own-3d-engine.md)
 
@@ -19,7 +19,9 @@ Android tablets were not measured.
 ## Decision
 
 1. **A hero is Foto at its light tier**, whatever the device, with the
-   live sun, its own layer switches and no style row (ADR-006, ADR-009).
+   live sun and the sky of the weather forecast, its own layer switches
+   and no style row (ADR-006, ADR-009). The full 3D view takes the same
+   sky; the demo keeps the season's, since its forecast is made up.
    The hero is about 300 px high on an always-on dashboard, where the
    light tier's fewer leaf cards do not show; its contact shadows and
    snowfall stay off.
