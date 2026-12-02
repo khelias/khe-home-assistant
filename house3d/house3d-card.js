@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 86;
+const HOUSE3D_VERSION = 87;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -468,6 +468,88 @@ export function heroMount(hero, style, layers, season) {
   return { style: hero ? 'photo' : style, ...(hero && { quality: 'low' }), layers: all, snowfall: !hero, ao: !hero };
 }
 
+// The tablet hero's pictures (ADR-019): a winter set made ahead from the card's model in Blender
+// Cycles (khe-house3d scripts/house3d-stills.sh), in a media folder HA serves on signed URLs, images
+// only. config.pictures, which ha-dashboard.py writes from the set's index.json once its model
+// matches, holds the folder, the size and home camera the set was made at, and its files: clear
+// frames on a grid of the sun's azimuth (atan2(z, x) in the model's axes) by altitude, overcast ones
+// by altitude, each in the car's parked and away states, named <car>-<sky>[-<az>]-<alt>.jpg.
+export const AZ_STEP = 5, ALT_STEP = 2;
+const D2R = Math.PI / 180;
+const mod360 = a => ((a % 360) + 360) % 360;
+const azGap = (a, b) => Math.abs(mod360(a - b + 180) - 180);
+const within = (a, b, tol) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && Math.hypot(...a.map((v, i) => v - b[i])) <= tol;
+const FRAME_NAME = /^([a-z]+)-(?:clear-(-?\d+(?:\.\d+)?)|overcast)-(-?\d+(?:\.\d+)?)\.jpg$/;
+// pictureIndex(config.pictures) -> { size, camera, frames: [{ car, sky, az?, alt, file }] }, or null
+// when it is not a set
+export function pictureIndex(p) {
+  if (!p || typeof p.dir !== 'string' || !p.dir || !Array.isArray(p.files)) return null;
+  const frames = p.files.flatMap(file => {
+    const m = typeof file === 'string' && FRAME_NAME.exec(file);
+    if (!m) return [];
+    return [m[2] === undefined ? { car: m[1], sky: 'overcast', alt: Number(m[3]), file } : { car: m[1], sky: 'clear', az: Number(m[2]), alt: Number(m[3]), file }];
+  });
+  return { size: p.size, camera: p.camera, frames };
+}
+// pickFrame(index, { sun, sky, car, size, camera, winter, picked }) -> the index's frame for now, or
+// null for the live scene: outside winter, with the sun below the horizon, with a picked time, at
+// a size more than 1 % off the set's, with a home camera more than 5 cm or 0.1 degree of fov off,
+// or when the nearest frame is more than one cell from the sun's. sun is the engine's ({ dir }), sky 'clear' or anything else for overcast (the season's
+// winter sky), car 'parked' or 'away' (driving has no frame), size [width, height] in CSS px,
+// camera the view's homeCamera().
+export function pickFrame(index, { sun, sky, car, size, camera, winter, picked }) {
+  if (!index || !Array.isArray(index.frames) || !winter || picked || !sun || !Array.isArray(sun.dir)) return null;
+  const [x, y, z] = sun.dir;
+  const alt = Math.atan2(y, Math.hypot(x, z)) / D2R, az = mod360(Math.atan2(z, x) / D2R);
+  if (alt < 0) return null;
+  const [w, h] = Array.isArray(index.size) ? index.size : [];
+  if (!Array.isArray(size) || !(Math.abs(size[0] - w) <= w * 0.01 && Math.abs(size[1] - h) <= h * 0.01)) return null;
+  const cam = index.camera;
+  if (!camera || !cam || !within(camera.position, cam.position, 0.05) || !within(camera.target, cam.target, 0.05) || !(Math.abs(camera.fov - cam.fov) <= 0.1)) return null;
+  const clear = sky === 'clear';
+  const cell = { az: mod360(Math.round(az / AZ_STEP) * AZ_STEP), alt: Math.round(alt / ALT_STEP) * ALT_STEP };
+  let best = null, gap = Infinity;
+  for (const f of index.frames) {
+    if (f.car !== car || f.sky !== (clear ? 'clear' : 'overcast')) continue;
+    const da = clear ? azGap(f.az, cell.az) / AZ_STEP : 0, dl = Math.abs(f.alt - cell.alt) / ALT_STEP;
+    if (da > 1 || dl > 1 || da * da + dl * dl >= gap) continue;
+    gap = da * da + dl * dl;
+    best = f;
+  }
+  return best;
+}
+const mediaId = (dir, file) => `media-source://media_source/${dir}/${file}`;
+
+// The stored poster, or a first visit's wave, stays until the house is ready, at most
+// UNVEIL_CAP ms after the first frame: on the tablet hero with pictures until the picture shows,
+// or at once when it fails; with no picture to show, or on any other card, in Foto until the look
+// is in and the loop has settled after it, in the other styles at the first frame. A look that
+// fails says nothing, so the cap ends its wait.
+export const UNVEIL_CAP = 5000;
+export function unveilDue({ first, photo, lookSettled, picture }) {
+  if (!first) return false;
+  if (picture === 'wait') return false;
+  if (picture === 'shown' || picture === 'failed') return true;
+  return !photo || lookSettled;
+}
+
+// the tablet hero goes back to its home view this long after the last touch, so its picture
+// comes back on an always-on screen
+export const HOME_AFTER = 120e3;
+
+// pictureData(url, maxWidth) -> a JPEG data URL of the picture at most maxWidth wide, or null
+function pictureData(url, maxWidth) {
+  const img = new Image();
+  img.src = url;
+  return img.decode().then(() => {
+    const k = Math.min(1, maxWidth / img.naturalWidth), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }).catch(() => null);
+}
+
 // The seasonal layer's switch holds only for the season window, or the gap between windows, it
 // was flipped in: it is stored as { on, window } (the engine's seasonWindow), and a value from
 // another window is dropped, so the next season starts from its default again.
@@ -740,22 +822,136 @@ export class House3dCard extends Base {
 
   // removed after its fade by a timer, since under reduced motion no transitionend comes
   _unveil() {
+    if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
     const sr = this.shadowRoot, view = sr.querySelector('.view'), img = sr.querySelector('.poster');
     if (view) view.classList.remove('loading');
     if (!img) return;
     img.classList.add('gone');
     setTimeout(() => img.remove(), 400);
   }
+  _onFirstFrame() {
+    const veil = this._veil;
+    if (!veil) return;
+    veil.first = true;
+    veil.cap = setTimeout(() => this._unveil(), UNVEIL_CAP);
+    this._heroData();
+    this._veilCheck();
+  }
+  _onIdle() {
+    if (this._veil) this._veil.lookSettled = !this._posterLook;
+    this._savePoster();
+    this._veilCheck();
+  }
+  _onLook() {
+    this._posterLook = false;
+  }
+  _onHome(h) {
+    this._atHome = h;
+    this._idleHome();
+    this._pickPicture();
+  }
+  _onBusy(b) {
+    this._busy = b;
+    this._pickPicture();
+  }
+
+  // unveilDue() over what the mount has seen so far
+  _veilCheck() {
+    const v = this._veil;
+    if (v && unveilDue({ first: v.first, photo: this._style === 'photo', lookSettled: v.lookSettled, picture: this._pic ? this._pic.state : 'none' })) this._unveil();
+  }
+  // the stored poster, once per mount: the canvas at the first settle, or on the tablet hero the
+  // first picture shown, so the next load starts from it
   _savePoster() {
-    if (!this._posterDue || this._posterLook || !this._view) return;
+    const pic = this._pic;
+    if (!this._posterDue || this._posterLook || !this._view || (pic && (pic.state === 'wait' || pic.state === 'shown'))) return;
     this._posterDue = false;
     const url = this._view.snapshot(POSTER_W);
     if (url) writePoster(posterKey(this._isHero, this._style), url);
+  }
+  _posterFrom(url) {
+    if (!this._posterDue) return;
+    this._posterDue = false;
+    const key = posterKey(this._isHero, this._style);
+    pictureData(url, POSTER_W).then(data => { if (data) writePoster(key, data); });
+  }
+
+  // the tablet hero's picture for now (pickFrame), or the live scene; a frame's signed URL is
+  // resolved when the frame changes, a frame that fails is not asked for again this mount. The pictures have the winter layer as it is and every other
+  // layer at its default
+  _pickPicture() {
+    const v = this._view, pic = this._pic;
+    if (!v || v.failed || !pic || !this._hass) return;
+    const layers = v.layers;
+    const plain = layers.every(({ id, on }) => id === SEASONAL || on === (id in LAYERS_OFF ? LAYERS_OFF[id] : true));
+    const el = this.shadowRoot.querySelector('.view');
+    let frame = this._atHome && !this._busy && plain ? pickFrame(pic.index, {
+      sun: v.sun, sky: this._sky, car: v.carState, size: [el.clientWidth, el.clientHeight], camera: v.homeCamera(),
+      winter: layers.some(l => l.id === SEASONAL && l.on), picked: !!this._time
+    }) : null;
+    if (frame && pic.bad.has(frame.file)) frame = null;
+    if (!frame) {
+      pic.file = null;
+      if (pic.state === 'wait') pic.state = 'none';
+      v.setPicture(null);
+      this._veilCheck();
+      return;
+    }
+    if (frame.file === pic.file) return;
+    const file = (pic.file = frame.file);
+    if (pic.state !== 'shown') pic.state = 'wait';
+    const stale = () => this._view !== v || pic.file !== file;
+    (async () => {
+      try {
+        const { url } = await this._hass.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(this._config.pictures.dir, file) });
+        if (stale()) return;
+        const ok = await v.setPicture(url);
+        if (stale()) return;
+        if (!ok) throw new Error(`${file} did not decode`);
+        pic.state = 'shown';
+        this._posterFrom(url);
+      } catch (e) {
+        if (stale()) return;
+        console.warn('house3d-card: picture', e);
+        pic.bad.add(file);
+        pic.file = null;
+        if (pic.state !== 'shown') pic.state = 'failed';
+        this._savePoster();
+      }
+      this._veilCheck();
+    })();
+  }
+  // a hero's size and home camera on its element, for the stills' size and a check of the pictures
+  _heroData() {
+    const el = this.shadowRoot && this.shadowRoot.querySelector('.view'), v = this._view;
+    if (!this._isHero || !el || !v || v.failed) return;
+    this.dataset.heroSize = `${el.clientWidth}x${el.clientHeight}`;
+    const cam = v.homeCamera();
+    if (cam) this.dataset.homeCamera = JSON.stringify(cam);
+  }
+
+  // the tablet hero's way home: HOME_AFTER after the last touch away from it
+  _idleHome() {
+    clearTimeout(this._homeTimer);
+    this._homeTimer = 0;
+    if (!this._pic || !this._view || this._atHome) return;
+    this._homeTimer = setTimeout(() => {
+      this._homeTimer = 0;
+      const v = this._view;
+      if (!v) return;
+      if (this._sheet) this._closeAny();
+      if (v.mode !== 'roof') v.setMode('roof');
+      v.reset();
+    }, HOME_AFTER);
   }
 
   _unmount() {
     this._stopStill();
     this._glowTick(false);
+    if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
+    clearTimeout(this._homeTimer);
+    this._homeTimer = 0;
+    this._pic = null;
     if (this._seasonTimer) { clearInterval(this._seasonTimer); this._seasonTimer = null; }
     if (this._view) { this._view.dispose(); this._view = null; }
     if (this._ro) { this._ro.disconnect(); this._ro = null; }
@@ -788,9 +984,15 @@ export class House3dCard extends Base {
     wrap.addEventListener('wheel', ev => { if (this.hasAttribute('hero') && !this.hasAttribute('panel')) ev.stopPropagation(); }, { capture: true });
     if (this._ro) this._ro.disconnect();
     if (typeof ResizeObserver === 'function') {
-      this._ro = new ResizeObserver(() => wrap.classList.toggle('narrow', wrap.clientWidth < 600));
+      // a frame later, as the engine's own resize sets the home camera's aspect
+      this._ro = new ResizeObserver(() => {
+        wrap.classList.toggle('narrow', wrap.clientWidth < 600);
+        requestAnimationFrame(() => { this._heroData(); this._pickPicture(); });
+      });
       this._ro.observe(wrap);
     }
+    // any touch on the hero puts its way home off
+    ['pointerdown', 'pointerup', 'wheel', 'keydown'].forEach(type => wrap.addEventListener(type, () => { if (this._homeTimer) this._idleHome(); }, { capture: true, passive: true }));
     const token = (this._mounting = {});
     const keep = this._keep || {};
     loadEngine().then(mod => {
@@ -800,6 +1002,11 @@ export class House3dCard extends Base {
       this._mod = mod;
       this._posterDue = fresh && !this._time && this._sceneTime === undefined;
       this._posterLook = this._style === 'photo';
+      this._veil = { first: false, lookSettled: false, cap: 0 };
+      const index = this._isHero ? pictureIndex(this._config.pictures) : null;
+      this._pic = index ? { index, file: null, state: 'wait', bad: new Set() } : null;
+      this._atHome = false;
+      this._busy = false;
       const now = new Date();
       this._season = mod.seasonOn(this._time || now);
       this._window = mod.seasonWindow(now);
@@ -820,10 +1027,16 @@ export class House3dCard extends Base {
         },
         onFeature: id => this._openFeature(id),
         // the sun moves on once a minute and with the sliders; an open PV sheet follows it
-        onSun: sun => { if (this._view && this._sheet === 'feature') this._renderPv(sun); },
-        onFirstFrame: () => this._unveil(),
-        onIdle: () => this._savePoster(),
-        onLook: () => { this._posterLook = false; },
+        onSun: sun => {
+          if (!this._view) return;
+          if (this._sheet === 'feature') this._renderPv(sun);
+          this._pickPicture();
+        },
+        onFirstFrame: () => this._onFirstFrame(),
+        onIdle: () => this._onIdle(),
+        onLook: () => this._onLook(),
+        onHome: h => this._onHome(h),
+        onBusy: b => this._onBusy(b),
         layers: start.layers,
         snowfall: start.snowfall,
         ao: start.ao,
@@ -963,6 +1176,7 @@ export class House3dCard extends Base {
     if (sky === this._sky) return;
     this._sky = sky;
     this._view.setSky(sky);
+    this._pickPicture();
   }
 
   // a lit style (Päris, Foto) has the sun, its time sliders and a night; asked once the engine is in
@@ -1080,13 +1294,17 @@ export class House3dCard extends Base {
     const home = now === null ? !!was : now;
     this._carHome = home;
     if (!first && home === was) return;
-    if (!home) return this._view.setCar('away');
-    const key = arrivalKey(st);
-    if (key === null) return this._view.setCar('parked');
+    this._view.setCar(this._carState(home, st));
+    this._pickPicture();
+  }
+  _carState(home, st) {
+    if (!home) return 'away';
+    const key = arrivalKey(st), entity = this._car.entity;
+    if (key === null) return 'parked';
     // also on a later push: an outage seen as away must not replay an arrival this browser saw
-    if (readSeen(car.entity) === key) return this._view.setCar('parked');
-    writeSeen(car.entity, key);
-    this._view.setCar('arrive');
+    if (readSeen(entity) === key) return 'parked';
+    writeSeen(entity, key);
+    return 'arrive';
   }
 
   // update the open sheet's rows in place: replacing them would drop focus and a tap in progress
@@ -1333,6 +1551,7 @@ export class House3dCard extends Base {
     this._view.setLayer(id, on);
     this._writeLayers(storeLayer(this._readLayers(), id, on, this._mod.seasonWindow(new Date())));
     this._renderLayers();
+    this._pickPicture();
   }
 
   // once a minute while mounted (a tablet mounted on 31 October) and on every time set: the
@@ -1348,6 +1567,7 @@ export class House3dCard extends Base {
     if (SEASONAL in resolveLayers(this._readLayers(), win)) return;
     this._view.setLayer(SEASONAL, on);
     if (this._sheet === 'layers') this._renderLayers();
+    this._pickPicture();
   }
 }
 

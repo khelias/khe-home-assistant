@@ -30,8 +30,25 @@ Android tablets were not measured.
    kept per browser and wins.
 3. **The demo's scenarios show Foto**, so a scenario shows what a visitor
    gets.
+4. **By day in winter the living-room tablet's hero shows a Cycles
+   picture** under the live markers (amended 2026-12-02): a set made ahead
+   on the laptop from the card's model (khe-house3d `house3d-stills.sh`,
+   its ADR-001 point 7), picked by the sun's place, the sky and the car home
+   or away, and served from a `media_dirs` folder on signed URLs, so the
+   real house stays behind HA's login. The live house shows whenever the
+   picture could hide something live or no longer matches: a move, the roof
+   off, a picked time, a door's glow, a gate, the pergola light, the car
+   driving, night, another size, camera or model. The hero goes back to its
+   home view two minutes after the last touch. On every card the loading
+   picture stays until the house is ready, not until the first frame.
 
 ## Alternatives considered
+
+- **Foto's winter day alone on the tablet:** cheaper to keep, but next to
+  the real light on 2026-12-02 the operator found it gloomy; three Cycles
+  proofs of the hero won.
+- **A scheduled job making the pictures:** no automated writer for a set
+  that changes only with the house; the operator makes it again by hand.
 
 - **Keep Päris in the hero:** cheaper by a little; the operator chose
   Foto's look.
@@ -51,3 +68,10 @@ Android tablets were not measured.
   matches the first frame.
 - The tablets' frame time is unmeasured; the household's look at one
   decides whether the hero stays.
+- The pictures do not follow an engine bump on their own: the set is made
+  again after a change to the model, the hero's size or Foto's look
+  (operational notes, "The tablet's pictures"); a stale model or camera
+  shows the live house. At sunset the live night takes over from the
+  picture, a jump in look. Undo for decision 4: drop `pictures` from the
+  tablet hero (`kodu.py`) and run `ha-dashboard.py`; the card shows the
+  live house.

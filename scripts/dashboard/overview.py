@@ -18,14 +18,15 @@ from .settings import (
 )
 
 
-def overview(house, people, model):
+def overview(house, people, model, pictures=None):
     """The house's Overview: A3 views first (`kodu`, `energia`, `soojuspump`, `ventilatsioon`,
     `pergola`, `valve`, `kaamerad`, `teler`), then Süsteem, the settings and camera subviews, and
-    the 3D view (`maja-3d`) last when a model is given. A fresh copy every call."""
+    the 3D view (`maja-3d`) last when a model is given. `pictures` goes into the living-room
+    tablet's hero (kodu()). A fresh copy every call."""
     h = E.House(house, people)
     cam_pos = camera_positions(model)
     views = [
-        kodu(h, model),
+        kodu(h, model, pictures),
         energia(),
         soojuspump(),
         ventilatsioon(),

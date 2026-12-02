@@ -25,6 +25,8 @@ import house3d_model
 
 HA = "192.168.0.11:8123"
 URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
+# the media_dirs folder (config/configuration.yaml) holding the tablet hero's pictures (ADR-019)
+PICTURES = "house3d"
 
 
 # This repo is public, so nothing that identifies the house or the family is hard-coded here.
@@ -37,6 +39,9 @@ URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
 #                                  "car_entity": "<domain>.<id>"}  (the 3D car's entity when the
 #                                  model's car has none; without one the card hides the car)
 #   ~/.config/khe/ha-people.json  [[entity_id, label], ...]
+#   ~/.config/khe/house3d-stills.json  the index.json of the tablet hero's set of pictures
+#                                 (khe-house3d scripts/house3d-stills.sh); the set itself lives
+#                                 in HA's media folder PICTURES
 #   HOUSE3D_MODEL                 path to khe-meta's house/house-model.md (the 3D view's walls, rooms and
 #                                 devices); unset, the khe-meta checkout beside this repo is used
 def _local(name, default):
@@ -60,7 +65,7 @@ def house3d_card_model():
     problems = house3d_model.validate(layers)
     if problems:
         raise SystemExit("house3d model: " + "; ".join(problems))
-    return house3d_model.with_room_names(house3d_model.merge(layers, house3d_model.CARD))
+    return house3d_model.card_model(layers)
 
 
 # The model's own car entity wins; the house file's only fills a missing one.
@@ -73,11 +78,36 @@ def with_car_entity(model, entity):
     return {**model, "car": {**car, "entity": entity}}
 
 
+# The tablet hero's pictures (ADR-019) from the set's index, when the set was made from this model
+# (its hash taken before the car's entity goes in, as the stills tool takes it); HA's media view
+# serves images only, so the card gets the index here.
+def house3d_pictures(model, index):
+    if model is None or not index:
+        return None
+    if index.get("model") != house3d_model.card_model_hash(model):
+        print(
+            "house3d: the pictures were made from another model, the tablet shows the live house",
+            file=sys.stderr,
+        )
+        return None
+    files = [f["file"] for f in index["frames"]]
+    return {
+        "pictures": {
+            "dir": PICTURES,
+            "size": index["size"],
+            "camera": index["camera"],
+            "files": files,
+        }
+    }
+
+
 def local_config():
     """The real dashboard: overview() with the local house files and the model."""
     house = _local("ha-house.json", {})
-    model = with_car_entity(house3d_card_model(), house.get("car_entity"))
-    return dashboard.overview(house, _local("ha-people.json", []), model)
+    model = house3d_card_model()
+    pictures = house3d_pictures(model, _local("house3d-stills.json", None))
+    model = with_car_entity(model, house.get("car_entity"))
+    return dashboard.overview(house, _local("ha-people.json", []), model, pictures)
 
 
 async def main(config, url_path):

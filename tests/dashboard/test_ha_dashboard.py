@@ -3,8 +3,11 @@
 Run from the repo root: python3 -I -m unittest discover -s tests/dashboard
 """
 
+import contextlib
 import copy
+import io
 import importlib.util
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import house3d_model
+from dashboard import walk
 
 FIXTURE = ROOT / "tests/house3d/fixture-model.md"
 
@@ -24,15 +28,18 @@ def load_ha_dashboard():
 
 
 def model_without_car_entity():
-    layers = house3d_model.read_layers(FIXTURE)
-    model = house3d_model.with_room_names(house3d_model.merge(layers, house3d_model.CARD))
+    model = house3d_model.card_model(house3d_model.read_layers(FIXTURE))
     del model["car"]["entity"]
     return model
 
 
-def card_car(config):
+def full_view_card(config):
     (view,) = [v for v in config["views"] if v["path"] == "maja-3d"]
-    return view["cards"][0]["model"]["car"]
+    return view["cards"][0]
+
+
+def card_car(config):
+    return full_view_card(config)["model"]["car"]
 
 
 class CarEntity(unittest.TestCase):
@@ -74,13 +81,20 @@ class Overview(unittest.TestCase):
     def setUp(self):
         self.ha = load_ha_dashboard()
         self.read = []
-        files = {"ha-house.json": {"car_entity": "switch.test_stand_in"}, "ha-people.json": []}
-        self.ha._local = lambda name, default: self.read.append(name) or files.get(name, default)
+        self.files = {
+            "ha-house.json": {"car_entity": "switch.test_stand_in"},
+            "ha-people.json": [],
+        }
+        self.ha._local = lambda name, default: (
+            self.read.append(name) or self.files.get(name, default)
+        )
 
     def test_local_config_is_the_overview_of_the_house_files(self):
         self.ha.house3d_card_model = model_without_car_entity
         config = self.ha.local_config()
-        self.assertEqual(sorted(set(self.read)), ["ha-house.json", "ha-people.json"])
+        self.assertEqual(
+            sorted(set(self.read)), ["ha-house.json", "ha-people.json", "house3d-stills.json"]
+        )
         self.assertEqual([v["path"] for v in config["views"]][0], "kodu")
         self.assertEqual(config["views"][-1]["path"], "maja-3d")
 
@@ -98,6 +112,49 @@ class Overview(unittest.TestCase):
         self.assertNotIn("maja-3d", [v["path"] for v in config["views"]])
         cards = config["views"][0]["sections"][0]["cards"]
         self.assertNotIn("custom:house3d-card", [c["type"] for c in cards])
+        self.assertNotIn('"pictures"', json.dumps(config))
+
+    def stills(self, model_hash):
+        frames = [
+            {"file": "parked-clear-180-10.jpg", "exposure": 1},
+            {"file": "away-overcast-10.jpg"},
+        ]
+        size, camera = [1000, 600], {"position": [0, 11, -13], "target": [7, 2, 3], "fov": 38}
+        self.files["house3d-stills.json"] = {
+            "format": 1,
+            "model": model_hash,
+            "size": size,
+            "camera": camera,
+            "frames": frames,
+        }
+        return {
+            "dir": "house3d",
+            "size": size,
+            "camera": camera,
+            "files": [f["file"] for f in frames],
+        }
+
+    def test_the_tablet_hero_alone_gets_the_set_made_from_the_model_before_the_car_entity(self):
+        self.ha.house3d_card_model = model_without_car_entity
+        want = self.stills(house3d_model.card_model_hash(model_without_car_entity()))
+        config = self.ha.local_config()
+        heroes = [c for c in walk(config["views"][0]) if c.get("type") == "custom:house3d-card"]
+        with_pictures = [c for c in heroes if "pictures" in c]
+        self.assertEqual(len(with_pictures), 1)
+        (tablet,) = with_pictures
+        self.assertEqual(tablet["home_margin"], 0.04)
+        self.assertEqual(tablet["pictures"], want)
+        self.assertNotIn("pictures", full_view_card(config))
+
+    def test_a_set_made_from_another_model_or_none_leaves_the_pictures_out(self):
+        self.ha.house3d_card_model = model_without_car_entity
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.stills("another")
+            config = self.ha.local_config()
+        self.assertIn("another model", err.getvalue())
+        self.assertNotIn('"pictures"', json.dumps(config))
+        del self.files["house3d-stills.json"]
+        self.assertNotIn('"pictures"', json.dumps(self.ha.local_config()))
 
 
 if __name__ == "__main__":

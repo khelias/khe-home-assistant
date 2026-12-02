@@ -31,8 +31,7 @@ walk = D.walk
 
 
 def card_model(path):
-    layers = house3d_model.read_layers(path)
-    return house3d_model.with_room_names(house3d_model.merge(layers, house3d_model.CARD))
+    return house3d_model.card_model(house3d_model.read_layers(path))
 
 
 def fixture_model():

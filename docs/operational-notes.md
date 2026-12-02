@@ -857,12 +857,45 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
 - **While it loads** the card shows a picture of the view, kept in
   `localStorage` per hero or full view and style (`house3d-poster:*`, a JPEG
   of the scene without the markers, from the engine's `snapshot()`), and
-  fades it out at the first live frame; a first visit shows a slow wave.
-  The picture is taken once per page load, when a fresh mount (home view,
-  live time, no demo scene) first settles, in Foto after the engine's
-  `onLook()` says its textures and models are in (ADR-019), since the next load starts from
-  that view; a remount swaps the canvas in place without it. The engine and three.js take a few seconds
-  over a phone connection on a first visit or after a version bump.
+  fades it out once the house is ready (`unveilDue()`): in Foto after the
+  engine's `onLook()` and the next settle, on the tablet's hero with
+  pictures once the picture shows, in the other styles at the first live
+  frame, and at most 5 s after the first frame, so the first frames' plainer
+  lights never show; a first visit's slow wave stays as long. The picture is
+  taken once per page load, when a fresh mount (home view, live time, no demo
+  scene) first settles, in Foto after `onLook()` (ADR-019), since the next
+  load starts from that view; on the tablet's hero it is the first Cycles
+  picture shown. A remount swaps the canvas in place without it.
+  The engine and three.js take a few seconds over a phone connection on a
+  first visit or after a version bump.
+- **The tablet's pictures** (ADR-019 decision 4): by day in winter the
+  living-room tablet's hero (A3's MIDDLE layout, the card with `pictures`)
+  shows a picture rendered in Blender Cycles for the sun's place, the sky and
+  the car home or away, under the live markers; `pickFrame()` says when, and
+  anything it does not hold (a move, the roof off, a picked time, a layer
+  switched from its default, a live door
+  glow, gate, pergola light or the car driving, night, another size or
+  camera) shows the live house. Two minutes after the last touch away from
+  home the hero goes back to its home view. The set lives in the config
+  volume's `media/house3d/`, a `media_dirs` folder
+  (`config/configuration.yaml`) served only on signed URLs, never in a repo
+  or `www/`; HA serves images there, not JSON, so `ha-dashboard.py` writes
+  the set's index into the card's `pictures` from
+  `~/.config/khe/house3d-stills.json` (a copy of the set's `index.json`),
+  and leaves it out when the set was made from another model
+  (`card_model_hash()`). Making it is a
+  laptop step, from khe-house3d with this repo's engine pin: read the hero's
+  `data-hero-size` on the tablet's layout (a 1480x924 window, HA's sidebar
+  hidden), then `bash scripts/house3d-stills.sh <khe-meta house-model.md>
+  <out> --size <WxH> --place <HA's latitude,longitude>` outside the sandbox
+  (about 7 h at 128 samples; a run started again renders what the index
+  lacks). Copy `<out>/index.json` to `~/.config/khe/house3d-stills.json`
+  and `<out>` into the volume as `media/house3d.new` through a
+  throwaway container of the HA image, as `deploy.yml` reaches the volume,
+  then `mv` it over `media/house3d`. Make the set again after a change to
+  the house model (the card then shows the live house), the hero's size or
+  home margin, or an engine bump that changes Foto, the winter, the lights,
+  the building or the ground.
 - **three.js updates** are manual, Renovate does not see the vendored copy:
   in khe-house3d, `scripts/house3d-vendor.sh <version>`, point the engine's
   imports at the new directory, remove the old one; then bump the copy here.

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { E, seasonOn, seasonWindow, resolveStyle, model, futureItem } from './engine-harness.mjs';
+import { E, seasonOn, seasonWindow, resolveStyle, model, futureItem, sunDirection } from './engine-harness.mjs';
 
 const card = await import(new URL('house3d-card.js', E));
 
@@ -589,4 +589,219 @@ test('card: an overlay puts its box in the corner with the credit under it; with
   // the credit leaves its own corner only inside .corner
   const css = readFileSync(new URL('house3d-card.js', E), 'utf-8');
   assert.match(css, /\.corner \.credit \{ position: relative;/);
+});
+
+// the tablet hero's pictures (ADR-019): a made-up set at 1000x600, as ha-dashboard.py writes it
+const CAM = { position: [0, 11, -13], target: [7, 2, 3], fov: 38, aspect: 1000 / 600 };
+const PICTURES = {
+  dir: 'house3d', size: [1000, 600], camera: CAM,
+  files: ['parked', 'away'].flatMap(car => [`${car}-clear-180-10.jpg`, `${car}-clear-185-10.jpg`, `${car}-overcast-10.jpg`, `${car}-overcast-12.jpg`])
+};
+const INDEX = card.pictureIndex(PICTURES);
+
+test('card: pictureIndex reads the frames off the file names and skips anything else', () => {
+  assert.deepEqual(INDEX.frames.slice(0, 3), [
+    { car: 'parked', sky: 'clear', az: 180, alt: 10, file: 'parked-clear-180-10.jpg' },
+    { car: 'parked', sky: 'clear', az: 185, alt: 10, file: 'parked-clear-185-10.jpg' },
+    { car: 'parked', sky: 'overcast', alt: 10, file: 'parked-overcast-10.jpg' }
+  ]);
+  assert.equal(INDEX.frames.length, 8);
+  assert.deepEqual(card.pictureIndex({ ...PICTURES, files: ['index.json', 'x.jpg', 'parked-clear-180--2.jpg', 7] }).frames,
+    [{ car: 'parked', sky: 'clear', az: 180, alt: -2, file: 'parked-clear-180--2.jpg' }]);
+  for (const p of [null, 'house3d', { ...PICTURES, dir: '' }, { ...PICTURES, files: 'x' }]) assert.equal(card.pictureIndex(p), null);
+});
+const sunAt = (az, alt) => ({ dir: sunDirection(alt, az, 0) });
+const now = over => ({ sun: sunAt(181, 10.4), sky: 'clear', car: 'parked', size: [1000, 600], camera: CAM, winter: true, picked: false, ...over });
+const fileOf = over => { const f = card.pickFrame(INDEX, now(over)); return f && f.file; };
+const moved = (v, i, d) => v.map((x, k) => (k === i ? x + d : x));
+
+test('card: pickFrame takes the clear grid cell and the overcast altitude, in each car state', () => {
+  for (const car of ['parked', 'away']) {
+    assert.equal(fileOf({ car }), `${car}-clear-180-10.jpg`);
+    assert.equal(fileOf({ car, sun: sunAt(183.5, 9.2) }), `${car}-clear-185-10.jpg`);
+    assert.equal(fileOf({ car, sun: sunAt(190, 10) }), `${car}-clear-185-10.jpg`, 'one cell away still picks');
+    assert.equal(fileOf({ car, sky: 'overcast' }), `${car}-overcast-10.jpg`);
+    assert.equal(fileOf({ car, sky: null, sun: sunAt(40, 11.2) }), `${car}-overcast-12.jpg`, 'the season\'s sky is overcast, at any azimuth');
+  }
+});
+
+test('card: pickFrame gives the live scene for each case the set does not hold', () => {
+  const cases = {
+    'outside winter': { winter: false },
+    'the sun below the horizon': { sun: sunAt(181, -0.5) },
+    'no sun': { sun: null },
+    'a picked time': { picked: true },
+    'a size more than 1 % off': { size: [1011, 600] },
+    'a height more than 1 % off': { size: [1000, 593] },
+    'the camera 6 cm off': { camera: { ...CAM, position: moved(CAM.position, 0, 0.06) } },
+    'the target 6 cm off': { camera: { ...CAM, target: moved(CAM.target, 2, 0.06) } },
+    'the fov 0.2 degree off': { camera: { ...CAM, fov: 38.2 } },
+    'no camera': { camera: null },
+    'the car driving': { car: 'driving' },
+    'two cells of azimuth from a frame': { sun: sunAt(195, 10) },
+    'two cells of altitude from a frame': { sun: sunAt(181, 14.5) },
+    'two cells of altitude from an overcast frame': { sky: 'overcast', sun: sunAt(181, 6.5) }
+  };
+  for (const [what, over] of Object.entries(cases)) assert.equal(card.pickFrame(INDEX, now(over)), null, what);
+  assert.equal(card.pickFrame(null, now()), null, 'no index');
+  assert.ok(fileOf({ size: [1009, 595] }), 'within 1 %');
+  assert.ok(fileOf({ camera: { ...CAM, position: moved(CAM.position, 1, 0.04), fov: 38.05 } }), 'within 5 cm and 0.1 degree');
+});
+
+test('card: the poster waits for the picture on the tablet hero, for the look in Foto, for the first frame elsewhere', () => {
+  const due = s => card.unveilDue({ first: true, photo: false, lookSettled: false, picture: 'none', ...s });
+  assert.equal(due({ first: false }), false, 'never before the first frame');
+  assert.equal(due({}), true, 'Päris and simple at the first frame');
+  assert.equal(due({ photo: true }), false, 'Foto waits for its look');
+  assert.equal(due({ photo: true, lookSettled: true }), true);
+  assert.equal(due({ photo: true, lookSettled: true, picture: 'wait' }), false, 'a picture coming waits');
+  assert.equal(due({ photo: true, picture: 'shown' }), true, 'the picture shown, the look does not matter');
+  assert.equal(due({ photo: true, picture: 'failed' }), true, 'a failed picture at once');
+  assert.equal(due({ photo: true, picture: 'none' }), false, 'no picture to show: Foto\'s rule');
+});
+
+// a card part-way through a mount, with a poster over a fake shadow root
+function veiled(over = {}) {
+  const gone = [];
+  const el = Object.create(card.House3dCard.prototype);
+  const poster = { classList: { add: c => gone.push(c) }, remove() {} };
+  el.shadowRoot = { querySelector: q => (q === '.poster' ? poster : { classList: { remove() {} } }) };
+  Object.assign(el, { _veil: { first: false, lookSettled: false, cap: 0 }, _style: 'photo', _posterLook: true, _pic: null, _posterDue: false, ...over });
+  return { el, gone };
+}
+
+test('card: in Foto the poster goes once the look is in and the loop settles, at most 5 s after the first frame', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const look = veiled();
+  look.el._onIdle();
+  look.el._onFirstFrame();
+  look.el._onIdle();
+  assert.deepEqual(look.gone, [], 'an idle before the look is not the house ready');
+  look.el._onLook();
+  assert.deepEqual(look.gone, [], 'the look in, the frame showing it not yet');
+  look.el._onIdle();
+  assert.deepEqual(look.gone, ['gone']);
+  t.mock.timers.tick(card.UNVEIL_CAP);
+  assert.deepEqual(look.gone, ['gone'], 'once');
+
+  const slow = veiled();
+  slow.el._onFirstFrame();
+  t.mock.timers.tick(card.UNVEIL_CAP - 1);
+  assert.deepEqual(slow.gone, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(slow.gone, ['gone'], 'a look that never comes ends at the cap');
+
+  const plain = veiled({ _style: 'real', _posterLook: false });
+  plain.el._onFirstFrame();
+  assert.deepEqual(plain.gone, ['gone'], 'Päris at the first frame');
+});
+
+// the tablet hero with a set of pictures on a fake view; resolve_media signs each file's URL
+function tablet(over = {}) {
+  const shown = [];
+  const view = { mode: 'roof', carState: 'parked', sun: sunAt(181, 10.4), homeCamera: () => CAM, resets: 0,
+    layers: [{ id: 'winter', on: true }, { id: 'trees', on: true }, { id: 'future', on: false }],
+    setPicture: url => { shown.push(url); return Promise.resolve(true); }, reset() { this.resets++; }, setMode(m) { this.mode = m; } };
+  const el = Object.create(card.House3dCard.prototype);
+  el.shadowRoot = { querySelector: () => ({ clientWidth: 1000, clientHeight: 600 }) };
+  Object.assign(el, {
+    dataset: {}, _isHero: true, _config: { pictures: PICTURES }, _view: view, _sky: 'clear', _time: null,
+    _atHome: false, _busy: false, _sheet: null, _posterFrom() {},
+    _pic: { index: INDEX, file: null, state: 'wait', bad: new Set() },
+    _hass: { callWS: async m => ({ url: `/media/${m.media_content_id.split('/').pop()}?authSig=s` }) },
+    ...over
+  });
+  return { el, view, shown };
+}
+const settle = () => new Promise(r => setImmediate(r));
+
+test('card: the tablet hero shows the picture at home and drops it on a move, a live thing, a picked time and a layer switched', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { el, view, shown } = tablet();
+  const picture = '/media/parked-clear-180-10.jpg?authSig=s';
+  el._onHome(true);
+  await settle();
+  assert.deepEqual(shown, [picture]);
+  assert.equal(el._pic.state, 'shown');
+  el._heroData();
+  assert.equal(el.dataset.heroSize, '1000x600');
+  assert.deepEqual(JSON.parse(el.dataset.homeCamera), CAM);
+  el._pickPicture();
+  await settle();
+  assert.equal(shown.length, 1, 'the same frame is not fetched again');
+  el._onHome(false);
+  assert.equal(shown.at(-1), null, 'onHome(false) drops it');
+  el._onHome(true);
+  await settle();
+  assert.equal(shown.at(-1), picture, 'back home it comes back, newly signed');
+  el._onBusy(true);
+  assert.equal(shown.at(-1), null, 'onBusy(true) drops it');
+  el._onBusy(false);
+  await settle();
+  assert.equal(shown.at(-1), picture);
+  el._time = new Date(2027, 0, 10, 12);
+  el._pickPicture();
+  assert.equal(shown.at(-1), null, 'a picked time drops it');
+  el._time = null;
+  el._pickPicture();
+  await settle();
+  assert.equal(shown.at(-1), picture);
+  view.layers = [{ id: 'winter', on: true }, { id: 'trees', on: false }, { id: 'future', on: false }];
+  el._pickPicture();
+  assert.equal(shown.at(-1), null, 'a layer switched off drops it');
+  view.layers = [{ id: 'winter', on: false }, { id: 'trees', on: true }, { id: 'future', on: false }];
+  el._pickPicture();
+  assert.equal(shown.at(-1), null, 'the winter layer off drops it');
+  el._onHome(true);
+});
+
+test('card: the tablet hero waits on its picture, and a failed one unveils at once', async () => {
+  const { el } = tablet({ _view: { ...tablet().view, setPicture: () => Promise.resolve(false) } });
+  const gone = [];
+  el.shadowRoot = { querySelector: q => (q === '.poster' ? { classList: { add: c => gone.push(c) }, remove() {} } : { clientWidth: 1000, clientHeight: 600, classList: { remove() {} } }) };
+  el._veil = { first: true, lookSettled: false, cap: 0 };
+  el._style = 'photo';
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    el._atHome = true;
+    el._veilCheck();
+    assert.deepEqual(gone, [], 'waiting on the picture');
+    el._pickPicture();
+    await settle();
+    assert.equal(el._pic.state, 'failed');
+    assert.deepEqual(gone, ['gone']);
+    let asked = 0;
+    el._hass = { callWS: async () => { asked++; return { url: '/media/x.jpg' }; } };
+    el._pickPicture();
+    await settle();
+    assert.equal(asked, 0, 'a failed frame is not asked for again');
+  } finally { console.warn = warn; }
+});
+
+test('card: the tablet hero goes home two minutes after the last touch, not before', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { el, view } = tablet({ _pickPicture() {} });
+  el._onHome(false);
+  t.mock.timers.tick(card.HOME_AFTER - 1);
+  assert.equal(view.resets, 0);
+  t.mock.timers.tick(1);
+  assert.equal(view.resets, 1);
+  el._onHome(false);
+  t.mock.timers.tick(card.HOME_AFTER / 2);
+  el._idleHome();
+  t.mock.timers.tick(card.HOME_AFTER / 2);
+  assert.equal(view.resets, 1, 'a touch puts it off');
+  view.mode = 'open';
+  t.mock.timers.tick(card.HOME_AFTER / 2);
+  assert.equal(view.resets, 2);
+  assert.equal(view.mode, 'roof', 'with the roof on');
+  el._onHome(false);
+  el._onHome(true);
+  t.mock.timers.tick(card.HOME_AFTER);
+  assert.equal(view.resets, 2, 'home already: nothing to do');
+  const other = tablet({ _pic: null, _pickPicture() {} });
+  other.el._onHome(false);
+  t.mock.timers.tick(card.HOME_AFTER);
+  assert.equal(other.view.resets, 0, 'only the hero with pictures');
 });
