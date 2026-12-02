@@ -9,7 +9,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 35;
+export const KHE_CARDS_VERSION = 36;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
@@ -85,7 +85,7 @@ export const {
 export const { LoadingCard } = base;
 
 export const {
-  PriceCard, sentence, securityText, peopleText, chips, statusItems
+  PriceCard, sentence, securityText, peopleText, chips, initials, compact, statusItems
 } = leaves.front.exports;
 
 export const {

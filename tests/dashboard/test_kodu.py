@@ -12,10 +12,12 @@ from helpers import (
     ids,
     links,
     narrow_matches,
+    one_per_band,
     screens,
     tiles_of,
     unscreened,
     walk,
+    width_matches,
     without_sheets,
 )
 
@@ -127,19 +129,23 @@ class Actions(unittest.TestCase):
         )
 
     def test_the_roof_and_the_light_controls(self):
-        (roof,) = [c for c in walk(VIEW) if c.get("entity") == D.ROOF and "buttons" in c]
+        roof = one_per_band(
+            [c for c in walk(VIEW) if c.get("entity") == D.ROOF and "buttons" in c]
+        )
         self.assertEqual(
             [b["tap_action"]["perform_action"] for b in roof["buttons"]],
             ["cover.open_cover", "cover.close_cover"],
         )
-        (light,) = [c for c in walk(VIEW) if c.get("entity") == D.PERGOLA_LIGHT]
+        light = one_per_band([c for c in walk(VIEW) if c.get("entity") == D.PERGOLA_LIGHT])
         self.assertEqual(light["icon_tap_action"], {"action": "toggle"})
         self.assertIn("slider", light)
 
     def test_the_tv_light_leads_the_controls_and_sets_the_same_tones_as_its_select(self):
-        (light,) = tiles_of(VIEW, D.TV_LIGHT)
-        (controls,) = [s for s in VIEW["sections"] if light in s["cards"]]
-        self.assertEqual(controls["cards"].index(light), 1, "first under the heading")
+        lights = tiles_of(VIEW, D.TV_LIGHT)
+        light = one_per_band(lights)
+        controls, left = [s for s in VIEW["sections"] if any(c in s["cards"] for c in lights)]
+        self.assertEqual(controls["cards"].index(lights[0]), 1, "first under the heading")
+        self.assertEqual(left["cards"].index(lights[1]), 0, "first in MIDDLE's left column")
         self.assertEqual(light["icon_tap_action"], {"action": "toggle"})
         self.assertIn("slider", light)
         self.assertEqual(light["modes_entity"], D.TV_TONE)
@@ -178,30 +184,43 @@ class Layout(unittest.TestCase):
             [sec["column_span"] for sec in view["sections"][1:]], [1, 1, 1], "no span of two"
         )
         queries = {q for s in view["sections"] for c in s["cards"] for q in screens(c)}
-        self.assertFalse(queries & {D.FOUR, D.BELOW_FOUR, D.THREE, D.NOT_THREE})
+        self.assertFalse(
+            queries & {D.FOUR, D.BELOW_FOUR, D.THREE, D.NOT_THREE, D.MIDDLE, D.NOT_MIDDLE}
+        )
+        for c in view["sections"][2]["cards"]:
+            self.assertEqual(screens(c), [], "its controls at every width")
 
     def test_the_sections_and_their_spans(self):
         self.assertEqual(VIEW["max_columns"], 4)
         spans = [(s["column_span"], s.get("row_span", 1)) for s in VIEW["sections"]]
         self.assertEqual(
-            spans, [(1, 2), (2, 3), (2, 1), (1, 2), (1, 1), (2, 1), (1, 1), (1, 1), (2, 1)]
+            spans,
+            [(1, 2), (2, 3), (2, 1), (1, 2), (1, 1), (2, 1), (1, 1), (1, 1), (2, 1)]
+            + [(1, 1), (2, 1), (1, 1)],
         )
         headings = [s["cards"][0].get("heading") for s in VIEW["sections"]]
         self.assertEqual(
-            headings[3:],
+            headings[3:9],
             ["Elekter", "Elekter", "Kliima", "Juhtimine", "Kliima", "Kliima"],
+        )
+        self.assertFalse(
+            [c for s in VIEW["sections"][9:] for c in s["cards"] if "heading" in c],
+            "MIDDLE has no headings",
         )
         self.assertIn("var(--primary-background-color)", VIEW["background"])
 
     def test_each_doubled_section_belongs_to_one_layout(self):
-        below, half, three, elekter, elekter3, climate3, controls, climate, climate4 = VIEW[
+        (below, half, three, elekter, elekter3, climate3, controls, climate, climate4) = VIEW[
             "sections"
-        ]
+        ][:9]
+        left, middle, right = VIEW["sections"][9:]
         layouts = (
-            ([below, climate], [D.BELOW_FOUR, D.NOT_THREE]),
+            ([below, climate], [D.BELOW_FOUR, D.NOT_THREE, D.NOT_MIDDLE]),
             ([half, climate4], [D.FOUR]),
             ([three, elekter3, climate3], [D.THREE]),
-            ([elekter], [D.NOT_THREE]),
+            ([elekter], [D.NOT_THREE, D.NOT_MIDDLE]),
+            ([controls], [D.NOT_MIDDLE]),
+            ([left, middle, right], [D.MIDDLE]),
         )
         for secs, queries in layouts:
             for sec in secs:
@@ -209,27 +228,64 @@ class Layout(unittest.TestCase):
                     self.assertEqual(
                         [q for q in screens(c) if q not in (D.WIDE, D.NARROW)], queries, c["type"]
                     )
-        for c in controls["cards"]:
-            self.assertEqual(screens(c), [], c["type"])
         for a, b in ((climate, climate4), (climate, climate3), (elekter, elekter3)):
             self.assertEqual(
                 [unscreened(c) for c in a["cards"]], [unscreened(c) for c in b["cards"]]
             )
+        plain = [unscreened(c) for c in controls["cards"][1:]]
+        self.assertCountEqual([unscreened(c) for c in left["cards"]], plain)
+        self.assertEqual(
+            [unscreened(c) for c in right["cards"]],
+            [unscreened(elekter["cards"][1])] + [unscreened(c) for c in climate["cards"][1:]],
+        )
+
+    def test_every_width_shows_one_hero_and_each_value_and_control_once(self):
+        def shown(width):
+            return [
+                c
+                for s in VIEW["sections"]
+                for c in s["cards"]
+                if all(width_matches(q, width) for q in screens(c))
+            ]
+
+        for width in (375, 1000, 1400, 1440, 1480, 1715, 1716, 1720):
+            with self.subTest(width=width):
+                cards = shown(width)
+                kinds = [c["type"] for c in cards]
+                for kind in ("house3d-card", "khe-price-card", "khe-status-card"):
+                    self.assertEqual(kinds.count("custom:" + kind), 1, kind)
+                tiles = [c["entity"] for c in cards if c["type"] == "custom:khe-tile-card"]
+                named = [(c["entity"], c["name"]) for c in cards if "entity" in c]
+                self.assertEqual(len(named), len(set(named)), "no tile twice")
+                for e in (D.ROOF, D.PERGOLA_LIGHT, D.TV_LIGHT, D.MODE, D.TV, D.LEAVING, D.SUPPLY):
+                    self.assertIn(e, tiles)
+                (hero,) = [c for c in cards if c["type"] == "custom:house3d-card"]
+                chips = [c for c in cards if c["type"] == "custom:khe-chips-card"]
+                if 1440 <= width < 1716:
+                    self.assertEqual(hero["overlay"]["part"], "compact")
+                    self.assertEqual((chips, [c for c in cards if "heading" in c]), ([], []))
+                else:
+                    self.assertNotIn("overlay", hero)
+                    self.assertTrue(chips)
 
     def test_one_3d_card_per_layout(self):
         heroes = [c for c in walk(VIEW) if c.get("type") == "custom:house3d-card"]
-        self.assertEqual(len(heroes), 3)
-        below, four, three = heroes
+        self.assertEqual(len(heroes), 4)
+        below, four, three, middle = heroes
         self.assertIs(below["stretch"], True)
         self.assertEqual(four["stretch"], "beside")
         self.assertIs(three["stretch"], True)
+        self.assertIs(middle["stretch"], True)
         self.assertEqual(below["height"], D.HERO_HEIGHT)
         self.assertEqual(below["model"], MODEL)
-        for other in (four, three):
+        for other in (four, three, middle):
             self.assertEqual(
                 {k: v for k, v in below.items() if k not in ("stretch", "visibility")},
-                {k: v for k, v in other.items() if k not in ("stretch", "visibility")},
+                {k: v for k, v in other.items() if k not in ("stretch", "visibility", "overlay")},
             )
+        chips = VIEW["sections"][0]["cards"][-1]
+        plain = {k: v for k, v in chips.items() if k != "visibility"}
+        self.assertEqual(middle["overlay"], {**plain, "part": "compact"})
 
     def test_on_three_columns_the_title_is_over_the_hero_and_the_chips_under_it(self):
         title, hero, chips = VIEW["sections"][2]["cards"]
@@ -241,10 +297,11 @@ class Layout(unittest.TestCase):
         title, hero, chips, narrow = VIEW["sections"][0]["cards"]
         self.assertEqual((title["part"], chips["part"]), ("title", "chips"))
         self.assertNotIn("part", narrow)
-        self.assertEqual(screens(title), [D.WIDE, D.BELOW_FOUR, D.NOT_THREE])
-        self.assertEqual(screens(chips), [D.WIDE, D.BELOW_FOUR, D.NOT_THREE])
-        self.assertEqual(screens(narrow), [D.NARROW, D.BELOW_FOUR, D.NOT_THREE])
-        self.assertEqual(screens(hero), [D.BELOW_FOUR, D.NOT_THREE])
+        below = [D.BELOW_FOUR, D.NOT_THREE, D.NOT_MIDDLE]
+        self.assertEqual(screens(title), [D.WIDE, *below])
+        self.assertEqual(screens(chips), [D.WIDE, *below])
+        self.assertEqual(screens(narrow), [D.NARROW, *below])
+        self.assertEqual(screens(hero), below)
         strip = lambda c: {k: v for k, v in c.items() if k not in ("part", "visibility")}
         self.assertEqual(strip(title), strip(narrow))
         self.assertEqual(strip(chips), strip(narrow))

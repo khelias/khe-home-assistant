@@ -60,6 +60,41 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
     return out;
   }
 
+  // a person's initial; where first letters clash, a second letter: the first one at which the
+  // name differs from every other name with that first letter (Mari, Marta: Mi, Mt), or, when
+  // that pair is already taken (Mia after Mari), the name's next letter that is free
+  function initials(names) {
+    const low = names.map(n => String(n || '').toLowerCase()), used = new Set();
+    return low.map((n, i) => {
+      const same = low.filter((m, j) => j !== i && m[0] === n[0]), first = (n[0] || '').toUpperCase();
+      if (!same.length) return first;
+      let k = 1;
+      while (k < n.length && same.some(m => m[k] === n[k])) k++;
+      let tag = first + (n[k] || n[1] || '');
+      for (let j = 1; used.has(tag) && j < n.length; j++) tag = first + n[j];
+      used.add(tag);
+      return tag;
+    });
+  }
+
+  // [{ key, entity, kind, name, word, text, cls, icon, label }]: the chips card's people, alarms and
+  // faults that are on; the compact strip over the hero draws people as their initials (`text`)
+  function compact(states, conf, lang = 'et') {
+    const w = words(lang), people = conf.people || [], tags = initials(people.map(p => p.name));
+    const item = (kind, key, entity, name, word, text, cls, ic) => ({ key, entity, kind, name, word, text, cls, icon: ic, label: word ? `${name} ${word}` : name });
+    return [
+      ...people.map((p, i) => {
+        const s = stateOf(states, p.entity);
+        return item('person', `p:${p.entity}`, p.entity, p.name, s === 'home' ? w.home : hasValue(states[p.entity]) ? w.away : w.notKnown, tags[i], s === 'home' ? 'ok' : '', 'person');
+      }),
+      ...(conf.alarms || []).map(a => {
+        const st = states[a.entity], s = (st || {}).state || '';
+        return item('alarm', `a:${a.entity}`, a.entity, a.name, stateWord(st, lang), a.name, ['triggered', 'pending'].includes(s) ? 'bad' : s.startsWith('armed_') ? 'ok' : '', s.startsWith('armed_') ? 'shield-check' : 'shield');
+      }),
+      ...faultsOn(states, conf.faults).map(f => item('fault', `f:${f.entity}`, f.entity, f.name, '', f.name, 'bad', 'alert'))
+    ];
+  }
+
   class SummaryCard extends KheCard {
     static css = `
   ha-card{display:flex;flex-direction:column;gap:14px;padding:8px 4px 16px}
@@ -203,7 +238,8 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   }
 
   // the page's title, the outdoor temperature with its sheet, then people, alarms and live faults;
-  // `part` 'title' or 'chips' draws one of the two, for a layout that puts the hero between them
+  // `part` 'title' or 'chips' draws one of the two, for a layout that puts the hero between them;
+  // 'compact' draws compact() as one strip, for the hero's overlay
   class ChipsCard extends KheCard {
     static a3only = true;
     static css = `
@@ -227,9 +263,22 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   /* a heading card's 14 + 44 px, so the title's baseline meets the section headings' beside it */
   .title{padding:0}
   .title .head{margin-top:14px;height:44px}
+  /* over the 3D house in its own glass, whatever HA's theme; only the strip takes taps */
+  .strip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;padding:0 6px;box-sizing:border-box;border-radius:22px;pointer-events:auto;
+    color:#f2f2f0;background:rgba(26,30,42,0.62);border:0.5px solid rgba(255,255,255,0.2);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .ini{width:32px;height:32px;padding:0;border:0;border-radius:16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:rgba(255,255,255,0.12);color:#c9cdd1}
+  .ini.ok{background:#2fbf60;color:#0e2a17}
+  .al{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:inherit}
+  .al i{display:flex;color:#a3a9ae}
+  .al.ok i{color:#2fbf60}
+  .al.bad i{color:#ff453a}
+  .strip .chip{min-height:36px}
+  @media (prefers-reduced-transparency: reduce){.strip{background:rgba(26,30,42,0.97);-webkit-backdrop-filter:none;backdrop-filter:none}}
   `;
     _watched() {
       const c = this._config;
+      // the strip shows people, alarms and faults alone
+      if (c.part === 'compact') return [...(c.people || []), ...(c.alarms || []), ...(c.faults || [])].map(x => x.entity).filter(Boolean);
       const mapped = ((c.status || {}).map || []).flatMap(r => r.entities || []);
       return [...(c.people || []), ...(c.alarms || []), ...(c.faults || []), ...(c.notes || []), ...(c.status ? [c.status] : [])].map(x => x.entity).concat(c.outdoor ? [c.outdoor.entity] : [], mapped).filter(Boolean);
     }
@@ -237,20 +286,30 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
       const c = this._config, w = this._w, L = this._lang;
       this._actions = new Map();
       this._sheets = new Map();
+      const tap = (key, entity) => this._actions.set(key, actionDetail(entity, { action: 'more-info' }));
       const chip = (key, entity, cls, ic, name, word) => {
-        this._actions.set(key, actionDetail(entity, { action: 'more-info' }));
+        tap(key, entity);
         return `<button type="button" class="glass press chip ${cls}" data-k="${esc(key)}"><i>${icon(ic, 14, 'currentColor')}</i><span><b>${esc(name)}</b>${word ? ` ${esc(word)}` : ''}</span></button>`;
       };
+      const items = compact(states, c, L), asChip = it => chip(it.key, it.entity, it.cls, it.icon, it.name, it.word);
+      if (c.part === 'compact') {
+        const strip = items.map(it => {
+          if (it.kind === 'fault') return asChip(it);
+          tap(it.key, it.entity);
+          const k = `data-k="${esc(it.key)}" aria-label="${esc(it.label)}" title="${esc(it.label)}"`;
+          return it.kind === 'person'
+            ? `<button type="button" class="press ini ${it.cls}" ${k}>${esc(it.text)}</button>`
+            : `<button type="button" class="press al ${it.cls}" ${k}><i>${icon(it.icon, 16, 'currentColor')}</i>${esc(it.text)}</button>`;
+        });
+        return strip.length ? `<div class="strip">${strip.join('')}</div>` : '';
+      }
+      const kind = k => items.filter(it => it.kind === k).map(asChip);
       const list = [
-        ...faultsOn(states, c.faults).map(f => chip(`f:${f.entity}`, f.entity, 'bad', 'alert', f.name, '')),
+        ...kind('fault'),
         // a state worth knowing that is not a fault, while it is on
         ...(c.notes || []).filter(n => stateOf(states, n.entity) === 'on').map(n => chip(`n:${n.entity}`, n.entity, '', n.icon || 'alert', n.name, '')),
-        ...(c.people || []).map(p => { const s = stateOf(states, p.entity); return chip(`p:${p.entity}`, p.entity, s === 'home' ? 'ok' : '', 'person', p.name, s === 'home' ? w.home : hasValue(states[p.entity]) ? w.away : w.notKnown); }),
-        ...(c.alarms || []).map(a => {
-          const st = states[a.entity], s = (st || {}).state || '';
-          const cls = ['triggered', 'pending'].includes(s) ? 'bad' : s.startsWith('armed_') ? 'ok' : '';
-          return chip(`a:${a.entity}`, a.entity, cls, s.startsWith('armed_') ? 'shield-check' : 'shield', a.name, stateWord(st, L));
-        })
+        ...kind('person'),
+        ...kind('alarm')
       ];
       let out = '';
       if (c.outdoor) {
@@ -371,7 +430,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   }
 
   return {
-    exports: { PriceCard, sentence, securityText, peopleText, chips, statusItems },
+    exports: { PriceCard, sentence, securityText, peopleText, chips, initials, compact, statusItems },
     elements: [
     ["khe-summary-card", SummaryCard, "KHE summary", "The house in one sentence, with summary chips."],
     ["khe-price-card", PriceCard, "KHE price", "The electricity price now, the hourly bars and the cheapest windows."],

@@ -482,3 +482,77 @@ test('card: the camera panel has its words in both languages', () => {
     assert.match(t.stillAt('14:32'), /14:32/);
   }
 });
+
+test('card: an overlay is made once its element is defined, gets hass, and goes back into its box after a re-render', async () => {
+  let define;
+  const defined = new Promise(r => { define = r; }), made = [];
+  const fake = tag => ({ tag, parentNode: null, setConfig(c) { this.config = c; }, remove() { this.parentNode = null; } });
+  const boxOf = () => ({ kids: [], appendChild(n) { n.parentNode = this; this.kids.push(n); } });
+  const doc = globalThis.document;
+  globalThis.customElements = { whenDefined: tag => (tag === 'khe-chips-card' ? defined : Promise.reject(new Error(tag))) };
+  globalThis.document = { createElement: tag => { const e = fake(tag); made.push(e); return e; } };
+  try {
+    const el = Object.create(card.House3dCard.prototype);
+    let box = boxOf();
+    el.shadowRoot = { querySelector: q => (q === '.corner .overlay' ? box : null) };
+    const conf = { type: 'custom:khe-chips-card', part: 'compact' };
+    el._makeOverlay(conf);
+    const hass = { states: {} };
+    el.hass = hass;
+    await Promise.resolve();
+    assert.equal(made.length, 0, 'nothing is made before the element is defined');
+    define();
+    await defined;
+    await Promise.resolve();
+    assert.equal(made.length, 1);
+    const ov = made[0];
+    assert.deepEqual([ov.tag, ov.config, ov.hass], ['khe-chips-card', conf, hass]);
+    assert.equal(ov.parentNode, box);
+    // later states reach it before the 3D view exists
+    const next = { states: { a: 1 } };
+    el.hass = next;
+    assert.equal(ov.hass, next);
+    // a re-render's new box takes the same element
+    box = boxOf();
+    el._placeOverlay();
+    assert.equal(ov.parentNode, box);
+    assert.equal(made.length, 1);
+    // a new config of the same type reconfigures that element
+    const conf2 = { ...conf, language: 'en' };
+    el._makeOverlay(conf2);
+    assert.deepEqual([made.length, el._overlay, ov.config], [1, ov, conf2]);
+    // a config replaced before its element was defined makes nothing for the old one
+    const el2 = Object.create(card.House3dCard.prototype);
+    el2.shadowRoot = { querySelector: () => null };
+    let later;
+    globalThis.customElements = { whenDefined: () => new Promise(r => { later = r; }) };
+    el2._makeOverlay(conf);
+    el2._makeOverlay(undefined);
+    later();
+    await Promise.resolve(); await Promise.resolve();
+    assert.equal(made.length, 1);
+    assert.equal(el2._overlay, null);
+    // an overlay that cannot be made or configured leaves the hero without it
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      globalThis.customElements = { whenDefined: () => Promise.reject(new SyntaxError('not a valid name')) };
+      el2._makeOverlay({ type: 'chips' });
+      await Promise.resolve(); await Promise.resolve();
+      assert.equal(el2._overlay, null);
+      el._overlay.setConfig = () => { throw new Error('bad config'); };
+      el._makeOverlay({ ...conf, language: 'xx' });
+      assert.equal(el._overlay, null);
+    } finally { console.warn = warn; }
+  } finally { delete globalThis.customElements; globalThis.document = doc; }
+});
+
+test('card: an overlay puts its box in the corner with the credit under it; without one the credit is as it was', () => {
+  const credit = '<details class="credit"><summary></summary><span>ETAK</span></details>';
+  assert.equal(card.cornerMarkup(credit, undefined), credit);
+  assert.equal(card.cornerMarkup('', undefined), '');
+  assert.equal(card.cornerMarkup(credit, { type: 'custom:khe-chips-card' }), `<div class="corner"><div class="overlay"></div>${credit}</div>`);
+  // the credit leaves its own corner only inside .corner
+  const css = readFileSync(new URL('house3d-card.js', E), 'utf-8');
+  assert.match(css, /\.corner \.credit \{ position: relative;/);
+});

@@ -12,6 +12,7 @@ from helpers import (
     card_actions,
     ids,
     links,
+    one_per_band,
     tiles_of,
     walk,
     without_sheets,
@@ -208,7 +209,7 @@ class Ventilatsioon(unittest.TestCase):
         ]
         self.assertEqual(len(confirmed), 3)
         (here,) = vent_tiles(VENTILATSIOON)
-        (kodu,) = vent_tiles(VIEW)
+        kodu = one_per_band(vent_tiles(VIEW))
         self.assertEqual(
             here["state_text"], [{"entity": D.MODE_LABEL}, {"entity": D.ECO, "label": "ECO"}]
         )
@@ -236,7 +237,7 @@ class Ventilatsioon(unittest.TestCase):
                 },
             )
         )
-        self.assertEqual(json.dumps(vent_tiles(VIEW)[0]), json.dumps(expected))
+        self.assertEqual(json.dumps(one_per_band(vent_tiles(VIEW))), json.dumps(expected))
 
     def test_flow_down_is_a_note_not_a_fault(self):
         (chips,) = [c for c in walk(VENTILATSIOON) if c.get("type") == "custom:khe-chips-card"]
@@ -334,7 +335,7 @@ class Pergola(unittest.TestCase):
 
     def test_light_sheet_and_off_time(self):
         (here,) = tiles_of(PERGOLA, D.PERGOLA_LIGHT)
-        (kodu,) = tiles_of(VIEW, D.PERGOLA_LIGHT)
+        kodu = one_per_band(tiles_of(VIEW, D.PERGOLA_LIGHT))
         self.assertEqual(here["history"], D.ONOFF)
         self.assertEqual(kodu["history"]["view"], "/lovelace/pergola")
         (part,) = here["state_text"]

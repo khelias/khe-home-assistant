@@ -53,7 +53,7 @@ test("the shipped data: the house's Overview, A3 first and 3D last, on the demo 
   // the demo has one entity per camera, so a still comes from the camera itself
   const stills = Object.fromEntries(Object.keys(cams).map(id => [id, id]));
   assert.deepEqual(last.cards, [{ type: 'custom:house3d-card', views: cams, stills }]);
-  assert.equal(typed(first).filter(c => c.type === 'custom:house3d-card').length, 3, 'the hero of each layout');
+  assert.equal(typed(first).filter(c => c.type === 'custom:house3d-card').length, 4, 'the hero of each layout');
   assert.ok(first.background && first.sections[0].row_span === 2 && first.sections[1].row_span === 3);
   for (const p of ['energia', 'soojuspump', 'ventilatsioon', 'pergola', 'valve', 'kaamerad', 'teler']) assert.ok(dashboard.views.some(v => v.path === p), p);
   assert.ok(dashboard.views.some(v => v.subview && v.path.startsWith('kaamera-')));
@@ -73,7 +73,7 @@ function atWidth(width, fn) {
 
 test('A3 shows one 3D hero at every width, the wide layouts at the demo\'s own column counts', () => {
   const kodu = dashboard.views[0];
-  for (const [width, stretch, spans] of [[1720, 'beside', [2, 1, 1, 2]], [1428, 'beside', [2, 1, 1, 2]], [1427, true, [2, 1, 2, 1]], [1280, true, [2, 1, 2, 1]], [1076, true, [2, 1, 2, 1]], [1075, true, [1, 1, 1, 1]], [820, true, [1, 1, 1, 1]], [375, true, [1, 1, 1, 1]]]) {
+  for (const [width, stretch, spans] of [[1720, 'beside', [2, 1, 1, 2]], [1716, 'beside', [2, 1, 1, 2]], [1715, true, [1, 2, 1]], [1480, true, [1, 2, 1]], [1428, true, [1, 2, 1]], [1427, true, [2, 1, 2, 1]], [1280, true, [2, 1, 2, 1]], [1076, true, [2, 1, 2, 1]], [1075, true, [1, 1, 1, 1]], [820, true, [1, 1, 1, 1]], [375, true, [1, 1, 1, 1]]]) {
     atWidth(width, () => {
       const heroes = typed(kodu).filter(c => c.type === 'custom:house3d-card' && visible(c.visibility, data.states));
       assert.deepEqual(heroes.map(c => c.stretch), [stretch], `${width} px`);

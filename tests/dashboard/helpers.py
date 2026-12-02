@@ -70,16 +70,29 @@ def unscreened(c):
     return {**c, "visibility": [v for v in c.get("visibility", []) if v["condition"] != "screen"]}
 
 
+def one_per_band(cards):
+    """Kodu's one control, a copy per width band (Juhtimine, MIDDLE's left column), which must all
+    be the same card, without its screen conditions."""
+    assert cards, "no card"
+    a, *rest = (unscreened(c) for c in cards)
+    assert all(b == a for b in rest), "the bands' cards differ"
+    return a if a["visibility"] else {k: v for k, v in a.items() if k != "visibility"}
+
+
+def width_matches(query, width):
+    """Whether a viewport `width` px wide matches one of A3's media queries."""
+    if query.startswith("not all and "):
+        return not width_matches(query.removeprefix("not all and "), width)
+    for part in query.split(" and "):
+        kind, px = re.fullmatch(r"\((min|max)-width: (\d+)px\)", part).groups()
+        if (width < int(px)) if kind == "min" else (width > int(px)):
+            return False
+    return True
+
+
 def narrow_matches(query):
-    """Whether a phone (under 736 px) matches one of A3's media queries."""
-    return {
-        D.WIDE: False,
-        D.NARROW: True,
-        D.FOUR: False,
-        D.BELOW_FOUR: True,
-        D.THREE: False,
-        D.NOT_THREE: True,
-    }[query]
+    """Whether a phone (375 px) matches one of A3's media queries."""
+    return width_matches(query, 375)
 
 
 def ids(node):

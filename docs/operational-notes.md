@@ -194,7 +194,10 @@ single HA resource entry point loading zero-import modules under `cards/parts/`
 with `?v=${KHE_CARDS_VERSION}` and retry):
 `custom:khe-summary-card`, `custom:khe-price-card` and `custom:khe-tile-card`
 ([ADR-002](decisions/002-own-dashboard-cards.md)), and for A3
-`custom:khe-chips-card`, `custom:khe-heading-card` and
+`custom:khe-chips-card` (with `part: 'compact'` the tablet's strip of
+initials, alarm buttons and fault chips over the hero,
+[ADR-018](decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)
+decision 5), `custom:khe-heading-card` and
 `custom:khe-status-card`, with `style: a3` on the first three
 ([ADR-005](decisions/005-a3-glass-cards-history-sheet.md)), and for Energia
 `custom:khe-month-card`
@@ -300,14 +303,19 @@ behind every value and device. It replaced the Bubble Card trial of
   both layouts, every card of each under the screen condition
   (`FOUR`, `BELOW_FOUR` in `scripts/dashboard/primitives.py`); HA drops a hidden card from
   the DOM and a section of hidden cards from the grid, so one canvas runs.
-  From 1440 to 1715 px without the sidebar the view keeps ADR-010's four
-  columns. From 1364 to 1439 px, three columns with or without the
+  From 1440 to 1715 px (`MIDDLE`, ADR-018 decision 5), the living-room
+  tablet at 1480 x 924 px without the sidebar, the house is in the middle:
+  the controls on the left with the pergola last, the hero two columns wide
+  at full height with presence and alarm as a compact strip over its
+  top-left corner, the price, climate tiles and Süsteem on the right, and
+  no headings; with the sidebar open HA gives three columns there and the
+  numbers wrap under the house. From 1364 to 1439 px, three columns with or without the
   sidebar, the hero is two columns wide, Elekter beside it, Kliima two
   columns wide under it and Juhtimine beside Kliima (`THREE`,
-  `NOT_THREE`, ADR-018 decision 4); other three-column screens, a 1440 px
-  laptop with the sidebar open among them, keep ADR-010's. The demo, which has no sidebar, takes
-  that layout from 1076 px and the left half from 1428 px
-  (`dashboard_demo.SCREENS`).
+  `NOT_THREE`, ADR-018 decision 4); other three-column screens, a 1180 px
+  tablet with the sidebar collapsed among them, keep ADR-010's. The demo, which has no sidebar, takes
+  that layout from 1076 px, the middle one from 1428 px and the left half
+  from 1716 px (`dashboard_demo.SCREENS`).
 - **The hero:** the 3D card's optional `height` (px) sets its height outside
   a panel view and its grid rows; with `stretch` too its grid rows are
   auto and it grows to the tallest section starting on its row, within the
@@ -315,7 +323,10 @@ behind every value and device. It replaced the Bubble Card trial of
   through HA's `.section` element in the view's `.content`. With
   `stretch: "beside"` (ADR-018) it grows to the lowest section right of it
   that starts at or below its top, so the left half reaches Kliima's
-  bottom or the screen's; the height is floored so it cannot creep. A finger on
+  bottom or the screen's; the height is floored so it cannot creep. With
+  `overlay`, a card config, the card draws that card in its top-left
+  corner with the ETAK credit under it: made once its type is defined,
+  given `hass` before the engine view exists, kept across re-renders. A finger on
   the house always turns and zooms it; with `height` the mouse wheel scrolls
   instead of zooming. A hero is always Foto at its light tier with the live
   sun (ADR-019); it draws the surroundings with their ETAK credit (ADR-009), its layer
@@ -357,7 +368,9 @@ behind every value and device. It replaced the Bubble Card trial of
   On a wide screen check that the hero still stretches beside Elekter: it
   reads `hui-sections-view`'s `.section` and `.content` and relies on
   `row_span`. From 1716 px check that it reaches past Elekter to Kliima's
-  bottom or the screen's and that the page has one canvas
+  bottom or the screen's and that the page has one canvas, and on the
+  tablet without the sidebar that the middle hero reaches the screen's
+  bottom with the compact strip top-left
   (it relies on `hui-card` dropping a hidden card from the DOM and
   `hui-section` hiding a section of hidden cards, ADR-018). On Pergola compare the forecast's hours with a direct
   `weather.get_forecasts` call through `ha-ws.py` (`call_service` with

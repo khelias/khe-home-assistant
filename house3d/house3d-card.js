@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 81;
+const HOUSE3D_VERSION = 82;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -465,6 +465,12 @@ const SEASONAL = 'winter';
 // the stored switches without a seasonal one from another window than win
 const fresh = (stored, win) => Object.fromEntries(Object.entries(stored || {})
   .filter(([id, v]) => id !== SEASONAL || (v && typeof v === 'object' && v.window === win)));
+// cornerMarkup(credit, overlay) -> the top left corner: the credit as it is, or with an `overlay`
+// card the overlay's box over it, the credit flowing under the box however tall it grows
+export function cornerMarkup(credit, overlay) {
+  return overlay ? `<div class="corner"><div class="overlay"></div>${credit}</div>` : credit;
+}
+
 // resolveLayers(stored, win) -> { id: bool }: the stored switches as the engine takes them, win
 // being today's seasonWindow
 export function resolveLayers(stored, win) {
@@ -478,6 +484,9 @@ export function storeLayer(stored, id, on, win) {
 
 const STYLE = `
 :host { display: block; height: var(--house3d-height, 480px); }
+/* what the button bar top right leaves for the top left corner */
+.wrap { --bar-room: 84px; }
+.wrap.to-full { --bar-room: 132px; }
 .wrap { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px);
   --ink: #e4ecff; --muted: #8a9bc2; --line: #6fe3ff; --amber: #ffc56e; --alert: #ff8b7b; --bg: #060c1b;
   --glass: rgba(26, 30, 42, 0.62); --glass-edge: rgba(255, 255, 255, 0.2); --row: rgba(255, 255, 255, 0.08); --pressed: rgba(255, 255, 255, 0.92);
@@ -541,13 +550,16 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 .credit summary svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
 .credit[open] summary, .credit summary:hover { opacity: 1; }
 .credit span { padding: 5px 10px; border-radius: 10px; box-shadow: none; pointer-events: none; }
+/* an overlay card in the top left corner, the credit under it; taps reach what the card takes */
+.corner { position: absolute; z-index: 0; top: 12px; left: 12px; max-width: calc(100% - var(--bar-room)); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.corner .overlay { max-width: 100%; }
+.corner .credit { position: relative; max-width: 100%; pointer-events: auto; }
 /* the controls stay above an open credit line */
 .bar, .sheet, .campanel { z-index: 1; }
 /* narrow follows the card's own width: a panel view on a wide screen can still be narrow */
 .narrow .bar { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: 50%; transform: translateX(50%); }
 /* a hero keeps its buttons in the corner and drops its sheet from them */
-:host([hero]) .credit { max-width: calc(100% - 84px); }
-:host([hero]) .to-full .credit { max-width: calc(100% - 132px); }
+:host([hero]) .credit { max-width: calc(100% - var(--bar-room)); }
 :host([hero]) .narrow .bar { top: 12px; bottom: auto; right: 12px; transform: none; }
 :host([hero]) .narrow .sheet { top: 68px; bottom: 8px; max-height: none; }
 /* the sheet ends above the bar, so its buttons stay in reach */
@@ -596,7 +608,8 @@ export class House3dCard extends Base {
     if (!config || !config.model || !Array.isArray(config.model.walls)) throw new Error('house3d-card: config.model with walls is required');
     const hero = !!heroSize(config).height;
     const heroChanged = this._config && hero !== this._isHero;
-    const changed = this._config && (heroChanged || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view);
+    const overlayChanged = this._config && !!this._config.overlay !== !!config.overlay;
+    const changed = this._config && (heroChanged || overlayChanged || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -612,14 +625,16 @@ export class House3dCard extends Base {
     this._style = heroMount(hero, heroChanged ? readStyle() : this._style).style;
     this._devices = config.model.devices || [];
     this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
-    // another model starts from its own home view; another language, a hero or full_view redraws the card
+    // another model starts from its own home view; another language, a hero, an overlay or full_view redraws the card
     if (changed) { this._unmount(); this._states.clear(); this._keep = null; }
+    if (config.overlay !== this._overlayConf) this._makeOverlay(config.overlay);
     this._render();
     this._queueStretch();
   }
 
   set hass(hass) {
     this._hass = hass;
+    if (this._overlay) this._overlay.hass = hass;
     if (!this._view) return;
     if (!this._sunSet) this._applySun(hass);
     // the first push after mount always runs, so entities missing from HA still show dimmed
@@ -752,7 +767,8 @@ export class House3dCard extends Base {
         <button type="button" class="icon-btn" data-act="reset" aria-label="${t.resetView}" title="${t.resetView}"></button>`}${full ? `
         <button type="button" class="icon-btn" data-act="full" aria-label="${t.fullView}" title="${t.fullView}"></button>` : ''}
         <button type="button" class="icon-btn" data-act="layers" aria-label="${this._isHero ? t.view : t.layersTitle}" title="${this._isHero ? t.view : t.layersTitle}" aria-expanded="false"></button></div>
-      <aside class="sheet" hidden aria-live="polite"></aside><section class="campanel" hidden></section>${this._credit()}</ha-card>`;
+      <aside class="sheet" hidden aria-live="polite"></aside><section class="campanel" hidden></section>${cornerMarkup(this._credit(), this._overlayConf)}</ha-card>`;
+    this._placeOverlay();
     this._sheet = null;
     this._cam = null;
     const wrap = sr.querySelector('.wrap');
@@ -962,6 +978,38 @@ export class House3dCard extends Base {
       <div class="slider"><div class="row"><label for="h3d-day">${t.date}</label><output data-out="day"></output></div>
         <input id="h3d-day" type="range" min="0" max="${days - 1}" step="1" data-time="day"></div>
       <button type="button" class="now" data-act="now" aria-pressed="true">${t.now}</button>`;
+  }
+
+  // `overlay`, a card config drawn in the corner (A3's compact chips). Its element is made once its
+  // type is defined, which may come after this card, since khe-cards.js loads its parts first;
+  // an element HA's hass reaches before its upgrade would keep hass as a plain property. A new
+  // config of the same type reconfigures the element.
+  _makeOverlay(conf) {
+    this._overlayConf = conf;
+    const tag = conf && typeof conf.type === 'string' ? conf.type.replace(/^custom:/, '') : null;
+    // an overlay that cannot be drawn leaves the house without it, never the house broken
+    const failed = e => { console.warn('house3d-card: overlay', e); if (this._overlay) this._overlay.remove(); this._overlay = null; };
+    if (this._overlay && tag === this._overlayTag) {
+      try { this._overlay.setConfig(conf); } catch (e) { failed(e); }
+      return;
+    }
+    if (this._overlay) this._overlay.remove();
+    this._overlay = null;
+    if (!tag || typeof customElements === 'undefined') return;
+    customElements.whenDefined(tag).then(() => {
+      if (this._overlayConf !== conf) return;
+      const el = document.createElement(tag);
+      el.setConfig(conf);
+      this._overlay = el;
+      this._overlayTag = tag;
+      if (this._hass) el.hass = this._hass;
+      this._placeOverlay();
+    }).catch(failed);
+  }
+  // _render rewrites the shadow root, so the overlay's element goes back into the new box
+  _placeOverlay() {
+    const box = this._overlay && this.shadowRoot && this.shadowRoot.querySelector('.corner .overlay');
+    if (box && this._overlay.parentNode !== box) box.appendChild(this._overlay);
   }
 
   // the licence asks for the licensor, the dataset and its date: the line opens from an info

@@ -10,7 +10,9 @@ from .primitives import (
     FOUR,
     HERO_HEIGHT,
     MEAN,
+    MIDDLE,
     NARROW,
+    NOT_MIDDLE,
     NOT_THREE,
     ONOFF,
     THREE,
@@ -145,30 +147,27 @@ def kodu(h, model):
         if model is not None
         else []
     )
-    controls = [
-        heading("Juhtimine"),
-        tv_light_tile("/lovelace/teler"),
-        wide(
-            tile(
-                E.ROOF,
-                E.ROOF_NAME,
-                icon="roof",
-                color="teal",
-                active=["open"],
-                hide_state=True,
-                buttons=[
-                    cover_button("Ava", "open", "cover.open_cover"),
-                    cover_button("Sulge", "closed", "cover.close_cover"),
-                ],
-            )
-        ),
-        pergola_light_tile("Pergola valgus", "/lovelace/pergola"),
-        vent_tile([{"entity": E.MODE_LABEL}], "/lovelace/ventilatsioon"),
-        *boost_tiles(),
-        tv_tile(),
-    ]
-    climate = [
-        heading("Kliima", "/lovelace/soojuspump"),
+    tv_light = tv_light_tile("/lovelace/teler")
+    roof = wide(
+        tile(
+            E.ROOF,
+            E.ROOF_NAME,
+            icon="roof",
+            color="teal",
+            active=["open"],
+            hide_state=True,
+            buttons=[
+                cover_button("Ava", "open", "cover.open_cover"),
+                cover_button("Sulge", "closed", "cover.close_cover"),
+            ],
+        )
+    )
+    pergola_light = pergola_light_tile("Pergola valgus", "/lovelace/pergola")
+    vent = vent_tile([{"entity": E.MODE_LABEL}], "/lovelace/ventilatsioon")
+    boosts = boost_tiles()
+    tv = tv_tile()
+    controls = [heading("Juhtimine"), tv_light, roof, pergola_light, vent, *boosts, tv]
+    values = [
         value(
             E.LEAVING,
             "Küttevesi",
@@ -182,24 +181,31 @@ def kodu(h, model):
         value(E.HUMIDITY, "Niiskus", "drop", "blue", "toaõhk", MEAN),
         value(E.SUPPLY, "Sissepuhe", "supply", "teal", "tuppa tulev õhk", MEAN, decimals=1),
         value(E.EXTRACT, "Väljatõmme", "extract", "teal", "toast väljuv õhk", MEAN, decimals=1),
-        system(h),
     ]
+    status = system(h)
+    climate = [heading("Kliima", "/lovelace/soojuspump"), *values, status]
     elekter = [heading("Elekter", "/lovelace/energia"), price()]
     if hero:
-        # ADR-010 by default, ADR-018 from four columns and on three. HA has no span per
-        # width, so every layout is emitted under screen visibility conditions.
+        # ADR-010 by default, ADR-018 from four columns, on three and between them (MIDDLE: the
+        # house in the middle, no headings, the chips over it). HA has no span per width, so every
+        # layout is emitted under screen visibility conditions; the MIDDLE sections come last,
+        # as the tests read the others by position.
         title_chips = chips(h)
         left_half = around([{**c, "stretch": "beside"} for c in hero], title_chips)
+        middle_hero = [{**c, "overlay": {**title_chips, "part": "compact"}} for c in hero]
         sections = [
-            section(screened(first(hero, title_chips), BELOW_FOUR, NOT_THREE), 1, 2),
+            section(screened(first(hero, title_chips), BELOW_FOUR, NOT_THREE, NOT_MIDDLE), 1, 2),
             section(screened(left_half, FOUR), 2, 3),
             section(screened(around(hero, title_chips), THREE), 2),
-            section(screened(elekter, NOT_THREE), rows=2),
+            section(screened(elekter, NOT_THREE, NOT_MIDDLE), rows=2),
             section(screened(elekter, THREE)),
             section(screened(climate, THREE), 2),
-            section(controls),
-            section(screened(climate, BELOW_FOUR, NOT_THREE)),
+            section(screened(controls, NOT_MIDDLE)),
+            section(screened(climate, BELOW_FOUR, NOT_THREE, NOT_MIDDLE)),
             section(screened(climate, FOUR), 2),
+            section(screened([tv_light, vent, *boosts, tv, roof, pergola_light], MIDDLE)),
+            section(screened(middle_hero, MIDDLE), 2),
+            section(screened([price(), *values, status], MIDDLE)),
         ]
         columns = COLUMNS
     else:

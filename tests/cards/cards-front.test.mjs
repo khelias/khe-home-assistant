@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { cards as A3, st, FAULTS, ALARMS, PEOPLE, CONF, calm } from './cards-harness.mjs';
 
-const { sentence, chips, securityText, peopleText, priceBars, priceLevel, tileState, tileActive, tileAction, modeAction, palette, joinEt, formatNumber, stateWord } = A3;
+const { sentence, chips, initials, compact, securityText, peopleText, priceBars, priceLevel, tileState, tileActive, tileAction, modeAction, palette, joinEt, formatNumber, stateWord } = A3;
 
 test('the Estonian list join', () => {
   assert.equal(joinEt([]), '');
@@ -76,6 +76,33 @@ test('chips: faults first in red, then price, security, climate and people, with
   assert.equal(chips(calm({ 'sensor.level': st('unavailable') }), CONF).find(c => c.key === 'price').value, 'pole teada');
   // no path, no link
   assert.equal(chips(calm(), { ...CONF, energy_path: undefined }).find(c => c.key === 'price').tap, null);
+});
+
+test('initials: one letter, two where first letters clash, at the first letter that differs', () => {
+  assert.deepEqual(initials(['Mari', 'Jaan']), ['M', 'J']);
+  assert.deepEqual(initials(['Mari', 'Marta', 'Jaan']), ['Mi', 'Mt', 'J']);
+  assert.deepEqual(initials(['Jaan', 'Mart', 'Margit', 'Liis']), ['J', 'Mt', 'Mg', 'L']);
+  // a pair already given goes to the name's next free letter
+  assert.deepEqual(initials(['Mari', 'Marta', 'Mia']), ['Mi', 'Mt', 'Ma']);
+  assert.deepEqual(initials(['Ann', 'Ann']), ['An', 'An']);
+  assert.deepEqual(initials(['Ülle', 'Ühe']), ['Ül', 'Üh']);
+});
+
+test('compact: initials home and away, the alarms by state, then the faults that are on', () => {
+  const list = compact(calm(), CONF);
+  assert.deepEqual(list.map(c => c.key), ['p:person.mari', 'p:person.jaan', 'a:alarm_control_panel.maja', 'a:alarm_control_panel.garaaz']);
+  const by = k => list.find(c => c.key === k);
+  assert.deepEqual([by('p:person.mari').text, by('p:person.mari').cls, by('p:person.mari').label], ['M', 'ok', 'Mari kodus']);
+  assert.deepEqual([by('p:person.jaan').text, by('p:person.jaan').cls, by('p:person.jaan').label], ['J', '', 'Jaan eemal']);
+  assert.equal(compact(calm({ 'person.jaan': st('unavailable') }), CONF)[1].label, 'Jaan pole teada');
+  assert.deepEqual([by('a:alarm_control_panel.maja').cls, by('a:alarm_control_panel.maja').icon, by('a:alarm_control_panel.maja').label], ['', 'shield', 'Maja valveta']);
+  assert.deepEqual([by('a:alarm_control_panel.garaaz').cls, by('a:alarm_control_panel.garaaz').icon], ['ok', 'shield-check']);
+  assert.equal(compact(calm({ 'alarm_control_panel.maja': st('triggered') }), CONF)[2].cls, 'bad');
+  // a fault shows only while it is on, last, in red with its name
+  const faulty = compact(calm({ 'binary_sensor.vent': st('on'), 'binary_sensor.fresh': st('off') }), CONF);
+  assert.deepEqual(faulty.slice(4).map(c => [c.kind, c.text, c.cls]), [['fault', 'Ventilatsiooni viga', 'bad'], ['fault', 'Estfeedi andmed hilinevad', 'bad']]);
+  assert.equal(compact(calm(), { ...CONF, people: [{ entity: 'person.mari', name: 'Mari' }, { entity: 'person.marta', name: 'Marta' }] })[1].text, 'Mt');
+  assert.equal(compact(calm(), CONF, 'en')[0].label, 'Mari home');
 });
 
 // hourly points from local midnight of the day `now` is in, as the forecast sensor carries them

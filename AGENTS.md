@@ -38,7 +38,7 @@ This file holds rules and pointers; the reference lives in:
   Teler's cards reading the session list, with a stacked days series
   ([ADR-017](docs/decisions/017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)),
   the hero covering the left half on four-column screens, two of three
-  columns on three ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
+  columns on three and the middle on the living-room tablet ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
   Foto in the hero and on a first visit ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
   and one period and one unit for Energia, Soojuspump and Ventilatsioon
   ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))

@@ -31,6 +31,11 @@ BELOW_FOUR = f"not all and {FOUR}"
 # padding) with the 256 px sidebar and the scrollbar, and under 1440 px of content without them.
 THREE = "(min-width: 1364px) and (max-width: 1439px)"
 NOT_THREE = f"not all and {THREE}"
+# Between three columns and FOUR: 1440 px of viewport gives four columns only without the sidebar
+# and without a classic scrollbar (HA measures the content without the scrollbar, the query the
+# viewport with it); with either, HA gives three columns and the sections wrap.
+MIDDLE = "(min-width: 1440px) and (max-width: 1715px)"
+NOT_MIDDLE = f"not all and {MIDDLE}"
 
 MEAN = {"source": "statistics", "type": "mean"}
 ONOFF = {"source": "history"}

@@ -2,7 +2,7 @@
 
 import unittest
 
-from helpers import H, HOUSE, MODEL, PEOPLE, cards_of, ids, tiles_of
+from helpers import H, HOUSE, MODEL, PEOPLE, cards_of, ids, one_per_band, tiles_of
 
 import dashboard as D
 
@@ -97,7 +97,7 @@ class Teler(unittest.TestCase):
         )
 
     def test_kodus_tv_tile_still_lands_here(self):
-        (tile,) = tiles_of(VIEW, D.TV)
+        tile = one_per_band(tiles_of(VIEW, D.TV))
         self.assertEqual(tile["history"]["view"], "/lovelace/" + TELER["path"])
         self.assertIn(TELER, OVERVIEW["views"])
 

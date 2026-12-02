@@ -29,12 +29,28 @@ HERO = {
 }
 
 
-# ADR-010's hero, and ADR-018's from four columns and on three, at the demo's own widths
+# ADR-010's hero, and ADR-018's from four columns, on three and between them, at the demo's own
+# widths (the left half at the house's); the one between carries the chips as its overlay
+_AT = lambda q: dd.SCREENS.get(q, q)  # noqa: E731
 HEROES = [
-    *a3.primitives.screened([HERO], dd.SCREENS[a3.BELOW_FOUR], dd.SCREENS[a3.NOT_THREE]),
-    a3.screen({**HERO, "stretch": "beside"}, dd.SCREENS[a3.FOUR]),
-    a3.screen(HERO, dd.SCREENS[a3.THREE]),
+    *a3.primitives.screened(
+        [HERO], _AT(a3.BELOW_FOUR), _AT(a3.NOT_THREE), _AT(a3.NOT_MIDDLE)
+    ),
+    a3.screen({**HERO, "stretch": "beside"}, _AT(a3.FOUR)),
+    a3.screen(HERO, _AT(a3.THREE)),
+    a3.screen(HERO, _AT(a3.MIDDLE)),
 ]
+
+
+def heroes(config):
+    """The 3D cards without the overlay, and the one overlay, after checking it is the chips card
+    of the narrow first section drawn compact."""
+    house3d = [c for c in cards(config) if c["type"] == "custom:house3d-card"]
+    (overlay,) = [c["overlay"] for c in house3d if "overlay" in c]
+    narrow = config["views"][0]["sections"][0]["cards"][-1]
+    plain = {k: v for k, v in narrow.items() if k != "visibility"}
+    assert overlay == {**plain, "part": "compact"}, overlay
+    return [{k: v for k, v in c.items() if k != "overlay"} for c in house3d]
 
 
 def strings(o, key=None):
@@ -109,9 +125,8 @@ class DemoConfig(unittest.TestCase):
         text = json.dumps(CONFIG, ensure_ascii=False)
         for bad in ("{{", "{%", "data_generator", "callWS"):
             self.assertNotIn(bad, text)
-        house3d = [c for c in cards(CONFIG) if c["type"] == "custom:house3d-card"]
         self.assertEqual(
-            house3d,
+            heroes(CONFIG),
             [
                 *({**c, "views": DEMO_CAMERAS, "stills": DEMO_STILLS} for c in HEROES),
                 {"type": "custom:house3d-card", "views": DEMO_CAMERAS, "stills": DEMO_STILLS},
@@ -254,9 +269,8 @@ class DemoEnglish(unittest.TestCase):
         self.assertEqual(dd._word("!Eemal"), "!Away", "a pattern keeps its marks")
 
     def test_the_3d_card_is_english(self):
-        house3d = [c for c in cards(CONFIG_EN) if c["type"] == "custom:house3d-card"]
         self.assertEqual(
-            house3d,
+            heroes(CONFIG_EN),
             [
                 *(
                     {**c, "views": DEMO_CAMERAS, "stills": DEMO_STILLS, "language": "en"}

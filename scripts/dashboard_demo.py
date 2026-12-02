@@ -787,14 +787,16 @@ TEXTS = {}
 
 # The demo has no sidebar: its view has three columns from 1056 px and four from 1408 px
 # (demo/cards.js columnsFor), plus up to 20 px of scrollbar, so ADR-018's layouts take the demo's
-# own widths instead of the house's, which allow for the sidebar.
-_FOUR = "(min-width: 1428px)"
+# own widths instead of the house's, which allow for the sidebar: three columns from 1076 px and
+# the house in the middle from 1428 px. The left half keeps the house's 1716 px, so the demo shows
+# both four-column layouts.
 _THREE = "(min-width: 1076px) and (max-width: 1427px)"
+_MIDDLE = "(min-width: 1428px) and (max-width: 1715px)"
 SCREENS = {
-    dc.FOUR: _FOUR,
-    dc.BELOW_FOUR: f"not all and {_FOUR}",
     dc.THREE: _THREE,
     dc.NOT_THREE: f"not all and {_THREE}",
+    dc.MIDDLE: _MIDDLE,
+    dc.NOT_MIDDLE: f"not all and {_MIDDLE}",
 }
 
 
