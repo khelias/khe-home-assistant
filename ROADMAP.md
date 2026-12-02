@@ -15,6 +15,10 @@ Direction and priorities for the house automation, beyond current state.
 - **A shared shopping list** on the family's phones, from Home Assistant's
   own to-do list in the companion app, before any separate app (the homelab
   wishlist pass, 2026-11-27).
+- **The days card's leftovers** — since Soojuspump and Ventilatsioon took
+  the page period (ADR-020, 2026-12-02), only Teler's stacked days use
+  `khe-days-card`: its single-series half and the long-range sheet of ADR-013
+  wait to be removed or kept on a decision, with ADR-013 amended to match.
 
 ## Ambitions
 
