@@ -84,7 +84,8 @@ Read from HA frontend 20261028.5 (HA 2026.11):
      them; both views stay one tap away in the view tabs.
    - Presence and alarm sit over the hero's top-left corner as the chips
      card's `part: 'compact'`, passed as the 3D card's `overlay`: an
-     initial per person (two letters when names share the first), a small
+     initial per person after a dot, green at home and grey away (two
+     letters when names share the first), a small
      button per alarm and a fault chip only while a fault is on, the ETAK
      credit under it and the 3D buttons top-right. The overlay element is
      made once its type is defined, since `khe-cards.js` is a separate
@@ -93,6 +94,10 @@ Read from HA frontend 20261028.5 (HA 2026.11):
    - The "Kodu" title and the outdoor temperature beside it go: the hero's
      thermometer pin shows that value, and tapping it opens HA's more-info
      instead of the chips card's statistics sheet.
+   - The hero sets the 3D card's `home_margin` to 4%, so the house fills
+     its nearly square column, the yard's edges cropped. The engine keeps
+     its low home view on such a frame; the high one is for frames below
+     0.8 wide to tall.
    - The controls, Elekter and Kliima of the other layouts are under
      `NOT_MIDDLE` too, so each value and control shows once at every width.
 

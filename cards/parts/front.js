@@ -266,9 +266,10 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   /* over the 3D house in its own glass, whatever HA's theme; only the strip takes taps */
   .strip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;padding:0 6px;box-sizing:border-box;border-radius:22px;pointer-events:auto;
     color:#f2f2f0;background:rgba(26,30,42,0.62);border:0.5px solid rgba(255,255,255,0.2);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-  .ini{width:32px;height:32px;padding:0;border:0;border-radius:16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:rgba(255,255,255,0.12);color:#c9cdd1}
-  .ini.ok{background:#2fbf60;color:#0e2a17}
-  .al{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:inherit}
+  .ini,.al{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:inherit}
+  .ini:not(.ok){color:#9aa0a6}
+  .ini::before{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:#6b7075}
+  .ini.ok::before{background:#2fbf60}
   .al i{display:flex;color:#a3a9ae}
   .al.ok i{color:#2fbf60}
   .al.bad i{color:#ff453a}

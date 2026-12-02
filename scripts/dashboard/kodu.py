@@ -192,7 +192,10 @@ def kodu(h, model):
         # as the tests read the others by position.
         title_chips = chips(h)
         left_half = around([{**c, "stretch": "beside"} for c in hero], title_chips)
-        middle_hero = [{**c, "overlay": {**title_chips, "part": "compact"}} for c in hero]
+        # the house fills the middle column, the yard's edges cropped
+        middle_hero = [
+            {**c, "overlay": {**title_chips, "part": "compact"}, "home_margin": 0.04} for c in hero
+        ]
         sections = [
             section(screened(first(hero, title_chips), BELOW_FOUR, NOT_THREE, NOT_MIDDLE), 1, 2),
             section(screened(left_half, FOUR), 2, 3),

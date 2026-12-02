@@ -326,7 +326,9 @@ behind every value and device. It replaced the Bubble Card trial of
   bottom or the screen's; the height is floored so it cannot creep. With
   `overlay`, a card config, the card draws that card in its top-left
   corner with the ETAK credit under it: made once its type is defined,
-  given `hass` before the engine view exists, kept across re-renders. A finger on
+  given `hass` before the engine view exists, kept across re-renders.
+  `home_margin` (the engine's `homeMargin`) narrows the home view's 12%
+  margin; the middle layout's hero sets 4%. A finger on
   the house always turns and zooms it; with `height` the mouse wheel scrolls
   instead of zooming. A hero is always Foto at its light tier with the live
   sun (ADR-019); it draws the surroundings with their ETAK credit (ADR-009), its layer
@@ -794,7 +796,8 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
 - **Framing:** the home view fits the house rooms (every room but a paved
   one, so not the carport) with the roofs' overhang, ground to roof top,
   with 12% of the view clear on each side at the card's aspect, from the
-  street side, higher on a portrait screen. A resize (the HA card's own fit,
+  street side, higher on a screen below 0.8 wide to tall (a phone or a
+  tablet held upright); `home_margin` narrows the margin. A resize (the HA card's own fit,
   a phone turned) frames it again until the user has moved the camera: a
   drag or pinch that changed it, or a wheel zoom, not a mere tap. A remount
   with a kept view counts as moved; Lähtesta vaade frames anew.

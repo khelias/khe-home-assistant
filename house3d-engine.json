@@ -1,6 +1,6 @@
 {
  "repo": "khelias/khe-house3d",
- "commit": "dd0ea661730bd05e57a4bdab45d8729a5f93ce43",
+ "commit": "23f7ba32e8531b318b23b1343c8ee7b46076c80d",
  "include": [
   "house3d/",
   "scripts/house3d_model.py",
@@ -65,7 +65,7 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d.js": "094f4c0e3f6745638489c08ab266698c728068ef449739fedf65dbb5b501662f",
+  "house3d/house3d.js": "36af083e9c56865e7e5b96cf16db32a0ebf3c12e96b4e0983f17896c5165fb0f",
   "house3d/place.html": "bdf5a5665d0b1d8226f19f87c0fcd475da3f6af00fe780163431ead6a281bb1d",
   "house3d/scene/bake.js": "e50ea03badc26fbdc3a0d34cda510de554e5c3c761423ad8e671c2517796fe7b",
   "house3d/scene/kit.js": "b824e6398a0cc72617096d07455351eddb4e5542b4db23db3155d648367b0153",

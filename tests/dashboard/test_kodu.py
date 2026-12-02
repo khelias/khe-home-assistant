@@ -281,11 +281,13 @@ class Layout(unittest.TestCase):
         for other in (four, three, middle):
             self.assertEqual(
                 {k: v for k, v in below.items() if k not in ("stretch", "visibility")},
-                {k: v for k, v in other.items() if k not in ("stretch", "visibility", "overlay")},
+                {k: v for k, v in other.items() if k not in ("stretch", "visibility", "overlay", "home_margin")},
             )
         chips = VIEW["sections"][0]["cards"][-1]
         plain = {k: v for k, v in chips.items() if k != "visibility"}
         self.assertEqual(middle["overlay"], {**plain, "part": "compact"})
+        self.assertEqual(middle["home_margin"], 0.04)
+        self.assertTrue(all("home_margin" not in h for h in (four, three)))
 
     def test_on_three_columns_the_title_is_over_the_hero_and_the_chips_under_it(self):
         title, hero, chips = VIEW["sections"][2]["cards"]

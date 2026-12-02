@@ -43,14 +43,14 @@ HEROES = [
 
 
 def heroes(config):
-    """The 3D cards without the overlay, and the one overlay, after checking it is the chips card
-    of the narrow first section drawn compact."""
+    """The 3D cards without the overlay and the home margin, after checking the overlay is the
+    chips card of the narrow first section drawn compact."""
     house3d = [c for c in cards(config) if c["type"] == "custom:house3d-card"]
     (overlay,) = [c["overlay"] for c in house3d if "overlay" in c]
     narrow = config["views"][0]["sections"][0]["cards"][-1]
     plain = {k: v for k, v in narrow.items() if k != "visibility"}
     assert overlay == {**plain, "part": "compact"}, overlay
-    return [{k: v for k, v in c.items() if k != "overlay"} for c in house3d]
+    return [{k: v for k, v in c.items() if k not in ("overlay", "home_margin")} for c in house3d]
 
 
 def strings(o, key=None):

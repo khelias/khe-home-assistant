@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 82;
+const HOUSE3D_VERSION = 83;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -609,7 +609,7 @@ export class House3dCard extends Base {
     const hero = !!heroSize(config).height;
     const heroChanged = this._config && hero !== this._isHero;
     const overlayChanged = this._config && !!this._config.overlay !== !!config.overlay;
-    const changed = this._config && (heroChanged || overlayChanged || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view);
+    const changed = this._config && (heroChanged || overlayChanged || this._config.home_margin !== config.home_margin || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -625,7 +625,7 @@ export class House3dCard extends Base {
     this._style = heroMount(hero, heroChanged ? readStyle() : this._style).style;
     this._devices = config.model.devices || [];
     this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
-    // another model starts from its own home view; another language, a hero, an overlay or full_view redraws the card
+    // another model or home margin starts from its own home view; another language, a hero, an overlay or full_view redraws the card
     if (changed) { this._unmount(); this._states.clear(); this._keep = null; }
     if (config.overlay !== this._overlayConf) this._makeOverlay(config.overlay);
     this._render();
@@ -819,6 +819,7 @@ export class House3dCard extends Base {
         quality: start.quality,
         mode: keep.mode,
         view: keep.view,
+        homeMargin: this._config.home_margin,
         car: this._car ? { profile: this._car.profile, path: this._car.path } : undefined,
         surroundings: this._config.model.surroundings,
         // a tap on the car replays the drive-in; the stored arrival stays as it is
