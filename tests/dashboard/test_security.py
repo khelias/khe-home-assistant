@@ -14,6 +14,7 @@ from helpers import (
     card_actions,
     cards_of,
     ids,
+    layout,
     paths,
     placed,
     tiles_of,
@@ -31,6 +32,19 @@ CAMERAS = D.cameras(H)
 
 
 class Valve(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(VALVE),
+            [
+                ("F", ["chips-card"]),
+                (1, [*(n for _, n in D.ALARMS), "Uksed", "reading-card"]),
+                (2, ["Liikumine", "motion-card"]),
+                (1, ["motion-card", "Süsteem", "reading-card"]),
+            ],
+        )
+        plan, rows = cards_of(VALVE, "motion-card")
+        self.assertEqual((plan["part"], rows["part"]), ("plan", "rows"))
+
     def test_entities_metadata_and_background(self):
         expected = {
             *[e for e, _ in D.ALARMS],
@@ -48,7 +62,7 @@ class Valve(unittest.TestCase):
         self.assertLessEqual(expected, ids(without_sheets(VALVE)))
         self.assertEqual(
             (VALVE["title"], VALVE["path"], VALVE["icon"], VALVE["max_columns"]),
-            ("Valve", "valve", "mdi:shield-home", 2),
+            ("Valve", "valve", "mdi:shield-home", 4),
         )
         self.assertEqual(VALVE["background"], VIEW["background"])
         types = {c["type"] for s in VALVE["sections"] for c in s["cards"]}

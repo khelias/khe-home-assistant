@@ -392,6 +392,18 @@ behind every value and device. It replaced the Bubble Card trial of
   "Täna pole veel vaadatud." while the TV is on means the package's session
   list or counters changed (ADR-017). Tap Lülita välja and cancel HA's
   confirmation.
+- **The page views' columns:** Energia, Soojuspump, Ventilatsioon, Pergola,
+  Valve, Kaamerad and Teler have `max_columns` 4 (`COLUMNS`), so the
+  living-room tablet's four columns fill. Each holds one layout at every
+  width, without screen conditions: sections one or two columns wide or the
+  full width (`span=COLUMNS`, which HA clamps to the column count), in the
+  phone's order. The chips card has a full-width section, and so has the
+  span card, which sets the period of every card after it through the
+  page-wide store, not through its section. HA's grid is not dense, so at
+  two columns Energia, Pergola and Valve leave a cell empty beside their
+  first section, and at three a row may end ragged. In a two-column section
+  a `wide()` tile is half the width, so two stand side by side; `full()`
+  spans it.
 - **Energia** ([ADR-008](decisions/008-a3-page-cards-read-statistics.md),
   [ADR-020](decisions/020-energia-one-period-and-one-unit.md)):
   the month card reads `maja_sel_kuul`, `maja_tana` and `maja_eile` with
@@ -414,17 +426,17 @@ behind every value and device. It replaced the Bubble Card trial of
   outdoor sensor as cells (`pealevoolu_temperatuur` and
   `daikini_valistemperatuur`, the ones that keep statistics) and the shift as
   a stepper that writes once its taps settle, and the boiler water with its
-  target and Kodu's two boost tiles. Then the span card, whose period the rest
+  target and Kodu's two boost tiles, and under Hinnajuhtimine the shadow
+  heating plan tile (`kutte_soovitatav_nihe` with its `pohjus` attribute),
+  the opt-in DHW price control switch (`boileri_hinnajuhtimine`, showing
+  `boileri_soovitatav_siht` and its `reziim`, and opening its hourly
+  history) and the settings row. Then the span card, whose period the rest
   follows ([ADR-020](decisions/020-energia-one-period-and-one-unit.md)): the
   room, the heating water with outdoors and the boiler water as trends, and
   the boiler's electricity in the unit the electricity cards share, with its
-  share of the house. Under Hinnajuhtimine sit
-  the shadow heating plan tile (`kutte_soovitatav_nihe` with its `pohjus`
-  attribute) and the opt-in DHW price control switch (`boileri_hinnajuhtimine`,
-  showing `boileri_soovitatav_siht` and its `reziim`, and opening its hourly
-  history). Kodu's 24-month boiler chart is not carried. The settings subview
-  is still Kodu's, with the DHW price control and shadow-plan notification
-  switches added under Hinnajuhtimine.
+  share of the house. Kodu's 24-month boiler chart is not carried. The
+  settings subview is still Kodu's, with the DHW price control and
+  shadow-plan notification switches added under Hinnajuhtimine.
 - **The boiler's counter:** `boiler_energy_month` reports whole kWh about
   every two hours, resets with the month and now and then reads a false value
   for a few hours. `boiler_energy_today` is worse: it resets at 02:01, so
@@ -453,7 +465,8 @@ stays shadow-only.
 - **Ventilatsioon:** the status line on the unit's power switch, its fault
   and warning as red chips and `status_flow_down` as a neutral chip while on
   (ECO lowers the airflow on an ordinary sauna evening, so it is a state,
-  not a fault); Kodu's mode tile with the mode by name and ECO; now, the room
+  not a fault); Kodu's mode tile with the mode by name and ECO, the unit's
+  active alarms while it has any, and the settings row; now, the room
   air's humidity with supply, extract and outdoor as cells, and the unit's
   efficiency big with the filter as a meter (no change threshold is known, so
   one neutral colour) and recovery (the W sensor shown in kW), power and

@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from helpers import HOUSE, MODEL, PEOPLE, ids, links, walk
+from helpers import HOUSE, MODEL, PEOPLE, ids, layout, links, walk
 
 import dashboard as D
 
@@ -12,6 +12,12 @@ ENERGIA = D.energia()
 
 
 class Energia(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(ENERGIA),
+            [(1, ["month-card"]), (2, ["period-card"]), (1, ["split-card"])],
+        )
+
     def test_entities_and_links_are_present(self):
         expected = {
             D.MONTH,
@@ -33,7 +39,7 @@ class Energia(unittest.TestCase):
     def test_metadata_and_background(self):
         self.assertEqual(
             (ENERGIA["title"], ENERGIA["path"], ENERGIA["icon"], ENERGIA["max_columns"]),
-            ("Energia", "energia", "mdi:lightning-bolt", 2),
+            ("Energia", "energia", "mdi:lightning-bolt", 4),
         )
         self.assertEqual(ENERGIA["background"], VIEW["background"])
 

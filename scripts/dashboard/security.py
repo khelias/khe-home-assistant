@@ -8,6 +8,7 @@ from .primitives import (
     COLUMNS,
     MEAN,
     ONOFF,
+    band,
     card,
     full,
     heading,
@@ -242,28 +243,28 @@ def valve(model):
         for label, ents in (("Ühisruumid", E.SHARED), ("Toad", E.PRIVATE))
     ]
     alarms = [{"entity": e, "name": n} for e, n in E.ALARMS]
-    motion = [
-        card(
+
+    def motion(part, **kw):
+        return card(
             "motion-card",
             part=part,
-            **({"plan": plan} if plan and part == "plan" else {}),
+            **kw,
             groups=groups,
             alarms=alarms,
             minutes=15,
             grid_options={"columns": "full"},
         )
-        for part in ("plan", "rows")
-    ]
+
     notice = "Teavitus tuleb tulekahjust, häirest, paanikanupust, toite kadumisest ja rikkumisest."
     return {
         "title": "Valve",
         "path": "valve",
         "icon": "mdi:shield-home",
         "type": "sections",
-        "max_columns": 2,
+        "max_columns": COLUMNS,
         "background": BACKGROUND,
         "sections": [
-            section(
+            band(
                 [
                     card(
                         "chips-card",
@@ -276,6 +277,10 @@ def valve(model):
                         ],
                         grid_options={"columns": "full"},
                     ),
+                ]
+            ),
+            section(
+                [
                     *[alarm_tile(e, n) for e, n in E.ALARMS],
                     heading("Uksed"),
                     card("reading-card", cells=doors, grid_options={"columns": "full"}),
@@ -284,7 +289,13 @@ def valve(model):
             section(
                 [
                     heading("Liikumine"),
-                    *motion,
+                    motion("plan", **({"plan": plan} if plan else {})),
+                ],
+                span=2,
+            ),
+            section(
+                [
+                    motion("rows"),
                     heading("Süsteem"),
                     card(
                         "reading-card",
@@ -360,7 +371,7 @@ def cameras(h):
         "max_columns": COLUMNS,
         "background": BACKGROUND,
         "sections": [
-            section(
+            band(
                 [
                     card(
                         "chips-card",
@@ -390,8 +401,7 @@ def cameras(h):
                         if sub
                         else []
                     ),
-                ],
-                span=COLUMNS,
+                ]
             ),
             section(
                 [

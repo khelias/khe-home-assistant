@@ -2,7 +2,7 @@
 
 import unittest
 
-from helpers import H, HOUSE, MODEL, PEOPLE, cards_of, ids, one_per_band, tiles_of
+from helpers import H, HOUSE, MODEL, PEOPLE, cards_of, ids, layout, one_per_band, tiles_of
 
 import dashboard as D
 
@@ -12,6 +12,18 @@ TELER = D.teler(H)
 
 
 class Teler(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(TELER),
+            [
+                ("F", ["chips-card"]),
+                (1, ["tv-card", "Teleri valgus"]),
+                (1, ["Täna", "usage-card"]),
+                (1, ["Täna ajas", "usage-card"]),
+                (1, ["Nädal", "days-card"]),
+            ],
+        )
+
     def test_entities_metadata_and_background(self):
         expected = {
             D.TV,
@@ -26,7 +38,7 @@ class Teler(unittest.TestCase):
         self.assertLessEqual(expected, ids(TELER))
         self.assertEqual(
             (TELER["title"], TELER["path"], TELER["icon"], TELER["max_columns"]),
-            ("Teler", "teler", "mdi:television", 2),
+            ("Teler", "teler", "mdi:television", 4),
         )
         self.assertEqual(TELER["background"], VIEW["background"])
         types = {c["type"] for s in TELER["sections"] for c in s["cards"]}

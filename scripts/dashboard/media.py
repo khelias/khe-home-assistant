@@ -1,7 +1,7 @@
 """Teler view in A3's look (ADR-007, ADR-017)."""
 
 from . import entities as E
-from .primitives import BACKGROUND, card, heading, section, tv_light_tile
+from .primitives import BACKGROUND, COLUMNS, band, card, heading, section, tv_light_tile
 
 
 def _profile_action(i, name):
@@ -35,10 +35,10 @@ def teler(h):
         "path": "teler",
         "icon": "mdi:television",
         "type": "sections",
-        "max_columns": 2,
+        "max_columns": COLUMNS,
         "background": BACKGROUND,
         "sections": [
-            section(
+            band(
                 [
                     card(
                         "chips-card",
@@ -46,6 +46,10 @@ def teler(h):
                         title="Teler",
                         grid_options={"columns": "full"},
                     ),
+                ]
+            ),
+            section(
+                [
                     card(
                         "tv-card",
                         entity=E.TV,
@@ -68,6 +72,10 @@ def teler(h):
                         grid_options={"columns": "full"},
                     ),
                     tv_light_tile(),
+                ]
+            ),
+            section(
+                [
                     heading("Täna"),
                     card(
                         "usage-card",
@@ -88,6 +96,10 @@ def teler(h):
                         sessions=E.TV_SESSIONS,
                         grid_options={"columns": "full"},
                     ),
+                ]
+            ),
+            section(
+                [
                     heading("Nädal"),
                     card(
                         "days-card",

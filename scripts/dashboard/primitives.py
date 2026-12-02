@@ -103,6 +103,11 @@ def section(cards, span=1, rows=1):
     return s
 
 
+def band(cards):
+    """A section across the whole width: HA clamps the span to the columns the screen has."""
+    return section(cards, COLUMNS)
+
+
 def screen(c, query):
     """c shown only on screens matching query, on top of any visibility it already has."""
     return {

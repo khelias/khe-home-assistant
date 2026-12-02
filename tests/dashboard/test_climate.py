@@ -11,6 +11,7 @@ from helpers import (
     ROOT,
     card_actions,
     ids,
+    layout,
     links,
     one_per_band,
     tiles_of,
@@ -33,7 +34,7 @@ def vent_tiles(node):
 
 def after_the_span(view):
     """The view's cards that follow the span card, in order: kind, title, statistics, since."""
-    cards = view["sections"][1]["cards"]
+    cards = [c for s in view["sections"] for c in s["cards"]]
     at = [c["type"] for c in cards].index("custom:khe-span-card")
     rows = []
     for c in cards[at + 1 :]:
@@ -49,6 +50,22 @@ def after_the_span(view):
 
 
 class Soojuspump(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(SOOJUSPUMP),
+            [
+                ("F", ["chips-card"]),
+                (1, ["Küte", "reading-card"]),
+                (1, ["Soe vesi", "reading-card", "Kiirsoojendus sees", "Kiirsoojendus"]),
+                (2, ["Hinnajuhtimine", "Kütte varjuplaan", "Boiler hinna järgi", "Seaded"]),
+                ("F", ["span-card"]),
+                (1, ["Toas", "trend-card"]),
+                (1, ["Küttevesi ja väljas", "trend-card"]),
+                (1, ["Boileri vesi", "trend-card"]),
+                (1, ["Boileri elekter", "period-card"]),
+            ],
+        )
+
     def test_entities_links_and_metadata(self):
         expected = {
             D.HEATING,
@@ -77,7 +94,7 @@ class Soojuspump(unittest.TestCase):
                 SOOJUSPUMP["icon"],
                 SOOJUSPUMP["max_columns"],
             ),
-            ("Soojuspump", "soojuspump", "mdi:heat-pump", 2),
+            ("Soojuspump", "soojuspump", "mdi:heat-pump", 4),
         )
         self.assertEqual(SOOJUSPUMP["background"], VIEW["background"])
         types = {c["type"] for s in SOOJUSPUMP["sections"] for c in s["cards"]}
@@ -161,6 +178,22 @@ class Soojuspump(unittest.TestCase):
 
 
 class Ventilatsioon(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(VENTILATSIOON),
+            [
+                ("F", ["chips-card"]),
+                (2, ["Ventilatsioon", "Aktiivsed alarmid", "Seaded"]),
+                (1, ["Toaõhk", "reading-card"]),
+                (1, ["Seade", "reading-card"]),
+                ("F", ["span-card"]),
+                (1, ["Niiskus", "trend-card"]),
+                (1, ["Õhk", "trend-card"]),
+                (1, ["Kas tasub end ära", "payback-card"]),
+                (1, ["Filter", "trend-card"]),
+            ],
+        )
+
     def test_entities_links_and_metadata(self):
         expected = {
             D.VENT_POWER,
@@ -193,7 +226,7 @@ class Ventilatsioon(unittest.TestCase):
                 VENTILATSIOON["icon"],
                 VENTILATSIOON["max_columns"],
             ),
-            ("Ventilatsioon", "ventilatsioon", "mdi:fan", 2),
+            ("Ventilatsioon", "ventilatsioon", "mdi:fan", 4),
         )
         self.assertEqual(VENTILATSIOON["background"], VIEW["background"])
         types = {c["type"] for s in VENTILATSIOON["sections"] for c in s["cards"]}
@@ -274,6 +307,17 @@ class Ventilatsioon(unittest.TestCase):
 
 
 class Pergola(unittest.TestCase):
+    def test_four_columns_in_the_phones_order(self):
+        self.assertEqual(
+            layout(PERGOLA),
+            [
+                ("F", ["chips-card"]),
+                (1, ["Katus", "Valgus"]),
+                (2, ["Ilm", "forecast-card"]),
+                (1, ["Mida see ise teeb", "Vihm sulgeb katuse", "Õhtune valgus", "Seaded"]),
+            ],
+        )
+
     def test_entities_links_and_metadata(self):
         expected = {
             D.ROOF,
@@ -293,7 +337,7 @@ class Pergola(unittest.TestCase):
         self.assertIn("/lovelace/pergola-seaded", links(PERGOLA))
         self.assertEqual(
             (PERGOLA["title"], PERGOLA["path"], PERGOLA["icon"], PERGOLA["max_columns"]),
-            ("Pergola", "pergola", "mdi:awning-outline", 2),
+            ("Pergola", "pergola", "mdi:awning-outline", 4),
         )
         self.assertEqual(PERGOLA["background"], VIEW["background"])
 

@@ -1,7 +1,7 @@
 """Energia view in A3's look (ADR-007, ADR-008, ADR-020)."""
 
 from . import entities as E
-from .primitives import BACKGROUND, card, section
+from .primitives import BACKGROUND, COLUMNS, card, section
 
 PERIOD = {
     "consumption": E.CONSUMPTION,
@@ -12,13 +12,13 @@ PERIOD = {
 
 
 def energia():
-    """Energia: the month, any period in €, kWh or cents, and who used what in it."""
+    """Energia: the month, any period in €, kWh or cents beside it, and who used what in it."""
     return {
         "title": "Energia",
         "path": "energia",
         "icon": "mdi:lightning-bolt",
         "type": "sections",
-        "max_columns": 2,
+        "max_columns": COLUMNS,
         "background": BACKGROUND,
         "sections": [
             section(
@@ -44,6 +44,11 @@ def energia():
                         energy_path="/energy",
                         grid_options={"columns": "full"},
                     ),
+                ],
+                span=2,
+            ),
+            section(
+                [
                     card(
                         "split-card",
                         **PERIOD,

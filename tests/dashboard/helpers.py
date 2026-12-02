@@ -167,3 +167,20 @@ def card_actions(card):
             "target": {"entity_id": card["entity"]},
             "data": {"brightness_pct": 50},
         }
+
+
+def layout(view):
+    """Each section as (span, cards): span "F" for the full width, a card as its heading, its
+    tile's name or its kind. Read in order, the cards are the phone's order."""
+
+    def label(c):
+        kind = c["type"].removeprefix("custom:khe-")
+        return c.get("heading") or (c["name"] if kind == "tile-card" else kind)
+
+    return [
+        (
+            "F" if s["column_span"] == view["max_columns"] else s["column_span"],
+            [label(c) for c in s["cards"]],
+        )
+        for s in view["sections"]
+    ]
