@@ -1,6 +1,6 @@
 {
  "repo": "khelias/khe-house3d",
- "commit": "6ea345f3fc65f999816c804ef3a90cb010a2ffa8",
+ "commit": "c687e7c209bb1e67c37eee2eee1a6e616450578c",
  "include": [
   "house3d/",
   "scripts/house3d_model.py",
@@ -65,12 +65,13 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d.js": "697f6324bf7131610017f330679e0edd36a7e29b0b520aa4100ce8dede0a4912",
+  "house3d/house3d.js": "b234a7da4b3f175d31e251f7c58bd7a1d789e7b1afbb7938eb39707a054c107d",
   "house3d/place.html": "bdf5a5665d0b1d8226f19f87c0fcd475da3f6af00fe780163431ead6a281bb1d",
   "house3d/scene/bake.js": "e50ea03badc26fbdc3a0d34cda510de554e5c3c761423ad8e671c2517796fe7b",
-  "house3d/scene/kit.js": "92c4e06199e4d18ab55da331362640ed2f68d904b0a95f951ac956016ea8bfe9",
-  "house3d/scene/layers/building.js": "3204a181a59b903aba4d07cd0d5924c7c54ed77b5218b43fc1b518f27147cca8",
+  "house3d/scene/kit.js": "a366a3d8abdcd7b31bea2ecdcfa521c2f24e893c82fec3dc0407ed65e3585dae",
+  "house3d/scene/layers/building.js": "7b1d3bdf2651ee4209df0f4bba2768f26baefabd3f958d344651cd7c77f0505b",
   "house3d/scene/layers/car.js": "7292f9210f10bfc97692efec056629873fd6be9921704efad53a95f67e33e7c9",
+  "house3d/scene/layers/doorglow.js": "1217831eb92e33267c702330563b778f6b326f3ef31d487f0622c921852b2580",
   "house3d/scene/layers/fans.js": "7f72ea9f27dea4e8a50e84a078fe7c0e24d627a420428083133daa267420ecae",
   "house3d/scene/layers/fixtures.js": "f3b6efdd6986b748d3f42b4e183b1a6acf53534fc56033e22251fb79226e7ba3",
   "house3d/scene/layers/future.js": "76019334df69cebce997e428a4cca30fc03e2ddc9a3fd7b1cf0b79b5eddcb8d7",
@@ -85,7 +86,7 @@
   "house3d/scene/layers/trees.js": "409674712543f223fe212937d4f7f4e0e841a0a3af6a1d4984cda39d939df09c",
   "house3d/scene/layers/winter.js": "feea599f0759c1f3d72e0d6f2dc2101f6824fe4d79d0957b72e25c6733bd458b",
   "house3d/scene/look.js": "331994a234f9379dd750bc033c07d57dfb5a4f41872e4950d9b27dc4804d0fe1",
-  "house3d/scene/overlay.js": "ea59d290bc07039651f3b95e87ac8646b8b97446f0b2f90db3e92b641fff5939",
+  "house3d/scene/overlay.js": "96a1f8c9d2e51ab3930bc05433561fc6ec2c30c0feefbba198af6ab0ed48fa15",
   "house3d/scene/photo.js": "db9b601144cf273a9fb757737ba97572fc4e2fc4761bd25ee3f7ea804d333a00",
   "house3d/scene/sun.js": "638ed614a071c0a82393ccf5c72d24e067c0cc397c2a71116a5651dec79ff307",
   "house3d/vendor/three-0.187.0/LICENSE": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
@@ -121,7 +122,7 @@
   "scripts/house3d-copy.sh": "3d13d1ebd431168e7cae3c41a1d688459fb4955f363f430eaa3de463e2cd0aa0",
   "scripts/house3d_model.py": "fd5da2e74a4776a05876e08df5eddc75b0f9def972cdd1f0c6e2ca16053fa5b0",
   "scripts/house3d_viewer.py": "1922ff08fc99e5c2848c773cbc7cb2867e3c9459014433fababdd32c06367710",
-  "tests/house3d/engine-harness.mjs": "673d30f39d68aad2a47a7fc3d051f1d34e0a2e072358ecc872c9011eccb5a3d3",
+  "tests/house3d/engine-harness.mjs": "ed5a78680db7291932f00f820b75c16df43516dfa66c3ad10b68acaef4915418",
   "tests/house3d/fixture-demo.md": "e5ae752a8cf2146dcf74a096a4f7b871535a256f01f9f363396f0f085d347d66",
   "tests/house3d/fixture-model.md": "cf417ea4549ba3fd0eb2f87697090a9057696425fc01dc356c21b7e14160c316"
  }

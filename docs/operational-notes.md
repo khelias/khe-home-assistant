@@ -762,7 +762,9 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   a crowd folds into dots sooner than the 32 px markers did; they carry no
   backdrop blur, since they move every frame.
   With the roof on, indoor markers hide unless in alert and there are no
-  chips, as before.
+  chips, as before. An open exterior door glows red in its opening, through
+  the roof and the walls, and its marker is not drawn; with the roof on, a
+  tap on the glow's middle opens the door's entity, as the marker did.
 - **Focus:** a tap on a chip or a room floor opens the room's sheet and moves
   the camera in on the room (at least 7 m across, from 50 degrees up), where
   all its devices show; closing the sheet, Escape or a tap on empty ground
