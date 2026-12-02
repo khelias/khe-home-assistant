@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 85;
+const HOUSE3D_VERSION = 86;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -578,7 +578,7 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 /* a camera's picture: bottom left, above the bar when narrow, across the bottom of a hero */
 .campanel[hidden] { display: none; }
 .campanel { position: absolute; left: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 8px; border-radius: 26px; }
-.campanel .pic { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+.campanel .pic { position: relative; aspect-ratio: 16 / 9; cursor: pointer; border-radius: 18px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
 .campanel .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .campanel .pic img:not([src]) { display: none; }
 .campanel .pic.stale img { opacity: 0.45; }
@@ -594,8 +594,8 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 .campanel .acts button[hidden] { display: none; }
 .campanel .acts svg { width: 18px; height: 18px; }
 .narrow .campanel { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-:host([hero]) .campanel { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: 420px; }
-:host([hero]) .campanel .pic { aspect-ratio: auto; height: min(236px, calc(var(--house3d-height, 480px) - 150px)); }
+:host([hero]) .campanel { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: 600px; }
+:host([hero]) .campanel .pic { --pic-max: calc(var(--house3d-height, 480px) - 150px); min-height: min(236px, var(--pic-max)); max-height: var(--pic-max); }
 @media (prefers-reduced-transparency: reduce) {
   .bar, .sheet, .campanel, .credit span { background: rgba(26, 30, 42, 0.97); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 `;
@@ -1130,7 +1130,7 @@ export class House3dCard extends Base {
       this._closeAny();
       const t = this._t, mod = this._mod;
       const btn = (act, label, svg) => `<button type="button" data-cam="${act}" aria-label="${label}" title="${label}">${svg}</button>`;
-      sec.innerHTML = `<div class="pic"><img alt=""><div class="ph">${t.noStill}</div></div>
+      sec.innerHTML = `<div class="pic" data-cam="full"><img alt=""><div class="ph">${t.noStill}</div></div>
         <div class="foot"><div class="txt"><div class="nm"></div><div class="sub"></div></div>
           <div class="acts">${btn('prev', t.prevCamera, PREV)}${btn('next', t.nextCamera, NEXT)}${btn('full', t.fullScreen, mod.icon('expand'))}${btn('close', t.close, mod.icon('close'))}</div></div>`;
       sec.hidden = false;

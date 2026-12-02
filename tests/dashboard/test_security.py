@@ -176,11 +176,17 @@ class Kaamerad(unittest.TestCase):
     def test_metadata_and_background(self):
         self.assertEqual(
             (CAMERAS["title"], CAMERAS["path"], CAMERAS["icon"], CAMERAS["max_columns"]),
-            ("Kaamerad", "kaamerad", "mdi:cctv", 2),
+            ("Kaamerad", "kaamerad", "mdi:cctv", 4),
         )
         self.assertEqual(CAMERAS["background"], VIEW["background"])
         types = {c["type"] for s in CAMERAS["sections"] for c in s["cards"]}
         self.assertTrue(all(t.startswith("custom:khe-") for t in types))
+
+    def test_the_stills_span_the_whole_width(self):
+        first = CAMERAS["sections"][0]
+        self.assertEqual(first["column_span"], CAMERAS["max_columns"])
+        kinds = [c["type"] for c in first["cards"]]
+        self.assertEqual(kinds, ["custom:khe-chips-card", "custom:khe-cameras-card"])
 
     def test_the_status_runs_the_nvr_then_each_camera_then_all_well(self):
         (chips,) = cards_of(CAMERAS, "chips-card")

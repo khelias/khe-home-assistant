@@ -61,6 +61,12 @@ def wide(c):
     return c
 
 
+def full(c):
+    """A wide row across a section of any span: wide()'s 12 columns are one column's width."""
+    c["grid_options"] = {"columns": "full"}
+    return c
+
+
 def half(c):
     c["grid_options"] = {"columns": 6}
     return c

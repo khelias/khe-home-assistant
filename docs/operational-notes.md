@@ -504,9 +504,10 @@ stays shadow-only.
 - **Kaamerad** ([ADR-016](decisions/016-a3-cards-draw-camera-stills-from-camera-proxy.md)):
   the status names one fault at a time: the NVR disk not `OK` (unavailable
   too), then the first substream `unavailable`, else "Kõik kaamerad ja NVR
-  korras". The cameras card draws the substreams' stills, the house file's
-  first camera large; a tap on it opens `kaamera-<slug>`, a thumbnail's
-  makes it the large one. Every still is the NVR's 1920x1080 frame, a
+  korras". The cameras card draws the substreams' stills across the view's
+  whole width, the house file's first camera large with the others beside it
+  from 1000 px and under it below; a tap on it opens `kaamera-<slug>`, a
+  thumbnail's makes it the large one. Every still is the NVR's 1920x1080 frame, a
   thumbnail's too: `camera_proxy`'s `width` changes nothing for these
   cameras. A camera whose state
   stays `idle` while its still fails shows "korras" in the status and

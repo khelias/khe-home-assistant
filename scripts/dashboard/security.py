@@ -5,9 +5,11 @@ import math
 from . import entities as E
 from .primitives import (
     BACKGROUND,
+    COLUMNS,
     MEAN,
     ONOFF,
     card,
+    full,
     heading,
     section,
     settings_row,
@@ -297,8 +299,9 @@ def valve(model):
 
 
 def cameras(h):
-    """Kaamerad: the status, the stills with the first camera large and the others as thumbnails,
-    the recordings in the NVR app, the system cells and the settings row."""
+    """Kaamerad: the status and the stills, the first camera large with the others as thumbnails,
+    across the whole width; under them the recordings in the NVR app with the settings row, and the
+    system cells."""
     sub = [(cam_sub(slug), n, slug) for slug, n in h.cams]
     status = [
         {"entities": [E.NVR], "state": "!OK", "text": "NVR ketas viga", "tone": "bad"},
@@ -354,7 +357,7 @@ def cameras(h):
         "path": "kaamerad",
         "icon": "mdi:cctv",
         "type": "sections",
-        "max_columns": 2,
+        "max_columns": COLUMNS,
         "background": BACKGROUND,
         "sections": [
             section(
@@ -387,15 +390,26 @@ def cameras(h):
                         if sub
                         else []
                     ),
-                    *recordings,
-                ]
+                ],
+                span=COLUMNS,
+            ),
+            section(
+                [
+                    *map(full, recordings),
+                    full(
+                        settings_row(
+                            E.NVR, "Liikumistuvastus, põhivood", "/lovelace/kaamerad-seaded"
+                        )
+                    ),
+                ],
+                span=2,
             ),
             section(
                 [
                     heading("Süsteem"),
                     card("reading-card", cells=system, grid_options={"columns": "full"}),
-                    settings_row(E.NVR, "Liikumistuvastus, põhivood", "/lovelace/kaamerad-seaded"),
-                ]
+                ],
+                span=2,
             ),
         ],
     }

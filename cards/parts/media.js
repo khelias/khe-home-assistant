@@ -21,7 +21,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, num, numOf, 
     return { kind: pictureOf(st) ? 'live' : 'none', text: '' };
   }
 
-  // the thumbnails under a hero: the other cameras in the config's order
+  // the thumbnails beside or under a hero: the other cameras in the config's order
   const cameraThumbs = (n, hero) => [...Array(n).keys()].filter(i => i !== hero);
 
   const CAM_HERO = 10e3, CAM_THUMB = 30e3;
@@ -50,6 +50,13 @@ export default function init({ icon, esc, hasValue, stateOf, words, num, numOf, 
   .th .nm{position:absolute;left:8px;bottom:6px;color:#fff;font-size:12px;font-weight:700}
   .dot{position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:5px;background:#ff3b30;display:none}
   .th.off .dot{display:block}
+  /* a viewport query, not a container (base.js): 1000 px keeps the card 640 px wide with HA's sidebar */
+  @media (min-width:1000px){
+    .cams{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}
+    .cams:has(.thumbs:empty){grid-template-columns:minmax(0,1fr)}
+    .thumbs{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr)}
+    .th{aspect-ratio:auto;height:100%}
+  }
   @media (prefers-reduced-transparency: reduce){.pill{background:rgba(20,20,24,0.6);-webkit-backdrop-filter:none;backdrop-filter:none}}
   `;
 
