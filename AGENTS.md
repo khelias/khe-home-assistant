@@ -185,7 +185,7 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 ## Deploy
 
 A push to `main` that touches `config/`, `house3d/` or `cards/` runs `deploy.yml` on
-the homelab runner. A throwaway container of the running HA image (no
+the homelab runner. It first runs `house3d-copy.sh --check`, which stops it on a changed engine copy; then a throwaway container of the running HA image (no
 network, entrypoint `sh`, so no second HA starts) checks that the volume
 holds `.storage`, runs `check_config` on a copy of `config/`, then replaces
 `configuration.yaml`, `packages/`, `tuya_local_devices/`, `www/house3d/` and
