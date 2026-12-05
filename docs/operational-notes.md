@@ -486,11 +486,16 @@ while it is on, runs `Boiler: taasta 55 °C` to restore 55 °C.
 counts as not set) plus the hour's price step, the step clamped to +- the price step size
 (`input_number.kutte_nihke_ulatus`, 1 to 3). Until 2026-12-05 it was
 Daikin's own shift plus the unclamped step and wrote nothing, so its
-statistics change meaning on that date; `sensor.kutte_soovitatav_muutus`
-stays the unclamped step and `sensor.kuttevee_baasnihe` keeps the base's
-history. Within a calendar day the step reduces at most 4 hours in a row,
+statistics change meaning on that date, and so do those of
+`sensor.kutte_soovitatav_muutus`: it is the unclamped step, but a raise the day
+balance below holds back, wholly or partly, reads only what is left of it.
+`sensor.kuttevee_baasnihe` keeps the base's history. Within a calendar day the step reduces at most 4 hours in a row,
 then not for 2, and at most 8 hours in all (the count starts again at
-midnight); below -10 °C outdoors it reduces by at most 1 K. While the switch
+midnight); below -10 °C outdoors it reduces by at most 1 K. A day's raises,
+cheapest hours first, add up to no more than its reductions, counted after the
+step-size clamp over the whole day as planned at that hour, so a change of step
+size, frost or the switch during the day is not made up for; a raise left out
+reads `eelkütteta (päeva tasakaal)`. While the switch
 and the floor heating are on, `Küte: hinnajuhtimine` writes the
 recommendation to `number.space_heating_temperature_control`. Turning the
 switch off, or losing the recommendation for 15 minutes while it is on, puts
