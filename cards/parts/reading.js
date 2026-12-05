@@ -7,7 +7,7 @@ export default function init({ esc, hasValue, stateOf, words, attrText, num, num
 
   const stepNote = (v, lang = 'et') => words(lang).curve(v);
 
-  // a number entity's value and its { min, max, step }
+  // a number or input_number entity's value and its { min, max, step }
   function stepState(st) {
     const a = (st || {}).attributes || {};
     return { cur: hasValue(st) ? num(st.state) : null, lim: { min: num(a.min) ?? -Infinity, max: num(a.max) ?? Infinity, step: num(a.step) || 1 } };
@@ -114,7 +114,7 @@ export default function init({ esc, hasValue, stateOf, words, attrText, num, num
       this._stepTimer = setTimeout(() => this._flush(), STEP_SETTLE);
       this._draw();
     }
-    // the settled value goes to HA as one number.set_value, unless the taps netted to the current one;
+    // the settled value goes to HA as one set_value in the entity's domain, unless the taps netted to the current one;
     // an error, or no report within STEP_WAIT, drops it
     _flush() {
       clearTimeout(this._stepTimer);
@@ -127,7 +127,7 @@ export default function init({ esc, hasValue, stateOf, words, attrText, num, num
       p.sent = true;
       const drop = err => { if (this._pend !== p) return; this._pend = null; this._err = err; this._draw(); };
       // a direct call, not a hass-action event: this can run after the card has left the page (ADR-011)
-      Promise.resolve(this._hass.callService('number', 'set_value', { entity_id: entity, value: w })).catch(() => drop(true));
+      Promise.resolve(this._hass.callService(entity.split('.')[0], 'set_value', { entity_id: entity, value: w })).catch(() => drop(true));
       this._dropTimer = setTimeout(() => drop(false), STEP_WAIT);
     }
     disconnectedCallback() { if (this._stepTimer) this._flush(); }

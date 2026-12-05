@@ -10,7 +10,7 @@ backup and restore) is in khe-homelab's
 **Every `template/reload` must be followed at once by
 `POST /api/events/khe_price_refresh`.** Trigger-based template sensors do not
 re-run on reload, so the whole price stack (`elektri_hinna_prognoos`, `_tase`,
-`odavaim_aken_*`, and the Phase 6 shadow sensors in `heating_price.yaml`:
+`odavaim_aken_*`, and the Phase 6 sensors in `heating_price.yaml`:
 `kutte_soovitatav_nihe`, `kutte_soovitatav_muutus`, `boileri_soovitatav_siht`)
 goes blank and the Kodu Elekter card renders `None. None`
 until the hourly tick. A restart is safe, the packages have a `start` trigger;
@@ -376,8 +376,10 @@ behind every value and device. It replaced the Bubble Card trial of
   finished month's kWh with the month card's table. On Soojuspump and
   Ventilatsioon step Päev, Nädal, Kuu and Aasta too; a finished month's
   boiler kWh is Daikin's own.
-  On Soojuspump tap the shift once up and once back and see the unit take
-  each (one `number.set_value` per settled change).
+  On Soojuspump tap the shift once up and once back and see
+  `input_number.kutte_baasnihe` take each (one `input_number.set_value` per
+  settled change) and the unit follow, with the price step added while
+  heating price control is on.
   On a wide screen check that the hero still stretches beside Elekter: it
   reads `hui-sections-view`'s `.section` and `.content` and relies on
   `row_span`. From 1716 px check that it reaches past Elekter to Kliima's
@@ -437,19 +439,21 @@ behind every value and device. It replaced the Bubble Card trial of
   and both Daikin faults read `off`, the faults as chips under it), then now:
   the utility-room panel's temperature with the leaving water and the pump's
   outdoor sensor as cells (`pealevoolu_temperatuur` and
-  `daikini_valistemperatuur`, the ones that keep statistics) and the shift as
-  a stepper that writes once its taps settle, and the boiler water with its
-  target and Kodu's two boost tiles, and under Hinnajuhtimine the shadow
-  heating plan tile (`kutte_soovitatav_nihe` with its `pohjus` attribute),
-  the opt-in DHW price control switch (`boileri_hinnajuhtimine`, showing
-  `boileri_soovitatav_siht` and its `reziim`, and opening its hourly
-  history) and the settings row. Then the span card, whose period the rest
-  follows ([ADR-020](decisions/020-energia-one-period-and-one-unit.md)): the
-  room, the heating water with outdoors and the boiler water as trends, and
-  the boiler's electricity in the unit the electricity cards share, with its
-  share of the house. Kodu's 24-month boiler chart is not carried. The
-  settings subview is still Kodu's, with the DHW price control and
-  shadow-plan notification switches added under Hinnajuhtimine.
+  `daikini_valistemperatuur`, the ones that keep statistics) and the
+  household's base shift (`input_number.kutte_baasnihe`) as a stepper that
+  writes once its taps settle, and the boiler water with its target and
+  Kodu's two boost tiles, and under Hinnajuhtimine the two opt-in price
+  control switches, each opening its hourly history: heating
+  (`kutte_hinnajuhtimine`, showing `kutte_soovitatav_nihe` and its `pohjus`)
+  and DHW (`boileri_hinnajuhtimine`, showing `boileri_soovitatav_siht` and
+  its `reziim`), then the settings row. Then the span card, whose period the
+  rest follows ([ADR-020](decisions/020-energia-one-period-and-one-unit.md)):
+  the room, the heating water with outdoors and the boiler water as trends,
+  and the boiler's electricity in the unit the electricity cards share, with
+  its share of the house. Kodu's 24-month boiler chart is not carried. The
+  settings subview is still Kodu's, with the base shift, and under
+  Hinnajuhtimine both price control switches, the price step size
+  (`kutte_nihke_ulatus`) and the heating plan notification switch.
 - **The boiler's counter:** `boiler_energy_month` reports whole kWh about
   every two hours, resets with the month and now and then reads a false value
   for a few hours. `boiler_energy_today` is worse: it resets at 02:01, so
@@ -473,8 +477,29 @@ windows, and 52 °C otherwise (55 °C all day on flat days under 5 c/kWh spread)
 It skips when the tank is `off` or in `performance` (Kiirsoojendus) or while
 Daikin's weekly 60 °C anti-legionella cycle is active (`temperature >= 60`).
 Turning the switch off, or losing `boileri_soovitatav_siht` for 15 minutes
-while it is on, runs `Boiler: taasta 55 °C` to restore 55 °C. Space heating
-stays shadow-only.
+while it is on, runs `Boiler: taasta 55 °C` to restore 55 °C.
+
+**Heating price control (same file).** Opt-in behind
+`input_boolean.kutte_hinnajuhtimine` (starts `off`).
+`sensor.kutte_soovitatav_nihe` is the household's base shift
+(`input_number.kutte_baasnihe`, the unit's own range; at its minimum, -10, it
+counts as not set) plus the hour's price step, the step clamped to +- the price step size
+(`input_number.kutte_nihke_ulatus`, 1 to 3). Until 2026-12-05 it was
+Daikin's own shift plus the unclamped step and wrote nothing, so its
+statistics change meaning on that date; `sensor.kutte_soovitatav_muutus`
+stays the unclamped step and `sensor.kuttevee_baasnihe` keeps the base's
+history. Within a calendar day the step reduces at most 4 hours in a row,
+then not for 2, and at most 8 hours in all (the count starts again at
+midnight); below -10 °C outdoors it reduces by at most 1 K. While the switch
+and the floor heating are on, `Küte: hinnajuhtimine` writes the
+recommendation to `number.space_heating_temperature_control`. Turning the
+switch off, or losing the recommendation for 15 minutes while it is on, puts
+the base back (`Küte: taasta baasnihe`), repeating the write every 30 s until
+the unit reports it, for up to 30 min; while it is off, a changed base is
+copied to the unit once (`Küte: baasnihe seadmele`). `Küte: baasnihe alguses`
+fills a new helper from the unit while the switch is off. The unit is never
+copied into a set base, so a shift changed on the unit or in Daikin's app
+lasts only until HA's next write.
 - **Ventilatsioon:** the status line on the unit's power switch, its fault
   and warning as red chips and `status_flow_down` as a neutral chip while on
   (ECO lowers the airflow on an ordinary sauna evening, so it is a state,

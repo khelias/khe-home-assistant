@@ -114,7 +114,7 @@ def soojuspump():
                                 "history": MEAN,
                             },
                         ],
-                        stepper={"entity": E.SHIFT, "name": "Küttevee nihe"},
+                        stepper={"entity": E.SHIFT_BASE, "name": "Küttevee nihe"},
                         grid_options={"columns": "full"},
                     ),
                 ]
@@ -145,13 +145,21 @@ def soojuspump():
                     heading("Hinnajuhtimine"),
                     wide(
                         tile(
-                            E.SHADOW_OFFSET,
-                            "Kütte varjuplaan",
+                            E.HEAT_AUTO,
+                            "Küte hinna järgi",
                             icon="thermometer",
                             color="orange",
-                            active=[],
-                            state_text=[{"entity": E.SHADOW_OFFSET}, {"attribute": "pohjus"}],
-                            history=MEAN,
+                            switch=True,
+                            state_text=[
+                                {"entity": E.SHADOW_OFFSET, "label": "Nihe"},
+                                {"entity": E.SHADOW_OFFSET, "attribute": "pohjus"},
+                            ],
+                            history={
+                                "entity": E.SHADOW_OFFSET,
+                                **MEAN,
+                                "unit": "°C",
+                                "title": "Kütte soovitatav nihe",
+                            },
                         )
                     ),
                     wide(

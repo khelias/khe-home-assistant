@@ -425,7 +425,7 @@ soojuspump_seaded = {
                 confirm(E.HEATING, "Küte", "Lülitad maja kütte. Kindel?"),
                 label("sensor.kutte_reziim", "select.space_heating_operation_mode", "Kütte režiim"),
                 stock_tile(
-                    E.SHIFT,
+                    E.SHIFT_BASE,
                     "Küttevee nihe",
                     features=[{"type": "numeric-input", "style": "buttons"}],
                 ),
@@ -447,8 +447,14 @@ soojuspump_seaded = {
         stock_section(
             "Hinnajuhtimine",
             [
+                stock_tile(E.HEAT_AUTO, "Küte hinna järgi"),
+                stock_tile(
+                    E.PRICE_STEP,
+                    "Hinnasammu suurus",
+                    features=[{"type": "numeric-input", "style": "buttons"}],
+                ),
                 stock_tile(E.DHW_AUTO, "Boiler hinna järgi"),
-                stock_tile(E.SHADOW_NOTIFY, "Varjuplaani teavitused"),
+                stock_tile(E.SHADOW_NOTIFY, "Kütteplaani teavitused"),
             ],
         ),
     ],

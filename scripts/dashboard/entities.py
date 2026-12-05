@@ -96,7 +96,8 @@ PANEL_TEMP = "sensor.komfovent_panel_1_temperature"
 # the pump's own two temperatures keep no statistics, their template twins do
 HEATING_WATER = "sensor.pealevoolu_temperatuur"
 PUMP_OUTDOOR = "sensor.daikini_valistemperatuur"
-SHIFT = "number.space_heating_temperature_control"
+# The household's own curve shift; price control writes the Daikin's from it.
+SHIFT_BASE = "input_number.kutte_baasnihe"
 HEATING_FAULT = "binary_sensor.space_heating_unit_state"
 TANK_FAULT = "binary_sensor.hot_water_tank_state"
 # The boiler's legionella floor, °C.
@@ -104,6 +105,8 @@ DHW_FLOOR = 45
 SHADOW_OFFSET = "sensor.kutte_soovitatav_nihe"
 SHADOW_DHW = "sensor.boileri_soovitatav_siht"
 SHADOW_NOTIFY = "input_boolean.kutte_varjuteavitused"
+HEAT_AUTO = "input_boolean.kutte_hinnajuhtimine"
+PRICE_STEP = "input_number.kutte_nihke_ulatus"
 DHW_AUTO = "input_boolean.boileri_hinnajuhtimine"
 DHW_RULE = "automation.boiler_hinnajuhtimine"
 
