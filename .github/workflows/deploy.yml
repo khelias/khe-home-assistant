@@ -35,6 +35,11 @@ jobs:
             exit 1
           fi
 
+      # The engine's copy is never edited here (estate ADR-052 point 3): a
+      # changed or missing file stops the deploy before house3d/ reaches HA.
+      - name: Engine copy matches its manifest
+        run: bash scripts/house3d-copy.sh --check
+
       # One throwaway container of the running HA image: check_config on a
       # copy first, then each managed path replaced through a .new sibling.
       # The sh entrypoint keeps the image's s6 /init from starting a second HA.
