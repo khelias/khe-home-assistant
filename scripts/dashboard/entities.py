@@ -9,13 +9,13 @@ FORECAST = "sensor.elektri_hinna_prognoos"
 DHW = "water_heater.hot_water_tank_domestic_hot_water_tank"
 
 # Rows are named after the thing being updated: the entity's own name is "Update", so the
-# default reads "HACS Update" seven times over. House-file entries are [entity_id, name].
+# default reads "Update" over and over. House-file entries are [entity_id, name].
 BASE_UPDATES = [
-    ("update.hacs_update", "HACS"),
     ("update.komfovent_update", "Komfovent"),
     ("update.daikin_altherma_update", "Daikin Altherma"),
     ("update.estfeed_update", "Estfeed"),
-    ("update.apexcharts_card_update", "ApexCharts Card"),
+    ("update.tuya_local_update", "Tuya Local"),
+    ("update.watchman", "Watchman"),
     ("update.advanced_camera_card_update", "Advanced Camera Card"),
     ("update.unifi_gateway_pusivara", "UniFi Gateway"),
     ("update.u6_lr_pusivara", "UniFi AP"),
@@ -203,7 +203,6 @@ class House:
         self.updates = BASE_UPDATES + [
             tuple(u) if isinstance(u, list) else (u, None) for u in house.get("updates", [])
         ]
-        self.update_ids = [u for u, _ in self.updates]
         # Estfeed has no brand image, so its row showed "icon not available"; an explicit icon
         # wins over the picture.
         self.update_rows = [

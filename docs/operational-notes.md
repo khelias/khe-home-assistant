@@ -80,6 +80,17 @@ and `sensor.u6_lr_kliendid` are disabled by default and were enabled by hand
 in the entity registry; re-adding the integration needs that again, or the
 "Võrk" tiles show "Entity not found".
 
+**Watchman (since 2026-12-05).** Marketplace integration
+`dummylabs/thewatchman`, which lists entities and actions that the packages
+and the dashboard reference but HA does not have
+(`sensor.watchman_missing_entities`, the report in
+`/config/watchman_report.txt`). It is on the pre-release v0.8.6, with the
+Marketplace's beta switch on for it, because only that version can turn off
+the 500 KB file limit (`enforce_file_size` off), and the stored dashboard is
+larger: with the limit it reads the packages alone. An entity that is
+`unknown` or `unavailable` counts as missing, so an offline pergola shows up
+there too.
+
 **TV-wall remote (since 2026-12-01).** `config/packages/telerisein_pult.yaml`
 maps the Matter remote's two buttons to the TV-wall bulbs: one press on or
 off, two for a colder or warmer white, hold for dimming. Whether presses arrive

@@ -687,17 +687,17 @@ TV_WATCH = list(
 
 # the system: updates, the network, the NVR, the phone and the people
 UPDATE_WORDS = [
-    "hacs",
     "vent_fw",
     "heat_pump_fw",
     "meter_fw",
-    "charts",
+    "pergola_fw",
+    "config_check",
     "camera_card",
     "gateway_fw",
     "ap_fw",
 ]
 for (real, name), word in zip(dc.BASE_UPDATES, UPDATE_WORDS, strict=True):
-    on = word == "charts"
+    on = word == "camera_card"
     entry(
         real,
         f"update.demo_{word}",
