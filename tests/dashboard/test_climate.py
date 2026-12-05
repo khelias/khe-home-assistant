@@ -57,7 +57,7 @@ class Soojuspump(unittest.TestCase):
                 ("F", ["chips-card"]),
                 (1, ["Küte", "reading-card"]),
                 (1, ["Soe vesi", "reading-card", "Kiirsoojendus sees", "Kiirsoojendus"]),
-                (2, ["Hinnajuhtimine", "Kütte varjuplaan", "Boiler hinna järgi", "Seaded"]),
+                (2, ["Hinnajuhtimine", "Küte hinna järgi", "Boiler hinna järgi", "Seaded"]),
                 ("F", ["span-card"]),
                 (1, ["Toas", "trend-card"]),
                 (1, ["Küttevesi ja väljas", "trend-card"]),
@@ -74,11 +74,12 @@ class Soojuspump(unittest.TestCase):
             D.PANEL_TEMP,
             D.HEATING_WATER,
             D.PUMP_OUTDOOR,
-            D.SHIFT,
+            D.SHIFT_BASE,
             D.BOILER_TEMP,
             D.DHW,
             D.BOILER_MONTH,
             D.SHADOW_OFFSET,
+            D.HEAT_AUTO,
             D.SHADOW_DHW,
             D.DHW_AUTO,
             D.DHW_RULE,
@@ -120,7 +121,7 @@ class Soojuspump(unittest.TestCase):
 
     def test_the_stepper_is_the_shift_and_the_floor_is_the_boilers(self):
         readings = [c for c in walk(SOOJUSPUMP) if c.get("type") == "custom:khe-reading-card"]
-        self.assertEqual([c["stepper"]["entity"] for c in readings if "stepper" in c], [D.SHIFT])
+        self.assertEqual([c["stepper"]["entity"] for c in readings if "stepper" in c], [D.SHIFT_BASE])
         floors = [c["note"]["target"]["floor"] for c in readings if "note" in c]
         self.assertEqual(floors, [D.DHW_FLOOR])
 
@@ -163,15 +164,21 @@ class Soojuspump(unittest.TestCase):
                     self.assertIn(h["source"], ("statistics", "history"))
 
     def test_price_control_tiles_match_heating_price_package(self):
-        (shadow,) = tiles_of(SOOJUSPUMP, D.SHADOW_OFFSET)
+        (heat, dhw) = [c for c in walk(SOOJUSPUMP) if c.get("switch")]
+        self.assertEqual(heat["entity"], D.HEAT_AUTO)
         self.assertEqual(
-            shadow["state_text"], [{"entity": D.SHADOW_OFFSET}, {"attribute": "pohjus"}]
+            heat["state_text"],
+            [
+                {"entity": D.SHADOW_OFFSET, "label": "Nihe"},
+                {"entity": D.SHADOW_OFFSET, "attribute": "pohjus"},
+            ],
         )
-        self.assertEqual(shadow["history"], D.MEAN)
-        (dhw,) = [c for c in walk(SOOJUSPUMP) if c.get("switch")]
+        self.assertEqual(heat["history"]["entity"], D.SHADOW_OFFSET)
         self.assertEqual(dhw["entity"], D.DHW_AUTO)
         self.assertEqual(dhw["history"]["entity"], D.SHADOW_DHW)
         yaml = (ROOT / "config/packages/heating_price.yaml").read_text()
+        for entity in (D.HEAT_AUTO, D.SHIFT_BASE, D.PRICE_STEP):
+            self.assertIn(f"  {entity.split('.')[1]}:\n", yaml)
         aliases = re.findall(r'alias: "(Boiler: [^"]+)"', yaml)
         slug = {re.sub(r"[^a-z0-9]+", "_", a.lower()).strip("_") for a in aliases}
         self.assertIn(D.DHW_RULE.split(".")[1], slug)

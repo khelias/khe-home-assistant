@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cards as A3, st, TZ, NOW, iso, fixture } from './cards-harness.mjs';
+import i18nPart from '../../cards/parts/i18n.js';
+import readingPart from '../../cards/parts/reading.js';
 
 const HOURLY = fixture('hourly.json');
 
@@ -23,6 +25,19 @@ test('Soojuspump: the stepper stays within min and max, and taps that net to zer
   assert.equal(A3.stepWrite(2, 1), 2);
   assert.equal(A3.stepWrite(1, 1), null);
   assert.equal(A3.stepWrite(null, 1), null);
+});
+
+test('Soojuspump: a settled stepper writes set_value in its entity domain', () => {
+  const { elements } = readingPart({ ...i18nPart(), LoadingCard: A3.LoadingCard });
+  const Card = elements.find(([tag]) => tag === 'khe-reading-card')[1];
+  for (const [entity, domain] of [['input_number.shift', 'input_number'], ['number.shift', 'number']]) {
+    const calls = [];
+    const hass = { states: { [entity]: st('1') }, callService: (...args) => { calls.push(args); } };
+    const card = Object.assign(Object.create(Card.prototype), { _config: { stepper: { entity } }, _hass: hass, _pend: { v: 2, sent: false } });
+    card._flush();
+    clearTimeout(card._dropTimer);
+    assert.deepEqual(calls, [[domain, 'set_value', { entity_id: entity, value: 2 }]]);
+  }
 });
 
 const BOILER_CELLS = [

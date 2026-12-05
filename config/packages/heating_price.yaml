@@ -1,34 +1,74 @@
 # Phase 6 price-aware heating and DHW package, on top of sensor.elektri_hinna_prognoos.
-# Space heating stays shadow-only (writes nothing to Daikin); its recommendations are kept
-# as statistics beside the live offset so the rule can be judged against what the house did.
+# Space heating control is opt-in behind input_boolean.kutte_hinnajuhtimine: when on and the
+# floor heating is on, HA writes the Daikin curve offset as the household's base shift
+# (input_number.kutte_baasnihe) plus the price step, clamped to +- input_number.kutte_nihke_ulatus,
+# and puts the base back when switched off or if prices are missing for 15 min. While off, a
+# change of the base is copied to the Daikin. The Daikin is never copied back into the base once
+# it is set: a late report of HA's own write would become the next base and the shift would
+# ratchet. The recommendation and the unclamped step are kept as statistics beside the offset.
 # DHW target control is opt-in behind input_boolean.boileri_hinnajuhtimine: when on, it writes
 # 45-55 C to the tank over LAN, skips off/performance modes and any active anti-legionella
 # cycle (target >= 60 C), and restores 55 C when turned off or if prices are missing for 15 min.
 #
-# Envelope the recommendation keeps, so space heating can later be applied as is:
+# Envelope the recommendation keeps:
 # - a flat day keeps the base offset: under ~3 c/kWh or 15 % from the day's mean
 #   the COP loss of a warmer slab (~2-2.5 % per K) eats the spread;
-# - at most 4 reduced hours in a row, then one at base, so a long daytime price
-#   plateau does not cool the slab;
+# - within a calendar day at most 4 reduced hours in a row, then 2 that are not, and at
+#   most 8 in all, so a long daytime price plateau does not cool the slab (the count
+#   starts again at midnight);
 # - below -10 C outdoor a reduction is capped at -1 K;
 # - the tank target never goes under the 45 C legionella floor.
 
 input_boolean:
   kutte_varjuteavitused:
-    name: "Kütte varjuplaani teavitused"
+    name: "Kütteplaani teavitused"
     icon: mdi:bell-outline
+  kutte_hinnajuhtimine:
+    name: "Küte hinna järgi"
+    icon: mdi:heating-coil
   boileri_hinnajuhtimine:
     name: "Boileri hinnajuhtimine"
     icon: mdi:water-boiler-auto
 
+# No initial: values survive restarts. A new helper comes up at its minimum.
+input_number:
+  # The household's own curve shift over the unit's whole range; its minimum means "not set yet".
+  kutte_baasnihe:
+    name: "Küttevee nihe"
+    min: -10
+    max: 10
+    step: 1
+    unit_of_measurement: "°C"
+    icon: mdi:chart-bell-curve-cumulative
+  kutte_nihke_ulatus:
+    name: "Hinnasammu suurus"
+    min: 1
+    max: 3
+    step: 1
+    unit_of_measurement: "°C"
+    icon: mdi:arrow-expand-vertical
+
 template:
+  - sensor:
+      # No device_class: a curve offset is a temperature difference, not an absolute temperature.
+      - name: "Küttevee baasnihe"
+        unique_id: heating_base_offset_stat
+        unit_of_measurement: "°C"
+        state_class: measurement
+        icon: mdi:chart-bell-curve-cumulative
+        availability: >
+          {{ states('input_number.kutte_baasnihe') | float(-99)
+             > state_attr('input_number.kutte_baasnihe', 'min') | float(-99) }}
+        state: "{{ states('input_number.kutte_baasnihe') | float }}"
+
   - triggers:
       - trigger: time_pattern
         minutes: "0"
       - trigger: state
         entity_id:
           - sensor.elektri_hinna_prognoos
-          - number.space_heating_temperature_control
+          - input_number.kutte_baasnihe
+          - input_number.kutte_nihke_ulatus
           - switch.space_heating_climate_control
       - trigger: homeassistant
         event: start
@@ -45,7 +85,8 @@ template:
             {%- set d1 = ((today_at('00:00') + timedelta(days=1)) | as_timestamp) | int -%}
             {%- set d2 = ((today_at('00:00') + timedelta(days=2)) | as_timestamp) | int -%}
             {%- set heating_on = is_state('switch.space_heating_climate_control', 'on') -%}
-            {%- set base = states('number.space_heating_temperature_control') | float(0) | round(0) | int -%}
+            {%- set base = states('input_number.kutte_baasnihe') | float(0) | round(0) | int -%}
+            {%- set reach = states('input_number.kutte_nihke_ulatus') | float(1) | round(0) | int -%}
             {%- set t_out = states('sensor.daikini_valistemperatuur') | float(states('sensor.komfovent_outdoor_temperature') | float(0)) -%}
             {%- set frost = t_out < -10 -%}
             {%- set out = namespace(
@@ -80,8 +121,9 @@ template:
                   {%- endif -%}
                 {%- endfor -%}
                 {%- set pre_ok = dw.day_best is not none and dw.day_avg <= avg + 0.03 -%}
-                {#- Walk the day's hours applying spread thresholds, frost guard and max-4h trim cap -#}
-                {%- set st = namespace(streak=0, boost=[], trim=[]) -%}
+                {#- Walk the day's hours applying spread thresholds, frost guard and the reduction limits:
+                    4 in a row, then 2 that are not reduced, 8 a day -#}
+                {%- set st = namespace(streak=0, rest=0, cut=0, boost=[], trim=[]) -%}
                 {%- for r in rows -%}
                   {%- set p = r.t -%}
                   {%- set hr = r.s | timestamp_custom('%H', true) | int -%}
@@ -90,7 +132,6 @@ template:
                   {%- if not heating_on -%}
                     {%- set d = 0 -%}
                     {%- set why = 'küte väljas' -%}
-                    {%- set st.streak = 0 -%}
                   {%- else -%}
                     {%- if p <= avg - 0.04 and p <= avg * 0.80 -%}
                       {%- set raw = 2 -%}
@@ -108,19 +149,24 @@ template:
                       {%- set raw = 0 -%}
                       {%- set why = 'tavaline' -%}
                     {%- endif -%}
-                    {%- if raw < 0 -%}
+                    {%- if raw < 0 and st.cut < 8 and st.rest == 0 -%}
+                      {%- set d = -1 if frost else raw -%}
+                      {%- if frost -%}{%- set why = 'piiratud sääst (pakane)' -%}{%- endif -%}
+                      {%- set st.cut = st.cut + 1 -%}
+                      {%- set st.streak = st.streak + 1 -%}
                       {%- if st.streak >= 4 -%}
-                        {%- set d = 0 -%}
-                        {%- set why = 'taastumistund (4 h piir)' -%}
                         {%- set st.streak = 0 -%}
-                      {%- else -%}
-                        {%- set d = -1 if frost else raw -%}
-                        {%- if frost -%}{%- set why = 'piiratud sääst (pakane)' -%}{%- endif -%}
-                        {%- set st.streak = st.streak + 1 -%}
+                        {%- set st.rest = 2 -%}
                       {%- endif -%}
                     {%- else -%}
-                      {%- set d = raw -%}
+                      {%- if raw < 0 -%}
+                        {%- set d = 0 -%}
+                        {%- set why = 'päeva piir (8 h)' if st.cut >= 8 else 'taastumistund (4 h piir)' -%}
+                      {%- else -%}
+                        {%- set d = raw -%}
+                      {%- endif -%}
                       {%- set st.streak = 0 -%}
+                      {%- set st.rest = [st.rest - 1, 0] | max -%}
                     {%- endif -%}
                   {%- endif -%}
                   {%- if d > 0 -%}{%- set st.boost = st.boost + [r.s | timestamp_custom('%H', true)] -%}{%- endif -%}
@@ -184,8 +230,10 @@ template:
             {%- endfor -%}
             {{ {
               'base': base,
+              'base_set': states('input_number.kutte_baasnihe') | float(-99)
+                          > state_attr('input_number.kutte_baasnihe', 'min') | float(-99),
               'delta': out.cur_delta,
-              'offset': [[base + out.cur_delta, 10] | min, -10] | max,
+              'offset': [[base + ([[out.cur_delta, reach] | min, -reach] | max), 10] | min, -10] | max,
               'reason': out.cur_reason,
               'price': out.cur_price,
               'avg': out.cur_avg,
@@ -207,7 +255,7 @@ template:
         unit_of_measurement: "°C"
         state_class: measurement
         icon: mdi:chart-bell-curve-cumulative
-        availability: "{{ plan.price is not none and has_value('number.space_heating_temperature_control') }}"
+        availability: "{{ plan.price is not none and plan.base_set }}"
         state: "{{ plan.offset }}"
         attributes:
           baasnihe: "{{ plan.base }}"
@@ -227,7 +275,7 @@ template:
         unit_of_measurement: "°C"
         state_class: measurement
         icon: mdi:delta
-        availability: "{{ plan.price is not none }}"
+        availability: "{{ plan.price is not none and plan.base_set }}"
         state: "{{ plan.delta }}"
 
       - name: "Boileri soovitatav siht"
@@ -246,9 +294,9 @@ template:
 # When tomorrow's prices land (~14:00): a persistent notification always, a push
 # only with the helper on, since the household reads the price digest already.
 automation:
-  - alias: "Küte: homne varjuplaan"
+  - alias: "Küte: homne plaan"
     id: khe_heating_shadow_tomorrow_plan
-    description: "Kirjutab homse kütte- ja boileri varjuplaani püsivasse teavitusse (ja soovi korral push-teavitusena), Daikinile midagi kirjutamata."
+    description: "Kirjutab homse kütte- ja boileri plaani püsivasse teavitusse (ja soovi korral push-teavitusena), ise Daikinile midagi kirjutamata."
     mode: single
     triggers:
       - trigger: state
@@ -265,12 +313,13 @@ automation:
           teade: >
             {%- set keskm = ('%.1f' | format(state_attr('sensor.kutte_soovitatav_nihe', 'homme_keskmine_s') | float(0))).replace('.', ',') -%}
             {%- set vahe = ('%.1f' | format(state_attr('sensor.kutte_soovitatav_nihe', 'homme_vahe_s') | float(0))).replace('.', ',') -%}
-            Homne keskmine {{ keskm }} s/kWh (vahe {{ vahe }} s/kWh, varjurežiim ei muuda seadet).
+            {%- set rezhiim = 'hinnasammud rakenduvad' if is_state('input_boolean.kutte_hinnajuhtimine', 'on') else 'varjurežiim ei muuda seadet' %}
+            Homne keskmine {{ keskm }} s/kWh (vahe {{ vahe }} s/kWh, {{ rezhiim }}).
             Põrandaküte (baas {{ '%+d' | format(state_attr('sensor.kutte_soovitatav_nihe', 'baasnihe') | int(0)) }} °C): {{ state_attr('sensor.kutte_soovitatav_nihe', 'homme_plaan') }}
             {{ state_attr('sensor.kutte_soovitatav_nihe', 'homme_boiler') }}
       - action: persistent_notification.create
         data:
-          title: "Homne kütte varjuplaan"
+          title: "Homne kütteplaan"
           notification_id: kutte_varjuplaan
           message: "{{ teade }}"
       - if:
@@ -280,12 +329,170 @@ automation:
         then:
           - action: notify.notify
             data:
-              title: "Homne kütte varjuplaan"
+              title: "Homne kütteplaan"
               message: "{{ teade }}"
               data:
                 tag: kutte_varjuplaan
                 clickAction: /lovelace/soojuspump
                 url: /lovelace/soojuspump
+
+  # Sets the base helper once: on its first creation it sits at its minimum. Not with price
+  # control on, when the Daikin may carry a price step.
+  - alias: "Küte: baasnihe alguses"
+    id: khe_heating_base_init
+    description: "Kopeerib Daikini küttekõvera nihke baasnihkeks, kui baasnihe pole veel seatud."
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: number.space_heating_temperature_control
+        from:
+          - "unavailable"
+          - "unknown"
+    conditions:
+      - condition: template
+        value_template: >
+          {% set base = states('input_number.kutte_baasnihe') %}
+          {% set cur = states('number.space_heating_temperature_control') %}
+          {% set lo = state_attr('input_number.kutte_baasnihe', 'min') | float(-10) %}
+          {% set hi = state_attr('input_number.kutte_baasnihe', 'max') | float(10) %}
+          {{ is_state('input_boolean.kutte_hinnajuhtimine', 'off') and (base | is_number)
+             and (cur | is_number) and base | float <= lo and lo < cur | float <= hi }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.kutte_baasnihe
+        data:
+          value: "{{ states('number.space_heating_temperature_control') | float | round(0) | int }}"
+
+  # Opt-in space heating price control: writes the recommended offset while the floor heating is on.
+  # Waits for the Daikin to report the write, so the next queued run compares against it.
+  - alias: "Küte: hinnajuhtimine"
+    id: khe_heating_price_control
+    description: "Seab põrandakütte kõvera nihke elektrihinna soovituse järgi, kui hinnajuhtimine on sisse lülitatud."
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: sensor.kutte_soovitatav_nihe
+      - trigger: state
+        entity_id: input_boolean.kutte_hinnajuhtimine
+        to: "on"
+      - trigger: state
+        entity_id: switch.space_heating_climate_control
+        to: "on"
+      - trigger: state
+        entity_id: number.space_heating_temperature_control
+        from:
+          - "unavailable"
+          - "unknown"
+    actions:
+      - variables:
+          siht: "{{ states('sensor.kutte_soovitatav_nihe') | float(0) | round(0) | int }}"
+      - condition: template
+        value_template: >
+          {% set rec = states('sensor.kutte_soovitatav_nihe') %}
+          {% set cur = states('number.space_heating_temperature_control') %}
+          {{ is_state('input_boolean.kutte_hinnajuhtimine', 'on')
+             and is_state('switch.space_heating_climate_control', 'on')
+             and (rec | is_number) and (cur | is_number)
+             and rec | float | round(0) != cur | float | round(0) }}
+      - action: number.set_value
+        target:
+          entity_id: number.space_heating_temperature_control
+        data:
+          value: "{{ siht }}"
+      - wait_template: >
+          {{ is_state('input_boolean.kutte_hinnajuhtimine', 'off')
+             or states('number.space_heating_temperature_control') | float(-99) | round(0) == siht }}
+        timeout: "00:01:00"
+
+  # Turning the control off writes the base even when the Daikin does not show a difference yet:
+  # it may not have reported the last price step. The write repeats until the Daikin reports the
+  # base, for up to 30 min: the unit may be off the LAN, or a price write may land after it.
+  - alias: "Küte: taasta baasnihe"
+    id: khe_heating_base_restore
+    description: "Taastab põrandakütte baasnihke, kui hinnajuhtimine lülitatakse välja või hinnaandmed kaovad."
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.kutte_hinnajuhtimine
+        from: "on"
+        to: "off"
+        id: turned_off
+      - trigger: state
+        entity_id: sensor.kutte_soovitatav_nihe
+        to:
+          - "unavailable"
+          - "unknown"
+        for: "00:15:00"
+        id: missing
+    conditions:
+      - condition: or
+        conditions:
+          - condition: trigger
+            id: turned_off
+          - condition: state
+            entity_id: input_boolean.kutte_hinnajuhtimine
+            state: "on"
+      - condition: template
+        value_template: >
+          {% set base = states('input_number.kutte_baasnihe') %}
+          {% set cur = states('number.space_heating_temperature_control') %}
+          {{ (base | is_number)
+             and base | float > state_attr('input_number.kutte_baasnihe', 'min') | float(-10)
+             and (trigger.id == 'turned_off'
+                  or ((cur | is_number) and base | float | round(0) != cur | float | round(0))) }}
+    actions:
+      - repeat:
+          sequence:
+            - action: number.set_value
+              target:
+                entity_id: number.space_heating_temperature_control
+              data:
+                value: "{{ states('input_number.kutte_baasnihe') | float | round(0) | int }}"
+              continue_on_error: true
+            - delay: "00:00:30"
+          until:
+            - condition: template
+              value_template: >
+                {% set cur = states('number.space_heating_temperature_control') %}
+                {{ repeat.index >= 60
+                   or ((cur | is_number)
+                       and cur | float | round(0) == states('input_number.kutte_baasnihe') | float | round(0))
+                   or (trigger.id == 'turned_off' and is_state('input_boolean.kutte_hinnajuhtimine', 'on'))
+                   or (trigger.id == 'missing' and has_value('sensor.kutte_soovitatav_nihe')) }}
+
+  # With price control off the base is the offset. The first fill of a new helper from the
+  # Daikin is not written back.
+  - alias: "Küte: baasnihe seadmele"
+    id: khe_heating_base_write
+    description: "Kirjutab muudetud baasnihke Daikinile, kui hinnajuhtimine on välja lülitatud."
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: input_number.kutte_baasnihe
+    conditions:
+      - condition: state
+        entity_id: input_boolean.kutte_hinnajuhtimine
+        state: "off"
+      - condition: template
+        value_template: >
+          {% set old = trigger.from_state.state if trigger.from_state else none %}
+          {% set new = trigger.to_state.state if trigger.to_state else none %}
+          {% set cur = states('number.space_heating_temperature_control') %}
+          {% set lo = state_attr('input_number.kutte_baasnihe', 'min') | float(-10) %}
+          {{ (old | is_number) and (new | is_number) and (cur | is_number)
+             and old | float != new | float
+             and not (old | float <= lo and new | float == cur | float) }}
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.space_heating_temperature_control
+        data:
+          value: "{{ states('input_number.kutte_baasnihe') | float | round(0) | int }}"
 
   # Opt-in DHW price control (45-55 C): skips off/performance (Kiirsoojendus) and
   # Daikin's weekly 60 C anti-legionella cycle, and writes only when the target changes.

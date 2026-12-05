@@ -6,12 +6,11 @@ Direction and priorities for the house automation, beyond current state.
 
 - **House automation** — the active work since 2026-09-08 and the only area
   with its own plan: phases, dashboard and the energy work are in the private
-  `khe-meta` repo under `house/`. Space heating and ventilation are
-  read-only today; the pergola package acts (rain closes the roof,
-  evening light), and Phase 6 runs shadow-mode heating recommendations with
-  opt-in DHW price control behind a toggle (`heating_price.yaml`, 45-55 °C,
-  documented in khe-homelab's `SECURITY.md`). The next step that changes
-  space heating is moving the heating-curve offset from shadow mode to writes.
+  `khe-meta` repo under `house/`. Ventilation is read-only today; the
+  pergola package acts (rain closes the roof, evening light), and Phase 6
+  writes the floor heating's curve shift and the boiler target by the
+  electricity price, each behind its own opt-in toggle
+  (`heating_price.yaml`; the bounds are in khe-homelab's `SECURITY.md`).
 - **A shared shopping list** on the family's phones, from Home Assistant's
   own to-do list in the companion app, before any separate app (the homelab
   wishlist pass, 2026-11-27).

@@ -360,12 +360,12 @@ entry(
 entry(dc.HEATING_WATER, "sensor.demo_heating_water", "32.5", "Küttevesi", **TEMP)
 entry(dc.PUMP_OUTDOOR, "sensor.demo_hp_outdoor", "7.1", "Väljas", **TEMP)
 entry(
-    "number.space_heating_temperature_control",
-    "number.demo_curve_offset",
+    dc.SHIFT_BASE,
+    "input_number.demo_curve_base",
     "0",
-    "Kõvera nihe",
-    min=-5,
-    max=5,
+    "Küttevee nihe",
+    min=-10,
+    max=10,
     step=1,
     unit_of_measurement="°C",
 )
@@ -397,7 +397,18 @@ entry(
     reziim="tavaline",
     **TEMP,
 )
-entry(dc.SHADOW_NOTIFY, "input_boolean.demo_shadow_notify", "off", "Varjuplaani teavitused")
+entry(dc.SHADOW_NOTIFY, "input_boolean.demo_shadow_notify", "off", "Kütteplaani teavitused")
+entry(dc.HEAT_AUTO, "input_boolean.demo_heat_auto", "off", "Küte hinna järgi")
+entry(
+    dc.PRICE_STEP,
+    "input_number.demo_price_step",
+    "1",
+    "Hinnasammu suurus",
+    min=1,
+    max=3,
+    step=1,
+    unit_of_measurement="°C",
+)
 entry(dc.DHW_AUTO, "input_boolean.demo_dhw_auto", "off", "Boiler hinna järgi")
 entry(dc.DHW_RULE, "automation.demo_dhw_price_control", "on", "Boiler: hinnajuhtimine")
 
