@@ -16,6 +16,9 @@
 # - within a calendar day at most 4 reduced hours in a row, then 2 that are not, and at
 #   most 8 in all, so a long daytime price plateau does not cool the slab (the count
 #   starts again at midnight);
+# - a day's raises, cheapest hours first, add up to no more than its reductions, counted after
+#   the step-size clamp over the whole day as planned at that hour: a step size, frost or
+#   switch change during the day is not made up for;
 # - below -10 C outdoor a reduction is capped at -1 K;
 # - the tank target never goes under the 45 C legionella floor.
 
@@ -123,7 +126,7 @@ template:
                 {%- set pre_ok = dw.day_best is not none and dw.day_avg <= avg + 0.03 -%}
                 {#- Walk the day's hours applying spread thresholds, frost guard and the reduction limits:
                     4 in a row, then 2 that are not reduced, 8 a day -#}
-                {%- set st = namespace(streak=0, rest=0, cut=0, boost=[], trim=[]) -%}
+                {%- set st = namespace(streak=0, rest=0, cut=0, left=0, raises=[], boost=[], trim=[]) -%}
                 {%- for r in rows -%}
                   {%- set p = r.t -%}
                   {%- set hr = r.s | timestamp_custom('%H', true) | int -%}
@@ -169,8 +172,12 @@ template:
                       {%- set st.rest = [st.rest - 1, 0] | max -%}
                     {%- endif -%}
                   {%- endif -%}
-                  {%- if d > 0 -%}{%- set st.boost = st.boost + [r.s | timestamp_custom('%H', true)] -%}{%- endif -%}
-                  {%- if d < 0 -%}{%- set st.trim = st.trim + [r.s | timestamp_custom('%H', true)] -%}{%- endif -%}
+                  {#- Raises wait: their budget is the day's reductions, the later ones included -#}
+                  {%- if d > 0 -%}{%- set st.raises = st.raises + [{'s': r.s, 'p': p, 'u': [d, reach] | min}] -%}{%- endif -%}
+                  {%- if d < 0 -%}
+                    {%- set st.trim = st.trim + [r.s | timestamp_custom('%H', true)] -%}
+                    {%- set st.left = st.left + ([-d, reach] | min) -%}
+                  {%- endif -%}
                   {#- DHW hourly target: 55 C in cheapest 2 h window and daytime pre-evening window (11-18, if <= avg+3 s),
                       52 C in household draw windows (daily 19-22, weekends 08-12), 45 C on expensive peaks outside them,
                       52 C otherwise (55 C on flat days) -#}
@@ -204,8 +211,17 @@ template:
                     {%- endif -%}
                   {%- endif -%}
                 {%- endfor -%}
+                {%- for h in st.raises | sort(attribute='p') -%}
+                  {%- set take = [h.u, st.left] | min -%}
+                  {%- set st.left = st.left - take -%}
+                  {%- if take > 0 -%}{%- set st.boost = st.boost + [h.s] -%}{%- endif -%}
+                  {%- if h.s == h_now and take < h.u -%}
+                    {%- set out.cur_delta = take -%}
+                    {%- if take == 0 -%}{%- set out.cur_reason = 'eelkütteta (päeva tasakaal)' -%}{%- endif -%}
+                  {%- endif -%}
+                {%- endfor -%}
                 {%- set summary = ('Küte väljas.' if not heating_on else (
-                    ('Eelküte kl ' ~ (st.boost | join(', ')) if st.boost else 'Eelkütet pole') ~
+                    ('Eelküte kl ' ~ (st.boost | sort | map('timestamp_custom', '%H', true) | join(', ')) if st.boost else 'Eelkütet pole') ~
                     '; ' ~
                     ('sääst kl ' ~ (st.trim | join(', ')) if st.trim else 'säästutunde pole') ~ '.'
                   )) -%}
