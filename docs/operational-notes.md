@@ -308,7 +308,7 @@ a restart.
   loading) and `house3d-car-seen:<entity>`. Foto's KTX2 decoder requires a
   `blob:` worker, WebAssembly and `eval` in khe.ee/ha's CSP. Card options
   `lights: glow` and `tufts: false` disable Foto's real lights and lawn tufts
-  on a dashboard.
+  on a dashboard; the full 3D view sets `tufts: false`.
 
 ### Model, placement and privacy
 
