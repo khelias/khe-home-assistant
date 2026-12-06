@@ -1,14 +1,54 @@
 """Tests of the A3 Teler view (ADR-017)."""
 
+import re
+import unicodedata
 import unittest
 
-from helpers import H, HOUSE, MODEL, PEOPLE, cards_of, ids, layout, one_per_band, tiles_of
+from helpers import (
+    H,
+    HOUSE,
+    MODEL,
+    PEOPLE,
+    ROOT,
+    cards_of,
+    ids,
+    layout,
+    links,
+    one_per_band,
+    tiles_of,
+    walk,
+)
 
 import dashboard as D
 
 VIEW = D.build(HOUSE, PEOPLE, MODEL)["views"][0]
 OVERVIEW = D.overview(HOUSE, PEOPLE, MODEL)
 TELER = D.teler(H)
+SETTINGS = next(v for v in OVERVIEW["views"] if v["path"] == D.TV_SETTINGS_PATH)
+PACKAGE = (ROOT / "config/packages/telerisein.yaml").read_text()
+LIGHT_PACKAGE = (ROOT / "config/packages/teleri_valgus.yaml").read_text()
+# every number's default in the rules: the value the rules had before the helpers
+DEFAULTS = {
+    "input_number.telerisein_teler_heledus": 20,
+    "input_number.telerisein_ooheledus": 5,
+    "input_number.telerisein_pimeda_heledus": 30,
+    "input_number.telerisein_tuhi_tuba_min": 30,
+    "input_number.telerisein_ootuli_viide_min": 2,
+    "input_number.telerisein_vaadatud_min": 30,
+    "input_number.telerisein_pult_paus_min": 30,
+    "input_number.telerisein_vaatamise_paus_min": 3,
+}
+
+
+def package_helpers(domain):
+    """The helper ids of one `input_*` block of telerisein.yaml."""
+    block = re.search(rf"^{domain}:\n((?:  .*\n|\n)+)", PACKAGE, re.MULTILINE).group(1)
+    return {f"{domain}.{k}" for k in re.findall(r"^  (\w+):$", block, re.MULTILINE)}
+
+
+def slug(alias):
+    plain = unicodedata.normalize("NFKD", alias.lower()).encode("ascii", "ignore").decode()
+    return "automation." + re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
 
 
 class Teler(unittest.TestCase):
@@ -17,7 +57,7 @@ class Teler(unittest.TestCase):
             layout(TELER),
             [
                 ("F", ["chips-card"]),
-                (1, ["Juhtimine", "tv-card", "Teleri valgus"]),
+                (1, ["Juhtimine", "tv-card", "Teleri valgus", "Seaded"]),
                 (1, ["Täna", "usage-card", "Täna ajas", "usage-card"]),
                 (2, ["Nädal", "days-card"]),
             ],
@@ -116,6 +156,63 @@ class Teler(unittest.TestCase):
         bare = D.teler(D.House({}, []))
         (tv,) = cards_of(bare, "tv-card")
         self.assertEqual(tv["profiles"], [])
+
+
+class TelerSettings(unittest.TestCase):
+    def test_the_teler_view_links_to_the_settings_subview(self):
+        self.assertIn("/lovelace/teleri-valgus-seaded", links(TELER))
+        self.assertEqual(
+            (SETTINGS["title"], SETTINGS["path"], SETTINGS["subview"]),
+            ("Teleri valguse seaded", "teleri-valgus-seaded", True),
+        )
+        self.assertEqual(
+            [s["cards"][0]["heading"] for s in SETTINGS["sections"]],
+            ["Reeglid", "Heledus ja toon", "Aeg"],
+        )
+
+    def test_the_view_names_exactly_the_packages_helpers_and_rules(self):
+        named = {i for i in ids(SETTINGS) if not i.startswith("mdi:")}
+        helpers = set().union(
+            *(package_helpers(d) for d in ("input_number", "input_datetime", "input_select"))
+        )
+        self.assertEqual({e for e in named if not e.startswith("automation.")}, helpers)
+        self.assertEqual(
+            {e for e in named if e.startswith("automation.")}, {e for e, _, _ in D.TV_RULES}
+        )
+        self.assertEqual(set(DEFAULTS), package_helpers("input_number"))
+
+    def test_rule_ids_are_the_aliases_slugs(self):
+        aliases = re.findall(r'alias: "(Telerisein: [^"]+)"', PACKAGE)
+        self.assertEqual([slug(a) for a in aliases], [e for e, _, _ in D.TV_RULES])
+        self.assertEqual(aliases, [a for _, a, _ in D.TV_RULES])
+
+    def test_numbers_are_numeric_inputs_with_a_step(self):
+        for c in walk(SETTINGS):
+            if c.get("entity", "").startswith("input_number."):
+                self.assertEqual(c["features"], [{"type": "numeric-input", "style": "buttons"}])
+
+    def test_every_rule_reads_its_helper_with_the_old_value_as_default(self):
+        for helper, default in DEFAULTS.items():
+            reads = re.findall(rf"states\('{helper}'\) \| int\((\d+)\)", PACKAGE)
+            self.assertTrue(reads, helper)
+            self.assertEqual({int(r) for r in reads}, {default}, helper)
+        # no number is left in a rule: only helpers, defaults and the tone map
+        rules = PACKAGE.split("\ninput_number:", 1)[0]
+        self.assertNotRegex(rules, r"brightness_pct: \d")
+        self.assertNotRegex(rules, r"timedelta\(minutes=\d")
+        self.assertNotRegex(rules, r"<=? \d|>=? \d|\"\d\d:\d\d:\d\d\"")
+
+    def test_the_tone_options_and_kelvins_are_the_lights(self):
+        block = PACKAGE.split("\ninput_select:", 1)[1]
+        options = re.findall(r"^      - (\S+)$", block, re.MULTILINE)
+        self.assertEqual(options, D.TV_TONES)
+        pair = r"\{('Hubane'[^}]*)\}"
+        ours = re.findall(pair, PACKAGE)
+        theirs = re.findall(pair, LIGHT_PACKAGE)
+        self.assertEqual(len(set(ours)), 1)
+        self.assertEqual(set(ours), set(theirs))
+        kelvins = dict(re.findall(r"'(\w+)': (\d+)", ours[0]))
+        self.assertEqual(list(kelvins), D.TV_TONES)
 
 
 if __name__ == "__main__":

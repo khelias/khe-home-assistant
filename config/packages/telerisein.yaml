@@ -3,19 +3,28 @@
 # (telerisein_pult.yaml) and the wall switch stay the hand controls: the wall
 # switch stays on, since with it off HA cannot reach the bulbs.
 #
+# Every number is a helper below, set on the dashboard's "Teleri valguse seaded"
+# view. Each rule reads its helper with a default equal to the value the rules
+# had before the helpers (`| int(20)` and so on), so an unavailable helper acts
+# as before. A new helper holds its minimum until its first value is set, and
+# equal night start and end (both 00:00) is a whole-day window in HA's time
+# condition, so switch the four automations off around a restart (see
+# docs/operational-notes.md, "TV-wall lights").
+#
 # Motion is the alarm system's living-room PIR (paradox.yaml). It does not see
 # someone sitting still, so "empty" also needs the TV to be off. Terms used below:
-#  - night-light level: brightness 20 or less of 255 (5 % sets 13; the group
-#    reports its members' mean, which a lamp that lags a step can lift a little;
-#    the attribute is None when the group is off, and an "on" group with none
-#    yet, while a member resubscribes, counts as bright).
-#  - TV dim: the group off or at 51 or less (the TV rule's 20 %).
-#  - remote hold-off: automation.telerisein_pult last ran over 30 minutes ago, so a
-#    remote "off" or dim is not undone by the next PIR pulse.
-#  - TV not watching: binary_sensor.teleri_vaatamine off for 3 minutes. It reads
-#    off between apps and for a voice search, so only a start after three
-#    minutes off counts as the TV coming on (the sessions sensor's 180 s rule in
-#    google_tv.yaml).
+#  - night-light level: the night brightness in 255-scale plus 7 (5 % sets 13
+#    and the level is 20; the group reports its members' mean, which a lamp that
+#    lags a step can lift a little; the attribute is None when the group is off,
+#    and an "on" group with none yet, while a member resubscribes, counts as
+#    bright).
+#  - TV dim: the group off or at the TV brightness in 255-scale (20 % is 51).
+#  - remote hold-off: automation.telerisein_pult last ran longer ago than the
+#    hold-off, so a remote "off" or dim is not undone by the next PIR pulse.
+#  - TV not watching: binary_sensor.teleri_vaatamine off for the "not watching"
+#    minutes. It reads off between apps and for a voice search, so only a start
+#    after that long off counts as the TV coming on (the sessions sensor's 180 s
+#    rule in google_tv.yaml).
 automation:
   - alias: "Telerisein: teler õhtul"
     id: telerisein_tv_evening
@@ -27,7 +36,9 @@ automation:
         to: "on"
     conditions:
       - condition: template
-        value_template: "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=3) }}"
+        value_template: >-
+          {{ now() - trigger.from_state.last_changed
+             >= timedelta(minutes=(states('input_number.telerisein_vaatamise_paus_min') | int(3))) }}
       - condition: state
         entity_id: sun.sun
         state: below_horizon
@@ -36,15 +47,17 @@ automation:
         target:
           entity_id: light.teleri_valgus
         data:
-          brightness_pct: 20
-          color_temp_kelvin: 2202
+          brightness_pct: "{{ states('input_number.telerisein_teler_heledus') | int(20) }}"
+          color_temp_kelvin: &tone_kelvin >-
+            {% set tones = {'Hubane': 2202, 'Soe': 2700, 'Valge': 4000, 'Külm': 6500} %}
+            {{ tones.get(states('input_select.telerisein_toon'), 2202) }}
 
-  # The night light stays until two minutes after the last motion, and goes off
+  # The night light stays until the set minutes after the last motion, and goes off
   # only if nobody has changed it since: a remote-raised light is left alone.
   # "TV off" is the streamer going off from a real state, not the watching sensor,
   # which also reads off on the home screen. It also goes off by itself in the
   # small hours with nobody there (idle sleep), so it counts only when the TV was
-  # watched in the last 30 minutes.
+  # watched in the set minutes before.
   - alias: "Telerisein: öötuli"
     id: telerisein_night_light
     mode: restart
@@ -61,8 +74,8 @@ automation:
         id: liikumine
     conditions:
       - condition: time
-        after: "23:00:00"
-        before: "06:30:00"
+        after: input_datetime.telerisein_oo_algus
+        before: input_datetime.telerisein_oo_lopp
       - condition: or
         conditions:
           - condition: and
@@ -72,27 +85,37 @@ automation:
               - condition: template
                 value_template: >-
                   {{ is_state('binary_sensor.teleri_vaatamine', 'on')
-                     or now() - states.binary_sensor.teleri_vaatamine.last_changed < timedelta(minutes=30) }}
+                     or now() - states.binary_sensor.teleri_vaatamine.last_changed
+                        < timedelta(minutes=(states('input_number.telerisein_vaadatud_min') | int(30))) }}
               - condition: template
                 value_template: >-
                   {{ is_state('light.teleri_valgus', 'off')
-                     or state_attr('light.teleri_valgus', 'brightness') | int(255) <= 51 }}
+                     or state_attr('light.teleri_valgus', 'brightness') | int(255)
+                        <= (states('input_number.telerisein_teler_heledus') | int(20) * 255 / 100) | round | int }}
           - condition: and
             conditions:
               - condition: trigger
                 id: liikumine
-              - condition: state
+              - &not_watching
+                condition: state
                 entity_id: binary_sensor.teleri_vaatamine
                 state: "off"
-                for: "00:03:00"
+                for:
+                  minutes: "{{ states('input_number.telerisein_vaatamise_paus_min') | int(3) }}"
               - condition: template
                 value_template: &remote_holdoff >-
                   {% set t = state_attr('automation.telerisein_pult', 'last_triggered') %}
-                  {{ t is none or now() - t > timedelta(minutes=30) }}
-              - condition: template
-                value_template: &off_or_night_level >-
-                  {{ is_state('light.teleri_valgus', 'off')
-                     or state_attr('light.teleri_valgus', 'brightness') | int(255) <= 20 }}
+                  {{ t is none or now() - t > timedelta(minutes=(states('input_number.telerisein_pult_paus_min') | int(30))) }}
+              - &off_or_night_level
+                condition: or
+                conditions:
+                  - condition: state
+                    entity_id: light.teleri_valgus
+                    state: "off"
+                  - condition: template
+                    value_template: &at_night_level >-
+                      {{ state_attr('light.teleri_valgus', 'brightness') | int(255)
+                         <= (states('input_number.telerisein_ooheledus') | int(5) * 255 / 100) | round | int + 7 }}
     actions:
       - variables:
           started: "{{ now() }}"
@@ -100,17 +123,21 @@ automation:
         target:
           entity_id: light.teleri_valgus
         data:
-          brightness_pct: 5
-          color_temp_kelvin: 2202
+          brightness_pct: "{{ states('input_number.telerisein_ooheledus') | int(5) }}"
+          color_temp_kelvin: *tone_kelvin
       # "Not on", so a sensor that drops out does not hold the light on.
       - wait_template: "{{ not is_state('binary_sensor.elutuba_liikumine', 'on') }}"
-      - delay: "00:02:00"
+      - delay:
+          minutes: "{{ states('input_number.telerisein_ootuli_viide_min') | int(2) }}"
+      - condition: state
+        entity_id: light.teleri_valgus
+        state: "on"
+      - condition: template
+        value_template: *at_night_level
       - condition: template
         value_template: >-
           {% set t = state_attr('automation.telerisein_pult', 'last_triggered') %}
-          {{ is_state('light.teleri_valgus', 'on')
-             and state_attr('light.teleri_valgus', 'brightness') | int(255) <= 20
-             and (t is none or t < started | as_datetime) }}
+          {{ t is none or t < started | as_datetime }}
       - action: light.turn_off
         target:
           entity_id: light.teleri_valgus
@@ -129,23 +156,19 @@ automation:
         entity_id: sun.sun
         state: below_horizon
       - condition: time
-        after: "06:30:00"
-        before: "23:00:00"
-      - condition: state
-        entity_id: binary_sensor.teleri_vaatamine
-        state: "off"
-        for: "00:03:00"
+        after: input_datetime.telerisein_oo_lopp
+        before: input_datetime.telerisein_oo_algus
+      - *not_watching
       - condition: template
         value_template: *remote_holdoff
-      - condition: template
-        value_template: *off_or_night_level
+      - *off_or_night_level
     actions:
       - action: light.turn_on
         target:
           entity_id: light.teleri_valgus
         data:
-          brightness_pct: 30
-          color_temp_kelvin: 2202
+          brightness_pct: "{{ states('input_number.telerisein_pimeda_heledus') | int(30) }}"
+          color_temp_kelvin: *tone_kelvin
 
   # The start and the 10-minute tick catch what a restart or reload drops: the
   # "for" timers, and a night light whose run was killed before its turn-off.
@@ -157,12 +180,13 @@ automation:
         entity_id: binary_sensor.elutuba_liikumine
         to: "off"
         not_from: [unknown, unavailable]
-        for: "00:30:00"
+        for: &empty_for
+          minutes: "{{ states('input_number.telerisein_tuhi_tuba_min') | int(30) }}"
       - trigger: state
         entity_id: binary_sensor.teleri_vaatamine
         to: "off"
         not_from: [unknown, unavailable]
-        for: "00:30:00"
+        for: *empty_for
       - trigger: homeassistant
         event: start
       - trigger: time_pattern
@@ -171,11 +195,11 @@ automation:
       - condition: state
         entity_id: binary_sensor.elutuba_liikumine
         state: "off"
-        for: "00:30:00"
+        for: *empty_for
       - condition: state
         entity_id: binary_sensor.teleri_vaatamine
         state: "off"
-        for: "00:30:00"
+        for: *empty_for
       - condition: state
         entity_id: light.teleri_valgus
         state: "on"
@@ -185,3 +209,97 @@ automation:
       - action: light.turn_off
         target:
           entity_id: light.teleri_valgus
+
+# The numbers of the four rules above. They come up at their minimum, so the
+# first values are set through the API (`initial:` would overwrite the
+# household's choice at every restart); the rules' defaults are the values
+# below.
+input_number:
+  telerisein_teler_heledus:
+    name: "Teleri valgus: teleri heledus"
+    icon: mdi:brightness-percent
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: box
+  telerisein_ooheledus:
+    name: "Teleri valgus: öötule heledus"
+    icon: mdi:brightness-percent
+    min: 1
+    max: 20
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+  telerisein_pimeda_heledus:
+    name: "Teleri valgus: pimeda heledus"
+    icon: mdi:brightness-percent
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: box
+  telerisein_tuhi_tuba_min:
+    name: "Teleri valgus: tühja toa aeg"
+    icon: mdi:timer-outline
+    min: 5
+    max: 240
+    step: 5
+    unit_of_measurement: min
+    mode: box
+  telerisein_ootuli_viide_min:
+    name: "Teleri valgus: öötule kustumine"
+    icon: mdi:timer-outline
+    min: 1
+    max: 30
+    step: 1
+    unit_of_measurement: min
+    mode: box
+  telerisein_vaadatud_min:
+    name: "Teleri valgus: teler oli hiljuti sees"
+    icon: mdi:timer-outline
+    min: 5
+    max: 240
+    step: 5
+    unit_of_measurement: min
+    mode: box
+  telerisein_pult_paus_min:
+    name: "Teleri valgus: pulti austatakse"
+    icon: mdi:remote
+    min: 0
+    max: 240
+    step: 5
+    unit_of_measurement: min
+    mode: box
+  telerisein_vaatamise_paus_min:
+    name: "Teleri valgus: ei vaata nii kaua"
+    icon: mdi:timer-outline
+    min: 1
+    max: 30
+    step: 1
+    unit_of_measurement: min
+    mode: box
+
+input_datetime:
+  telerisein_oo_algus:
+    name: "Teleri valgus: öö algab"
+    icon: mdi:weather-night
+    has_date: false
+    has_time: true
+  telerisein_oo_lopp:
+    name: "Teleri valgus: öö lõpeb"
+    icon: mdi:weather-sunset-up
+    has_date: false
+    has_time: true
+
+# The light's own four tones, as select.teleri_valguse_toon has them
+# (teleri_valgus.yaml; a test ties the two); the first is the default.
+input_select:
+  telerisein_toon:
+    name: "Teleri valgus: toon"
+    icon: mdi:palette
+    options:
+      - Hubane
+      - Soe
+      - Valge
+      - Külm

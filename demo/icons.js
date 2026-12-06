@@ -161,6 +161,7 @@ export function entityIcon(entity, st) {
     case 'alarm_control_panel': return ALARM[s] || 'shield-home';
     case 'button': return 'button-pointer';
     case 'script': return 'pulse';
+    case 'automation': return 'robot';
     default: return GENERIC;
   }
 }
