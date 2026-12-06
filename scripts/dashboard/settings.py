@@ -1,4 +1,4 @@
-"""Remaining stock-card views still in the Overview: Süsteem, the four settings subviews and 3D."""
+"""Remaining stock-card views still in the Overview: Süsteem, the five settings subviews and 3D."""
 
 from . import entities as E
 from .primitives import (
@@ -181,6 +181,73 @@ pergola_seaded = {
                         ),
                     ],
                 },
+            ],
+        ),
+    ],
+}
+
+
+def _number(entity, name, vertical=True):
+    """A numeric tile; a long name goes full width, beside its icon."""
+    return stock_tile(
+        entity,
+        name,
+        vertical=vertical,
+        hide_state=True,
+        features=[{"type": "numeric-input", "style": "buttons"}],
+        **({} if vertical else {"grid_options": {"columns": "full"}}),
+    )
+
+
+def _stack(*cards):
+    return {"type": "horizontal-stack", "cards": list(cards)}
+
+
+def _pairs(cards):
+    return [_stack(*cards[i : i + 2]) for i in range(0, len(cards), 2)]
+
+
+telerisein_seaded = {
+    "title": "Teleri valguse seaded",
+    "path": E.TV_SETTINGS_PATH,
+    "icon": "mdi:tune",
+    "type": "sections",
+    "subview": True,
+    "max_columns": 2,
+    "sections": [
+        stock_section(
+            "Reeglid",
+            [stock_tile(e, n, grid_options={"columns": "full"}) for e, _, n in E.TV_RULES],
+        ),
+        stock_section(
+            "Heledus ja toon",
+            [
+                *_pairs(
+                    [
+                        *[_number(e, n) for e, n in E.TV_BRIGHTNESS],
+                        stock_tile(
+                            E.TV_RULE_TONE,
+                            "Toon",
+                            vertical=True,
+                            hide_state=True,
+                            features=[{"type": "select-options"}],
+                        ),
+                    ]
+                ),
+            ],
+        ),
+        stock_section(
+            "Aeg",
+            [
+                _stack(
+                    stock_tile(E.TV_NIGHT_START, "Öö algab", vertical=True),
+                    stock_tile(E.TV_NIGHT_END, "Öö lõpeb", vertical=True),
+                ),
+                _number(E.TV_NIGHT_LIGHT_OFF, "Öötuli kustub liikumise järel", vertical=False),
+                _number(E.TV_WATCHED, "Öötuli teleri kustudes, kui oli sees", vertical=False),
+                _number(E.TV_EMPTY_ROOM, "Tühjas toas kustub tuli", vertical=False),
+                _number(E.TV_NOT_WATCHING, "Teler loetakse väljas pärast", vertical=False),
+                _number(E.TV_REMOTE_HOLDOFF, "Pulti austatakse nii kaua", vertical=False),
             ],
         ),
     ],

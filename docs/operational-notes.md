@@ -160,7 +160,27 @@ HA cannot reach the bulbs.
 `config/packages/telerisein.yaml` drives the same group from the TV, motion and
 the clock (four automations, each can be switched off on its own; their
 entities take the alias, `automation.telerisein_teler_ohtul`, `_ootuli`,
-`_pimedas` and `_tuhi_tuba`, and the ids below are the YAML `id:`):
+`_pimedas` and `_tuhi_tuba`, and the ids below are the YAML `id:`). The numbers
+below are the defaults; every one is a helper in the same package, set on the
+dashboard's "Teleri valguse seaded" view (Teler, the "Seaded" row; no
+deploy needed): brightness of the TV rule (20 %), the night light (5 %) and
+the dark rule (30 %), one tone for all (Hubane), the night's start and end
+(23.00 and 6.30), the empty room (30 minutes), the night light's turn-off after
+the last motion (2), "TV watched lately" (30), the remote hold-off (30) and
+"not watching" (3). A rule reads its helper with the default as a fallback
+(`| int(20)`), so an unavailable helper acts as before; a new one holds its
+minimum until its first value is set, so the automations stay off until then.
+A changed number applies to the next run (the `for:` of an armed timer keeps the
+value it was armed with). The thresholds follow the brightnesses: the
+night-light level is the night brightness in 255-scale plus 7 (5 % gives 20),
+"TV dim" is the TV brightness in 255-scale (20 % gives 51). Nothing keeps the
+night light dimmer than the TV light: set above it (night 20 % gives 58, over
+51), a TV-lit light counts as a night light, so keep the night % below the TV %.
+The one tone is the night light's too (Külm makes it cold white). The helpers
+are YAML platforms, so adding or renaming one needs an HA restart; they come up
+at their minimum, the night window as 00:00 to 00:00, which HA's time condition
+reads as the whole day (the night and dark rules would both pass), so set their
+values through the API and switch the four automations off around the restart.
 
 - **TV on after sunset** (`telerisein_tv_evening`): warm, 20 %. "On" is
   `binary_sensor.teleri_vaatamine` after at least 3 minutes off, since it also

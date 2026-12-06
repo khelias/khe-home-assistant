@@ -46,6 +46,7 @@ class Overview(unittest.TestCase):
                 "komfovent-seaded",
                 "soojuspump-seaded",
                 "pergola-seaded",
+                "teleri-valgus-seaded",
                 "kaamerad-seaded",
                 "kaamera-cam_one",
                 "kaamera-cam_two",

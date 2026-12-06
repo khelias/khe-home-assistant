@@ -49,6 +49,32 @@ TONES = ["Soe", "Valge"]
 TV_LIGHT = "light.teleri_valgus"
 TV_TONE = "select.teleri_valguse_toon"
 TV_TONES = ["Hubane", "Soe", "Valge", "Külm"]
+# the four TV-wall rules (telerisein.yaml): entity, alias, the settings view's name
+TV_RULES = [
+    (
+        "automation.telerisein_teler_ohtul",
+        "Telerisein: teler õhtul",
+        "Teleri käivitudes tuli sisse",
+    ),
+    ("automation.telerisein_ootuli", "Telerisein: öötuli", "Öösel liikudes öötuli"),
+    ("automation.telerisein_pimedas", "Telerisein: pimedas", "Pimedas liikudes tuli sisse"),
+    ("automation.telerisein_tuhi_tuba", "Telerisein: tühi tuba", "Tühjas toas tuli kustub"),
+]
+# their numbers, helpers in telerisein.yaml: entity and the settings view's name
+TV_BRIGHTNESS = [
+    ("input_number.telerisein_teler_heledus", "Teleri käivitudes"),
+    ("input_number.telerisein_ooheledus", "Öösel liikudes"),
+    ("input_number.telerisein_pimeda_heledus", "Pimedas liikudes"),
+]
+TV_RULE_TONE = "input_select.telerisein_toon"
+TV_NIGHT_START = "input_datetime.telerisein_oo_algus"
+TV_NIGHT_END = "input_datetime.telerisein_oo_lopp"
+TV_NIGHT_LIGHT_OFF = "input_number.telerisein_ootuli_viide_min"
+TV_WATCHED = "input_number.telerisein_vaadatud_min"
+TV_EMPTY_ROOM = "input_number.telerisein_tuhi_tuba_min"
+TV_NOT_WATCHING = "input_number.telerisein_vaatamise_paus_min"
+TV_REMOTE_HOLDOFF = "input_number.telerisein_pult_paus_min"
+TV_SETTINGS_PATH = "teleri-valgus-seaded"
 WEATHER = "weather.forecast_kodu"
 RAIN_RULE = "automation.pergola_vihm_sulgeb_katuse"
 SUNSET_RULE = "automation.pergola_valgustus_loojangul"

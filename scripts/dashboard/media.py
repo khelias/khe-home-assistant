@@ -1,7 +1,16 @@
 """Teler view in A3's look (ADR-007, ADR-017)."""
 
 from . import entities as E
-from .primitives import BACKGROUND, COLUMNS, band, card, heading, section, tv_light_tile
+from .primitives import (
+    BACKGROUND,
+    COLUMNS,
+    band,
+    card,
+    heading,
+    section,
+    settings_row,
+    tv_light_tile,
+)
 
 
 def _profile_action(i, name):
@@ -73,6 +82,11 @@ def teler(h):
                         grid_options={"columns": "full"},
                     ),
                     tv_light_tile(),
+                    settings_row(
+                        E.TV_RULES[0][0],
+                        "Heledus, ajad ja reeglid",
+                        f"/lovelace/{E.TV_SETTINGS_PATH}",
+                    ),
                 ]
             ),
             section(

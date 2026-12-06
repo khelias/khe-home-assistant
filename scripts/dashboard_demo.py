@@ -336,6 +336,61 @@ entry(
 entry(dc.RAIN_RULE, "automation.demo_rain_closes_roof", "on", "Pergola: vihm sulgeb katuse")
 entry(dc.SUNSET_RULE, "automation.demo_lights_at_sunset", "on", "Pergola: valgustus loojangul")
 
+# the TV-wall rules and their numbers, as telerisein.yaml has them
+for _i, (_real, _alias, _) in enumerate(dc.TV_RULES):
+    entry(_real, f"automation.demo_tv_rule_{_i}", "on", _alias)
+for _i, ((_real, _name), _state) in enumerate(
+    zip(dc.TV_BRIGHTNESS, ("20", "5", "30"), strict=True)
+):
+    entry(
+        _real,
+        f"input_number.demo_tv_level_{_i}",
+        _state,
+        _name,
+        min=1 if _i == 1 else 5,
+        max=20 if _i == 1 else 100,
+        step=1 if _i == 1 else 5,
+        unit_of_measurement="%",
+    )
+entry(
+    dc.TV_RULE_TONE, "input_select.demo_tv_rule_tone", dc.TV_TONES[0], "Toon", options=dc.TV_TONES
+)
+entry(
+    dc.TV_NIGHT_START,
+    "input_datetime.demo_tv_night_start",
+    "23:00:00",
+    "Öö algab",
+    has_date=False,
+    has_time=True,
+)
+entry(
+    dc.TV_NIGHT_END,
+    "input_datetime.demo_tv_night_end",
+    "06:30:00",
+    "Öö lõpeb",
+    has_date=False,
+    has_time=True,
+)
+for _i, (_real, _name, _state, _max, _step) in enumerate(
+    (
+        (dc.TV_NIGHT_LIGHT_OFF, "Öötuli kustub liikumise järel", "2", 30, 1),
+        (dc.TV_WATCHED, "Öötuli teleri kustudes, kui oli sees", "30", 240, 5),
+        (dc.TV_EMPTY_ROOM, "Tühjas toas kustub tuli", "30", 240, 5),
+        (dc.TV_NOT_WATCHING, "Teler loetakse väljas pärast", "3", 30, 1),
+        (dc.TV_REMOTE_HOLDOFF, "Pulti austatakse nii kaua", "30", 240, 5),
+    )
+):
+    entry(
+        _real,
+        f"input_number.demo_tv_minutes_{_i}",
+        _state,
+        _name,
+        min=0 if _real == dc.TV_REMOTE_HOLDOFF else _step,
+        max=_max,
+        step=_step,
+        unit_of_measurement="min",
+    )
+
 # heat pump and hot water: the boiler is the fixture's
 entry(
     dc.DHW,

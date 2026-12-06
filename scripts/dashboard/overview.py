@@ -15,6 +15,7 @@ from .settings import (
     pergola_seaded,
     soojuspump_seaded,
     susteem,
+    telerisein_seaded,
 )
 
 
@@ -38,6 +39,7 @@ def overview(house, people, model, pictures=None):
         komfovent_seaded,
         soojuspump_seaded,
         pergola_seaded,
+        telerisein_seaded,
         kaamerad_seaded(h),
         *[cam_view(h, s, n, cam_pos) for s, n in h.cams],
         *([house3d_view(h, model)] if model is not None else []),
