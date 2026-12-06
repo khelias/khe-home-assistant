@@ -137,6 +137,8 @@ test('card: featureText gives the facts, the date in Estonian, and the PV line b
   assert.deepEqual(none.facts, []);
   assert.equal(none.empty, 'Numbreid pole veel lisatud.');
   assert.equal(card.featureText(tub, undefined, null).sub, 'Plaan');
+  assert.equal(card.featureText({ ...tub, as_of: '2026-12-06' }, '2026-10-14', null).sub, 'Plaan · hinnang 6. detsember 2026', 'an item\'s own date wins');
+  assert.equal(card.featureText({ ...tub, as_of: '2026-12-06' }, '2026-10-14', null, 'en').sub, 'Plan · estimate of 6 December 2026');
   const day = new Date(2026, 5, 21, 13, 0), night = new Date(2026, 5, 21, 23, 45);
   assert.equal(card.featureText(pv, null, { kw: 4.236, alt: 54, time: day, live: true }).pv, 'Praegu selge taevaga kuni 4,2 kW');
   assert.equal(card.featureText(pv, null, { kw: 4.236, alt: 54, time: day, live: false }).pv, '21. juuni kell 13:00 selge taevaga kuni 4,2 kW');

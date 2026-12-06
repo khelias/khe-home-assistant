@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 87;
+const HOUSE3D_VERSION = 88;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -283,11 +283,11 @@ const hourText = q => `${pad(Math.floor(q / 4))}:${pad((q % 4) * 15)}`;
 const dayDate = n => new Date(yearStart().getFullYear(), 0, 1 + n);
 
 // featureText(item, asOf, pv, lang) -> the future item's sheet: { title, sub, facts, empty, pv }.
-// asOf is the future block's 'YYYY-MM-DD'; pv is null (the line is left out) or { kw, alt, time,
+// asOf is the future block's 'YYYY-MM-DD', which an item's own as_of overrides; pv is null (the line is left out) or { kw, alt, time,
 // live }, the clear-sky estimate at the sun's time, live when that is now rather than a slider's.
 export function featureText(item, asOf, pv, lang = 'et') {
   const t = textFor(lang), { nf1, dayFmt, dateFmt } = formatsFor(lang);
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(asOf || '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(item.as_of || asOf || '');
   const sub = m ? t.planAsOf(dateFmt.format(new Date(+m[1], +m[2] - 1, +m[3]))) : t.plan;
   const facts = Array.isArray(item.facts) ? item.facts : [];
   let line = null;
