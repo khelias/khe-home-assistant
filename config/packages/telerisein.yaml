@@ -1,0 +1,187 @@
+# Automations for the TV-wall light group (light.teleri_valgus, teleri_valgus.yaml)
+# from the TV, the living-room motion sensor and the clock. The remote
+# (telerisein_pult.yaml) and the wall switch stay the hand controls: the wall
+# switch stays on, since with it off HA cannot reach the bulbs.
+#
+# Motion is the alarm system's living-room PIR (paradox.yaml). It does not see
+# someone sitting still, so "empty" also needs the TV to be off. Terms used below:
+#  - night-light level: brightness 20 or less of 255 (5 % sets 13; the group
+#    reports its members' mean, which a lamp that lags a step can lift a little;
+#    the attribute is None when the group is off, and an "on" group with none
+#    yet, while a member resubscribes, counts as bright).
+#  - TV dim: the group off or at 51 or less (the TV rule's 20 %).
+#  - remote hold-off: automation.telerisein_pult last ran over 30 minutes ago, so a
+#    remote "off" or dim is not undone by the next PIR pulse.
+#  - TV not watching: binary_sensor.teleri_vaatamine off for 3 minutes. It reads
+#    off between apps and for a voice search, so only a start after three
+#    minutes off counts as the TV coming on (the sessions sensor's 180 s rule in
+#    google_tv.yaml).
+automation:
+  - alias: "Telerisein: teler õhtul"
+    id: telerisein_tv_evening
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.teleri_vaatamine
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: template
+        value_template: "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=3) }}"
+      - condition: state
+        entity_id: sun.sun
+        state: below_horizon
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.teleri_valgus
+        data:
+          brightness_pct: 20
+          color_temp_kelvin: 2202
+
+  # The night light stays until two minutes after the last motion, and goes off
+  # only if nobody has changed it since: a remote-raised light is left alone.
+  # "TV off" is the streamer going off from a real state, not the watching sensor,
+  # which also reads off on the home screen. It also goes off by itself in the
+  # small hours with nobody there (idle sleep), so it counts only when the TV was
+  # watched in the last 30 minutes.
+  - alias: "Telerisein: öötuli"
+    id: telerisein_night_light
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: media_player.google_tv_streamer
+        to: "off"
+        not_from: [unknown, unavailable]
+        id: teler_valja
+      - trigger: state
+        entity_id: binary_sensor.elutuba_liikumine
+        from: "off"
+        to: "on"
+        id: liikumine
+    conditions:
+      - condition: time
+        after: "23:00:00"
+        before: "06:30:00"
+      - condition: or
+        conditions:
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: teler_valja
+              - condition: template
+                value_template: >-
+                  {{ is_state('binary_sensor.teleri_vaatamine', 'on')
+                     or now() - states.binary_sensor.teleri_vaatamine.last_changed < timedelta(minutes=30) }}
+              - condition: template
+                value_template: >-
+                  {{ is_state('light.teleri_valgus', 'off')
+                     or state_attr('light.teleri_valgus', 'brightness') | int(255) <= 51 }}
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: liikumine
+              - condition: state
+                entity_id: binary_sensor.teleri_vaatamine
+                state: "off"
+                for: "00:03:00"
+              - condition: template
+                value_template: &remote_holdoff >-
+                  {% set t = state_attr('automation.telerisein_pult', 'last_triggered') %}
+                  {{ t is none or now() - t > timedelta(minutes=30) }}
+              - condition: template
+                value_template: &off_or_night_level >-
+                  {{ is_state('light.teleri_valgus', 'off')
+                     or state_attr('light.teleri_valgus', 'brightness') | int(255) <= 20 }}
+    actions:
+      - variables:
+          started: "{{ now() }}"
+      - action: light.turn_on
+        target:
+          entity_id: light.teleri_valgus
+        data:
+          brightness_pct: 5
+          color_temp_kelvin: 2202
+      # "Not on", so a sensor that drops out does not hold the light on.
+      - wait_template: "{{ not is_state('binary_sensor.elutuba_liikumine', 'on') }}"
+      - delay: "00:02:00"
+      - condition: template
+        value_template: >-
+          {% set t = state_attr('automation.telerisein_pult', 'last_triggered') %}
+          {{ is_state('light.teleri_valgus', 'on')
+             and state_attr('light.teleri_valgus', 'brightness') | int(255) <= 20
+             and (t is none or t < started | as_datetime) }}
+      - action: light.turn_off
+        target:
+          entity_id: light.teleri_valgus
+
+  # Evenings, and winter mornings until sunrise: outside the night window.
+  - alias: "Telerisein: pimedas"
+    id: telerisein_dark
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.elutuba_liikumine
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: sun.sun
+        state: below_horizon
+      - condition: time
+        after: "06:30:00"
+        before: "23:00:00"
+      - condition: state
+        entity_id: binary_sensor.teleri_vaatamine
+        state: "off"
+        for: "00:03:00"
+      - condition: template
+        value_template: *remote_holdoff
+      - condition: template
+        value_template: *off_or_night_level
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.teleri_valgus
+        data:
+          brightness_pct: 30
+          color_temp_kelvin: 2202
+
+  # The start and the 10-minute tick catch what a restart or reload drops: the
+  # "for" timers, and a night light whose run was killed before its turn-off.
+  - alias: "Telerisein: tühi tuba"
+    id: telerisein_empty_room
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.elutuba_liikumine
+        to: "off"
+        not_from: [unknown, unavailable]
+        for: "00:30:00"
+      - trigger: state
+        entity_id: binary_sensor.teleri_vaatamine
+        to: "off"
+        not_from: [unknown, unavailable]
+        for: "00:30:00"
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/10"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.elutuba_liikumine
+        state: "off"
+        for: "00:30:00"
+      - condition: state
+        entity_id: binary_sensor.teleri_vaatamine
+        state: "off"
+        for: "00:30:00"
+      - condition: state
+        entity_id: light.teleri_valgus
+        state: "on"
+      - condition: template
+        value_template: *remote_holdoff
+    actions:
+      - action: light.turn_off
+        target:
+          entity_id: light.teleri_valgus
