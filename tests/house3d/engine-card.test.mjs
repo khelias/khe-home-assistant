@@ -807,3 +807,9 @@ test('card: the tablet hero goes home two minutes after the last touch, not befo
   t.mock.timers.tick(card.HOME_AFTER);
   assert.equal(other.view.resets, 0, 'only the hero with pictures');
 });
+
+test('card: yardLook passes lights and tufts to the engine, real lights and tufts by default', () => {
+  assert.deepEqual(card.yardLook({}), { lights: 'real', tufts: true });
+  assert.deepEqual(card.yardLook({ lights: 'glow', tufts: false }), { lights: 'glow', tufts: false });
+  assert.deepEqual(card.yardLook({ lights: 'other', tufts: 0 }), { lights: 'real', tufts: true }, 'only false and glow turn them off');
+});

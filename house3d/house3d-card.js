@@ -2,7 +2,7 @@
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 // Bump HOUSE3D_VERSION on every change to this file or the engine, and the same ?v= on the
 // Lovelace resource URL: HA's /local and the phone app cache aggressively.
-const HOUSE3D_VERSION = 88;
+const HOUSE3D_VERSION = 89;
 
 // importRetry(load, urlFor, opts) -> the module load(url) gives, tried `tries` times `delay` ms
 // apart. A failed module URL stays failed in the browser's module map, so each try asks urlFor()
@@ -456,6 +456,11 @@ export function skyOf(st) {
   return CLEAR.includes(s) ? 'clear' : OVERCAST.includes(s) ? 'overcast' : null;
 }
 
+// yardLook(config) -> { lights, tufts }: the card config's `lights` ('real', the default, or 'glow' to
+// keep the yard's lights as glows) and `tufts` (false leaves the lawn's grass tufts out), passed to
+// the engine's mount; both act in Foto's full view only (the hero is the light tier)
+export const yardLook = c => ({ lights: c.lights === 'glow' ? 'glow' : 'real', tufts: c.tufts !== false });
+
 // heroMount(hero, style, layers, season) -> { style, quality?, layers, snowfall, ao }: what the
 // engine mounts with. A hero (a card with `height`, a dashboard's top) is always Foto at its light
 // tier with the live sun; it keeps its layer switches to itself, not in the stored ones of the full
@@ -701,7 +706,7 @@ export class House3dCard extends Base {
     const hero = !!heroSize(config).height;
     const heroChanged = this._config && hero !== this._isHero;
     const overlayChanged = this._config && !!this._config.overlay !== !!config.overlay;
-    const changed = this._config && (heroChanged || overlayChanged || this._config.home_margin !== config.home_margin || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view);
+    const changed = this._config && (heroChanged || overlayChanged || this._config.home_margin !== config.home_margin || this._config.model !== config.model || this._config.language !== config.language || this._config.full_view !== config.full_view || this._config.lights !== config.lights || this._config.tufts !== config.tufts);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -1042,6 +1047,7 @@ export class House3dCard extends Base {
         ao: start.ao,
         style: this._style,
         quality: start.quality,
+        ...yardLook(this._config),
         mode: keep.mode,
         view: keep.view,
         homeMargin: this._config.home_margin,

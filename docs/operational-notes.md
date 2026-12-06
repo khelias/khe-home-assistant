@@ -754,7 +754,11 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   small anthracite fixture that glows warm whenever it is dark, with a halo
   and a pool of light on the ground (at 0.14 m, over the decks and the
   step), all scaled by the night; no real-time light, no shadow. It is a view
-  effect of the dark, not the motion sensors: it follows no HA entity.
+  effect of the dark, not the motion sensors: it follows no HA entity. In the
+  full view (Foto, high tier) the tub, the festoon and the pergola also light
+  their surroundings with a few real lights (at most eight, no shadows); the
+  card's `lights: glow` turns them off and `tufts: false` the lawn's grass
+  tufts, on every device that shows that dashboard.
 - **Indoor lamps:** geometry `fixtures` (khe-house3d ADR-001 point 4, the
   fields in `scripts/house3d_model.py`'s docstring) are wall washers, wall
   spots and pendants that the `fixtures` layer draws in the lit styles; a
@@ -981,13 +985,13 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   see-through box, kind or not. The validator rejects any other kind.
 - **The future (Tulevik):** the optional `future` block of the private layer
   holds things the house does not have yet: rooftop PV, an EV charger, a home
-  battery, a greenhouse, a hot tub and a festoon of bulbs (`kind`), each with
+  battery, a greenhouse, a firewood store (`woodstore`), a hot tub and a festoon of bulbs (`kind`), each with
   a centre `pos`, a quarter-turn `rot`, a `size` where the kind has one and up
   to six `facts` lines written by hand (the PV's from khe-meta's PV
   assessment), dated by `as_of`, or by an item's own `as_of`, which dates its
   sheet. A tub may be an octagon with a deck, slatted screens, a stove and
-  walks with LED strips, drawn with it and opening its sheet; a festoon draws
-  a wire of bulbs that glow at dusk. The `future` layer draws them in the
+  walks with LED strips, drawn with it and opening its sheet, and at night it
+  glows blue from inside; a festoon draws a wire of bulbs that glow at dusk. The `future` layer draws them in the
   house's real materials with shadows (the layer's toggle, off by default,
   and the sheet's "Plaan" mark a plan): the PV panels (1.72 x 1.13 m, the orientation that fits more) on
   their roof's slab 5 cm up, in the lift, so they rise and fade with the
