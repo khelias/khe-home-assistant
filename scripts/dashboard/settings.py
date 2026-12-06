@@ -474,6 +474,8 @@ def house3d_view(h, model):
                 "views": camera_views(h),
                 "stills": camera_stills(h),
                 "weather": E.WEATHER,
+                # grass tufts stay off on the full 3D view to reduce GPU load
+                "tufts": False,
             }
         ],
     }

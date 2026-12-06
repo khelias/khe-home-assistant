@@ -68,6 +68,7 @@ class Overview(unittest.TestCase):
         config = D.overview({}, [], fixture_model())
         self.assertEqual(paths(config)[-1], "maja-3d")
         self.assertEqual(config["views"][-1]["cards"][0]["type"], "custom:house3d-card")
+        self.assertIs(config["views"][-1]["cards"][0]["tufts"], False)
 
     def test_a_camera_tap_in_the_3d_card_opens_its_own_subview(self):
         house = {"cams": [["test_a", "A"], ["test_b", "B"]]}

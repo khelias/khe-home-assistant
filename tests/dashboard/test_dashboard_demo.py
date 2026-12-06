@@ -129,7 +129,12 @@ class DemoConfig(unittest.TestCase):
             heroes(CONFIG),
             [
                 *({**c, "views": DEMO_CAMERAS, "stills": DEMO_STILLS} for c in HEROES),
-                {"type": "custom:house3d-card", "views": DEMO_CAMERAS, "stills": DEMO_STILLS},
+                {
+                    "type": "custom:house3d-card",
+                    "views": DEMO_CAMERAS,
+                    "stills": DEMO_STILLS,
+                    "tufts": False,
+                },
             ],
         )
 
@@ -280,6 +285,7 @@ class DemoEnglish(unittest.TestCase):
                     "type": "custom:house3d-card",
                     "views": DEMO_CAMERAS,
                     "stills": DEMO_STILLS,
+                    "tufts": False,
                     "language": "en",
                 },
             ],

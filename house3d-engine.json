@@ -1,6 +1,6 @@
 {
  "repo": "khelias/khe-house3d",
- "commit": "1a16ce4d32343edcae4c650610badf2e6ed74a2a",
+ "commit": "594a3c35b998f01752304d3051f356aa7784154d",
  "include": [
   "house3d/",
   "scripts/house3d_model.py",
@@ -65,7 +65,7 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d.js": "4643009fe3a5f41d67bac163fa6da83166890faaeaab9c698ece54c9feb474b5",
+  "house3d/house3d.js": "ae99cd8d477c0c554fb3cbb08a38742a9120f9359f14dc0854d5b570c1944081",
   "house3d/place.html": "1c46c2f487dde486538dab34af5c979756453aba15006bee9008414fe1b9289e",
   "house3d/scene/bake.js": "e50ea03badc26fbdc3a0d34cda510de554e5c3c761423ad8e671c2517796fe7b",
   "house3d/scene/kit.js": "87484f96c9d26c616344ace32afff59eaae918439aae4a64e320e7fdcb6adce0",
@@ -122,7 +122,7 @@
   "scripts/house3d-copy.sh": "3d13d1ebd431168e7cae3c41a1d688459fb4955f363f430eaa3de463e2cd0aa0",
   "scripts/house3d_model.py": "ea758524d0de995939da83b56c86cd4e73bb75393693786ff3f33565c78b47f6",
   "scripts/house3d_viewer.py": "1922ff08fc99e5c2848c773cbc7cb2867e3c9459014433fababdd32c06367710",
-  "tests/house3d/engine-harness.mjs": "e032667eed09b8f584ae3d12858a3b537b49698b2fa5399cd59b877734efaee6",
+  "tests/house3d/engine-harness.mjs": "dbbc57494187314188e5f0ae0aab21e5c767319c69fba4ad2654bd732e87f1b9",
   "tests/house3d/fixture-demo.md": "e5ae752a8cf2146dcf74a096a4f7b871535a256f01f9f363396f0f085d347d66",
   "tests/house3d/fixture-model.md": "cf417ea4549ba3fd0eb2f87697090a9057696425fc01dc356c21b7e14160c316"
  }
