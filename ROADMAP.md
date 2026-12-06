@@ -7,7 +7,8 @@ Direction and priorities for the house automation, beyond current state.
 - **House automation** — the active work since 2026-09-08 and the only area
   with its own plan: phases, dashboard and the energy work are in the private
   `khe-meta` repo under `house/`. Ventilation is read-only today; the
-  pergola package acts (rain closes the roof, evening light), and Phase 6
+  pergola package acts (rain closes the roof, evening light), the TV-wall
+  lights act on the TV, motion and the clock, and Phase 6
   writes the floor heating's curve shift and the boiler target by the
   electricity price, each behind its own opt-in toggle
   (`heating_price.yaml`; the bounds are in khe-homelab's `SECURITY.md`).

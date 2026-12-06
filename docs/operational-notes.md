@@ -149,12 +149,42 @@ next day. `monthCounterHours` (`cards/parts/core.js`) removes spikes with a
 5-point median (except across the month reset) and drops the newest two
 unconfirmed rows; finished months read Daikin's own month attribute.
 
-### TV-wall remote
+### TV-wall lights
 
 `config/packages/telerisein_pult.yaml` maps the Matter remote's two buttons to
 the TV-wall bulbs (`light.teleri_valgus`, `select.teleri_valguse_toon`).
 Whether button presses arrive reliably in time is not yet proven; late-press
-behaviour is documented in the package.
+behaviour is documented in the package. The wall switch stays on: with it off
+HA cannot reach the bulbs.
+
+`config/packages/telerisein.yaml` drives the same group from the TV, motion and
+the clock (four automations, each can be switched off on its own):
+
+- **TV on after sunset** (`telerisein_tv_evening`): warm, 20 %. "On" is
+  `binary_sensor.teleri_vaatamine` after at least 3 minutes off, since it also
+  reads off between apps and for a voice search.
+- **Night light** (`telerisein_night_light`, 23.00-6.30): motion, or the TV
+  switched off from a dim light, lights it at 5 % until two minutes after the
+  last motion; a light someone raised meanwhile is left alone. "TV switched
+  off" is `media_player.google_tv_streamer` going `off`, not the watching
+  sensor, because that also reads off on the home screen; it counts only when
+  the TV was watched in the last 30 minutes, since the streamer also goes off
+  by itself in the small hours (idle sleep) with nobody there.
+- **Dark** (`telerisein_dark`): motion after sunset outside the night window
+  (evenings, and winter mornings until sunrise) lights it at 30 %.
+- **Empty room** (`telerisein_empty_room`): off after 30 minutes with no motion
+  and the TV not watching. The PIR does not see someone sitting still, hence the
+  TV condition; a start and a 10-minute tick catch what a restart or reload drops.
+
+The motion rules need "TV not watching" (off for 3 minutes), and the group off
+or at the night-light level (brightness 20 or less of 255; 5 % sets 13; an
+"on" group with no brightness yet counts as bright). For 30 minutes after a
+remote press (`automation.telerisein_pult`'s `last_triggered`) the motion and
+empty-room rules do not act, so a remote "off" is not undone by the next PIR
+pulse, and a night light's turn-off leaves a light the remote touched during
+its run. Known limit: an "off" from the dashboard's light card is not a remote
+press, so the next motion can light the wall again; switch an automation off
+for a longer stay.
 
 ### Dashboard generator quirks
 
