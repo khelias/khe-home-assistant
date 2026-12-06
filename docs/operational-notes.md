@@ -743,6 +743,8 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   no real-time lights, and by day nothing changes. The standalone viewer
   gets the bearing in whole degrees only (`orientation` in `model.json`) and
   puts the sun over the middle of Estonia, never over the house.
+- **The pergola's LED** (`pergola-light`) lays a warm pool on the terrace
+  under each module while it is on, and nothing glows above the strip.
 - **Outdoor lights:** `site.lights` in the geometry layer lists the
   luminaires on the building's lighting plan, `{ "pos": [x, y, z], "kind":
   "ceiling" | "wall", "face"?: [dx, dz] }`, `face` the outward direction a
@@ -979,11 +981,15 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   see-through box, kind or not. The validator rejects any other kind.
 - **The future (Tulevik):** the optional `future` block of the private layer
   holds things the house does not have yet: rooftop PV, an EV charger, a home
-  battery, a greenhouse and a hot tub (`kind`), each with a centre `pos`, a
-  quarter-turn `rot`, a `size` where the kind has one and up to six `facts`
-  lines written by hand from khe-meta's PV assessment, dated by `as_of`. The
-  `future` layer draws them see-through in one violet tint, casting no
-  shadow: the PV panels (1.72 x 1.13 m, the orientation that fits more) on
+  battery, a greenhouse, a hot tub and a festoon of bulbs (`kind`), each with
+  a centre `pos`, a quarter-turn `rot`, a `size` where the kind has one and up
+  to six `facts` lines written by hand (the PV's from khe-meta's PV
+  assessment), dated by `as_of`, or by an item's own `as_of`, which dates its
+  sheet. A tub may be an octagon with a deck, slatted screens, a stove and
+  walks with LED strips, drawn with it and opening its sheet; a festoon draws
+  a wire of bulbs that glow at dusk. The `future` layer draws them in the
+  house's real materials with shadows (the layer's toggle, off by default,
+  and the sheet's "Plaan" mark a plan): the PV panels (1.72 x 1.13 m, the orientation that fits more) on
   their roof's slab 5 cm up, in the lift, so they rise and fade with the
   roof; the rest on the ground. A tap on one opens its sheet ("Plaan ·
   hinnang <date>", the facts or "Numbreid pole veel lisatud."); the raised
