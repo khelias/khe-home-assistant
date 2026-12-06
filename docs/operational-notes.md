@@ -751,9 +751,12 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   wall light needs. A luminaire is a fixed part of the building like a
   window, so it is shareable geometry (ADR-001's split) and reaches the
   standalone viewer. The `lights` layer draws each in the lit styles as a
-  small anthracite fixture that glows warm whenever it is dark, with a halo
-  and a pool of light on the ground (at 0.14 m, over the decks and the
-  step), all scaled by the night; no real-time light, no shadow. It is a view
+  small anthracite fixture whenever it is dark: wall luminaires have glowing
+  top and bottom lenses and wash their facade wall up and down in a wide soft
+  triangular beam (clipped to the roof underside) with a faint diffuse bounce
+  on the ground, while ceiling luminaires and lamp posts cast wide soft
+  ambient pools (at 0.14 m, over the decks and the step), all scaled by the
+  night; no real-time light, no shadow. It is a view
   effect of the dark, not the motion sensors: it follows no HA entity. In the
   full view (Foto, high tier) the tub, the festoon and the pergola also light
   their surroundings with a few real lights (at most eight, no shadows); the
@@ -995,7 +998,7 @@ replaces `www/house3d/` in HA's config volume with it, so HA serves it as
   house's real materials with shadows (the layer's toggle, off by default,
   and the sheet's "Plaan" mark a plan): the PV panels (1.72 x 1.13 m, the orientation that fits more) on
   their roof's slab 5 cm up, in the lift, so they rise and fade with the
-  roof; the rest on the ground. A tap on one opens its sheet ("Plaan ·
+  roof (with snow cushions toggled by the winter layer); the rest on the ground. A tap on one opens its sheet ("Plaan ·
   hinnang <date>", the facts or "Numbreid pole veel lisatud."); the raised
   panels take no tap, and an item standing in a house room takes one with
   the roof off only, as the floors do. For PV the sheet adds a clear-sky
