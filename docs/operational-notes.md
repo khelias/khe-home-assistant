@@ -158,7 +158,9 @@ behaviour is documented in the package. The wall switch stays on: with it off
 HA cannot reach the bulbs.
 
 `config/packages/telerisein.yaml` drives the same group from the TV, motion and
-the clock (four automations, each can be switched off on its own):
+the clock (four automations, each can be switched off on its own; their
+entities take the alias, `automation.telerisein_teler_ohtul`, `_ootuli`,
+`_pimedas` and `_tuhi_tuba`, and the ids below are the YAML `id:`):
 
 - **TV on after sunset** (`telerisein_tv_evening`): warm, 20 %. "On" is
   `binary_sensor.teleri_vaatamine` after at least 3 minutes off, since it also
