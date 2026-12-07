@@ -118,7 +118,7 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 ## Commands
 
 - Setup once after cloning: `python3 -m venv .venv && .venv/bin/pip install
-  ruff==0.17.0` (the version `ci.yml` pins), then
+  ruff==0.17.0` (the version `ci.yml` pins; `.venv/Scripts` on Windows), then
   `bash scripts/install-hooks.sh` for the gitleaks pre-commit hook.
 - `bash scripts/check.sh` is the whole check: `bash -n` on every
   `scripts/*.sh`, `scripts/house3d-copy.sh --check`,
