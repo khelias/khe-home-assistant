@@ -1,6 +1,8 @@
 """Shared fixtures and helpers for tests/dashboard/test_*.py."""
 
 import copy
+import functools
+import json
 import re
 import sys
 from pathlib import Path
@@ -10,11 +12,12 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import dashboard as D  # noqa: E402
-import house3d_model  # noqa: E402
+import house3d_cli  # noqa: E402
 
-FIXTURE_PATH = ROOT / "tests/house3d/fixture-model.md"
-# the made-up house the public demo shows, on the test house's device ids
-DEMO_PATH = ROOT / "tests/house3d/fixture-demo.md"
+# the engine's made-up houses; the demo one is the house the public demo shows, on the test
+# house's device ids
+FIXTURE_PATH = house3d_cli.FIXTURES / "fixture-model.md"
+DEMO_PATH = house3d_cli.FIXTURES / "fixture-demo.md"
 HOUSE = {
     "cams": [["cam_one", "Üks"], ["cam_two", "Kaks"]],
     "phone": "sensor.test_phone",
@@ -30,8 +33,13 @@ ENTITY_ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|[a-z_]+:[a-z0-9_]+)$")
 walk = D.walk
 
 
+@functools.cache
+def _card_model_text(path):
+    return house3d_cli.output("model", "--card", path)
+
+
 def card_model(path):
-    return house3d_model.card_model(house3d_model.read_layers(path))
+    return json.loads(_card_model_text(path))
 
 
 def fixture_model():

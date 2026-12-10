@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-02)
 - **Supersedes:** [ADR-006](006-a3-front-page-live-hero.md) decision 2's style (the real style)
-- **Related:** [ADR-009](009-hero-shows-the-surroundings.md), [ADR-001](001-own-3d-engine.md)
+- **Related:** [ADR-009](009-hero-shows-the-surroundings.md), [ADR-001](001-own-3d-engine.md), [ADR-021](021-the-card-is-a-committed-bundle.md) (how the card is built now)
 
 ## Context
 

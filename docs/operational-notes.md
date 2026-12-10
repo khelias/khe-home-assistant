@@ -3,8 +3,8 @@
 Per-integration quirks, measured behaviour, and upgrade or recovery checks for
 this Home Assistant configuration. Feature and model specifications live in the
 code, [docs/decisions/](decisions/) and
-[khe-house3d](https://github.com/khelias/khe-house3d) (its `AGENTS.md` and
-`scripts/house3d_model.py` docstring), not here. The container layer (trusted
+[khe-house3d](https://github.com/khelias/khe-house3d) (its `AGENTS.md`), not
+here. The container layer (trusted
 proxies, NPM, UFW, tunnel, backup and restore) is in khe-homelab's
 [operational notes](https://github.com/khelias/khe-homelab/blob/main/docs/operational-notes.md#home-assistant).
 
@@ -325,40 +325,36 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
 
 ## The 3D house view (`house3d`)
 
-`house3d/house3d-card.js` runs a pinned copy of
-[khe-house3d](https://github.com/khelias/khe-house3d) listed in
-`house3d-engine.json` (updated with `scripts/house3d-copy.sh <commit>`,
-checked by `check.sh`, never edited here;
-[estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)).
-Engine architecture, layers and model format live in `khe-house3d`
-(`AGENTS.md`, `docs/decisions/001-own-3d-engine.md` and
-`scripts/house3d_model.py`'s docstring). Deploy replaces `www/house3d/` without
-a restart.
+The card (TypeScript in `card/src/`) draws with the engine package
+`@khelias/house3d` and is built into `house3d/`, which is committed
+([ADR-021](decisions/021-the-card-is-a-committed-bundle.md)). The model format
+and the viewer API are in
+[khe-house3d](https://github.com/khelias/khe-house3d) (its `AGENTS.md` and
+`docs/viewer-api.md`). Deploy replaces `www/house3d/` without a restart.
 
-### Cache, loading and browser state
+### Build, cache, loading and browser state
 
-- **Cache:** `/local` and the phone app cache aggressively. Every card or
-  engine change must bump `HOUSE3D_VERSION` in `house3d-card.js` and `?v=` on
-  the Lovelace resource (`scripts/ha-ws.py` with `lovelace/resources/update`).
-  Modules under `house3d/scene/` must never use static `import` or
-  `export ... from` (enforced by tests) so the engine's `?v=` query covers
-  them too.
-- **three.js updates:** Renovate does not see `vendor/three-<version>/`. Update
-  via `scripts/house3d-vendor.sh <version>` in `khe-house3d`, point imports at
-  the new path, remove the old one, then bump the copy here.
-- **Load failure and fault isolation:** the card retries the engine once after
-  2 s with `&r=<n>` (forwarded to `scene/` modules), then shows "Proovi uuesti"
-  and logs `house3d: loading <engine URL> failed:` (check the network panel for
-  the actual failing file; vendored three.js carries no query, so a vendor
-  failure needs a full reload). A failing scene layer logs
-  `house3d: layer <id> failed` and is omitted; `kit`, `sun.js` and `overlay.js`
-  are required.
+- **Build:** after a change to `card/` or an engine bump, `npm run build`
+  writes `house3d/` and `demo/model.json`; `check.sh` fails until it has.
+- **Cache:** `/local` and the phone app cache aggressively. After a deploy that
+  changed `house3d/`, set `?v=` on the Lovelace resource to `version` in
+  `house3d/build.json` (`scripts/ha-ws.py` with `lovelace/resources/update`);
+  the card passes the same version to the engine module it imports.
+- **Engine updates:** a Renovate PR for `@khelias/house3d` or `three` is not
+  automerged and fails the check until `npm run build` is committed to it.
+- **Load failure:** the card retries the engine once after 2 s with `&r=<n>`,
+  then shows "Proovi uuesti" and logs `house3d: loading <engine URL> failed:`.
+- **Engine 0.1.0 gaps:** its `busy()` stays true with a car or camera fans in
+  the model, so the card decides itself when the tablet's picture must give way
+  (`showsLive` in `card/src/markers.ts`); the pergola's LED glows every night,
+  whether the pergola light is on or not.
 - **Browser state and CSP:** per-browser choices live in `localStorage`:
   `house3d-style` (defaults to Foto, [ADR-019](decisions/019-the-hero-and-first-visit-show-foto.md)),
   `house3d-layers` (Talv defaults on 1 Nov to 31 Mar and a manual flip holds
   only for that season window), `house3d-poster:*` (cached JPEG shown while
   loading) and `house3d-car-seen:<entity>`. Foto's KTX2 decoder requires a
-  `blob:` worker, WebAssembly and `eval` in khe.ee/ha's CSP. Card options
+  `blob:` worker, WebAssembly and `eval` (its Basis transcoder builds its
+  bindings with `new Function`) in khe.ee/ha's CSP. Card options
   `lights: glow` and `tufts: false` disable Foto's real lights and lawn tufts
   on a dashboard; the full 3D view sets `tufts: false`.
 
@@ -367,7 +363,9 @@ a restart.
 - **Private model:** `house3d:*` blocks live in khe-meta's
   `house/house-model.md` (`HOUSE3D_MODEL`, else the sibling checkout).
   `scripts/ha-dashboard.py` embeds everything except `showcase` into the card
-  config in HA's `.storage`.
+  config in HA's `.storage`. It reads, validates and hashes the model with the
+  package's CLI, so it needs `npm ci` here and Node 26 or later
+  (`HOUSE3D_NODE` names one when `node` on PATH is older).
 - **Placement:** run `scripts/house3d-place.py serve <model>` and `apply` in
   `khe-house3d`, commit the model in khe-meta and rerun `ha-dashboard.py`.
 - **Surroundings (ETAK):** written offline from the whole-Estonia GeoPackage
@@ -375,10 +373,10 @@ a restart.
   learns the location. The Maa- ja Ruumiamet open-data credit shows
   automatically whenever the layer's source starts with `ETAK,`.
 - **Privacy scan:** `scripts/check.sh` runs `house3d-build.py --scan --count`
-  over `house3d/`, `cards/`, `demo/`, generator modules and a fresh demo build
-  whenever the real model is at hand (skipped in CI). Explicit
-  `--allow-devices-key` and `--allow-device-name` flags allowlist fixtures
-  rather than loosening patterns.
+  over `house3d/`, `card/`, `cards/`, `demo/`, generator modules and a fresh
+  demo build whenever the real model is at hand (skipped in CI). Explicit
+  `--allow-devices-key` flags allow single files rather than loosening
+  patterns.
 
 ### Runtime quirks
 

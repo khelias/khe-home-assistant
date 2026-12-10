@@ -1,0 +1,926 @@
+// The Home Assistant card for the house 3D view. The model (every layer but showcase) arrives in
+// the card config, written by scripts/ha-dashboard.py; this file carries no house data.
+import type { SunNow, Viewer, ViewState } from '@khelias/house3d/runtime';
+import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
+import { carHome, carMove, startCar } from './car.js';
+import { assetsUrl, cardLayers, heroMount, layerDefault, skyOf, viewerOptions } from './config.js';
+import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight, viewHeight } from './layout.js';
+import { loadEngine, type Engine } from './load.js';
+import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
+import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
+import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows } from './sheets.js';
+import { HOME_AFTER, UNVEIL_CAP, mediaId, pickFrame, pictureIndex, unveilDue, type PictureSet, type PictureState } from './stills.js';
+import { SEASONAL, readLayers, readStyle, resolveLayers, storeLayer, writeLayers, writeStyle, type Switches } from './storage.js';
+import { STYLE } from './style.js';
+import { TEXT, esc, formatsFor, langOf, num, pad, type Lang, type Text } from './text.js';
+import type { CardConfig, Car, Device, FutureItem, Hass, HassState, Style } from './types.js';
+
+const INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6M12 7.5v.01"/></svg>';
+// below this width of the view the engine's overlay drops its labels and chip names
+const NARROW_OVERLAY = 720;
+
+interface Veil {
+  first: boolean;
+  lookSettled: boolean;
+  cap: ReturnType<typeof setTimeout> | 0;
+}
+interface Picture {
+  index: PictureSet;
+  file: string | null;
+  state: PictureState;
+  bad: Set<string>;
+}
+/** What a remount or a disconnect carries over. */
+interface Keep {
+  mode?: 'roof' | 'open';
+  view?: ViewState;
+  layers?: boolean;
+  camera?: Camera | null;
+}
+type Overlay = HTMLElement & { setConfig(c: unknown): void; hass?: Hass };
+
+// the helpers are imported by the Node tests, where there is no DOM to define the card in
+const Base = (typeof HTMLElement === 'function' ? HTMLElement : class {}) as typeof HTMLElement;
+
+export class House3dCard extends Base {
+  declare shadowRoot: ShadowRoot;
+  declare _config: CardConfig;
+  declare _hass: Hass | undefined;
+  declare _lang: Lang;
+  declare _t: Text;
+  declare _devices: Device[];
+  declare _rooms: Set<string>;
+  declare _car: Car | null;
+  declare _states: Map<string, HassState | undefined>;
+  declare _room: string | null;
+  declare _style: Style;
+  declare _heroLayers: Switches;
+  declare _time: Date | null;
+  declare _sceneTime: Date | null | undefined;
+  declare _isHero: boolean;
+  declare _hero: { height: number | null; rows: number } | undefined;
+  declare _box: number | null;
+  declare _stretched: number | null;
+  declare _stretchFrame: number;
+  declare _stretchRo: ResizeObserver | null;
+  declare _stretchSec: Element | null;
+  declare _view: Viewer | null;
+  declare _mod: Engine | null;
+  /** The mount in flight, until its viewer is in. */
+  declare _mounting: object | null;
+  /** The mount the viewer's callbacks belong to; a stale viewer's are ignored. */
+  declare _token: object | null;
+  // settles when the engine start in flight has handed its viewer over or dropped it
+  declare _creating: Promise<void> | null;
+  declare _keep: Keep | null;
+  declare _veil: Veil | null;
+  declare _pic: Picture | null;
+  declare _posterDue: boolean;
+  declare _posterLook: boolean;
+  declare _atHome: boolean;
+  declare _hiddenByPicture: boolean;
+  declare _driveTimer: ReturnType<typeof setTimeout> | null;
+  declare _homeTimer: ReturnType<typeof setTimeout> | 0;
+  declare _seasonTimer: ReturnType<typeof setInterval> | null;
+  declare _season: boolean;
+  declare _window: string;
+  declare _glowTimer: ReturnType<typeof setInterval> | null;
+  declare _ro: ResizeObserver | null;
+  declare _pushed: boolean;
+  declare _carSt: HassState | undefined;
+  declare _carHome: boolean | undefined;
+  declare _sunSet: boolean;
+  declare _sky: 'clear' | 'overcast' | null;
+  declare _sheet: string | null;
+  declare _cam: Camera | null;
+  declare _camTimer: ReturnType<typeof setInterval> | null;
+  declare _feature: FutureItem | null;
+  declare _overlay: Overlay | null;
+  declare _overlayTag: string | undefined;
+  declare _overlayConf: CardConfig['overlay'];
+  declare _onResize: (() => void) | undefined;
+  declare _onKey: ((ev: KeyboardEvent) => void) | undefined;
+  declare _onVisible: (() => void) | undefined;
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._states = new Map();
+    this._room = null;
+    this._style = readStyle();
+    this._heroLayers = {};
+    this._time = null; // null: live
+  }
+
+  setConfig(config: CardConfig): void {
+    if (!config || !config.model || !Array.isArray(config.model.walls)) throw new Error('house3d-card: config.model with walls is required');
+    const hero = !!heroSize(config).height;
+    const old = this._config;
+    const heroChanged = !!old && hero !== this._isHero;
+    const overlayChanged = !!old && !!old.overlay !== !!config.overlay;
+    const changed = !!old && (heroChanged || overlayChanged || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.tufts !== config.tufts);
+    this._config = config;
+    this._lang = langOf(config.language);
+    this._t = TEXT[this._lang];
+    // a custom property, not the inline height _fit() clears outside a panel view
+    this._hero = heroSize(config);
+    // a stretched hero keeps its height through a config update with the same box
+    const box = stretchBox(config);
+    if (box !== this._box) { this._box = box; this._stretched = null; }
+    if (this._hero.height) this.style.setProperty('--house3d-height', `${this._stretched || this._box || this._hero.height}px`);
+    else this.style.removeProperty('--house3d-height');
+    this.toggleAttribute('hero', !!this._hero.height);
+    this._isHero = hero;
+    this._style = heroMount(hero, heroChanged ? readStyle() : this._style).style;
+    this._devices = config.model.devices || [];
+    this._rooms = new Set((config.model.rooms || []).map((r) => r.id));
+    this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
+    // another model or home margin starts from its own home view; another language, a hero, an overlay or full_view redraws the card
+    if (changed) { this._unmount(); this._states.clear(); this._keep = null; }
+    if (config.overlay !== this._overlayConf) this._makeOverlay(config.overlay);
+    this._render();
+    this._queueStretch();
+  }
+
+  set hass(hass: Hass) {
+    this._hass = hass;
+    if (this._overlay) this._overlay.hass = hass;
+    if (!this._view) return;
+    if (!this._sunSet) this._applySun(hass);
+    this._applySky();
+    // the first push after mount always runs, so entities missing from HA still show dimmed
+    let changed = !this._pushed;
+    for (const d of this._devices) {
+      const st = hass.states[d.entity];
+      if (this._states.get(d.entity) !== st) { this._states.set(d.entity, st); changed = true; }
+    }
+    const carEntity = this._car?.entity;
+    if (carEntity && this._carSt !== hass.states[carEntity]) { this._carSt = hass.states[carEntity]; changed = true; }
+    if (changed) this._push();
+  }
+  get hass(): Hass | undefined { return this._hass; }
+
+  // panel views set isPanel; the card then fills the screen below its own top edge. HA's header
+  // height varies (view tabs, the phone's safe area), so it is measured rather than assumed,
+  // which kept the bottom button bar off screen in the phone app.
+  set isPanel(v: boolean) { this.toggleAttribute('panel', !!v); this._fit(); }
+  _fit(): void {
+    if (!this.hasAttribute('panel') || !this.isConnected) { this.style.height = ''; return; }
+    const top = Math.max(0, this.getBoundingClientRect().top);
+    this.style.height = `${Math.max(320, Math.floor(viewHeight() - top))}px`;
+  }
+  getCardSize(): number { return (this._hero || heroSize(this._config)).rows; }
+  // a stretching hero sets its own height, so the grid must not fix it
+  getGridOptions(): { columns: string; rows: number | 'auto' } {
+    return { columns: 'full', rows: stretchBox(this._config) ? 'auto' : (this._hero || heroSize(this._config)).rows };
+  }
+
+  // the hero's `.section` in hui-sections-view's `.content` (HA 2026.11), or null
+  _section(): HTMLElement | null {
+    let n: Node | null = this.parentNode || (this as unknown as ShadowRoot).host;
+    while (n) {
+      const el = n as HTMLElement;
+      if (el.classList?.contains('section') && el.parentElement?.classList.contains('content')) return el;
+      n = n.parentNode || (n as ShadowRoot).host;
+    }
+    return null;
+  }
+  _queueStretch(): void {
+    if (this._box && !this._stretchFrame) this._stretchFrame = requestAnimationFrame(() => this._stretch());
+  }
+  _stretch(): void {
+    this._stretchFrame = 0;
+    if (!this._box || !this.isConnected) return;
+    const sec = this._section();
+    let h = this._box;
+    if (sec) {
+      const others = [...sec.parentElement!.children].filter((s) => s !== sec && s.classList.contains('section'));
+      if (sec !== this._stretchSec && typeof ResizeObserver === 'function') {
+        this._stretchRo?.disconnect();
+        const ro = (this._stretchRo = new ResizeObserver(() => this._queueStretch()));
+        [sec, ...others].forEach((s) => ro.observe(s));
+        this._stretchSec = sec;
+      }
+      const y = window.scrollY;
+      const page = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top + y, bottom: r.bottom + y }; };
+      const own = page(sec);
+      const beside = besideBottoms(own, others.map(page), this._config.stretch as boolean | 'beside');
+      // 24 px: the view's own bottom padding
+      h = stretchHeight({ min: this._box, top: own.top, rest: own.bottom - own.top - this.getBoundingClientRect().height, beside, bottom: viewHeight() - 24 });
+    }
+    if (h !== this._stretched) { this._stretched = h; this.style.setProperty('--house3d-height', `${h}px`); }
+  }
+
+  connectedCallback(): void {
+    this._onResize ||= () => { this._fit(); this._queueStretch(); };
+    // only an Escape from the card or the bare page: one in HA's more-info dialog closes the dialog alone
+    this._onKey ||= (ev: KeyboardEvent) => {
+      const from = ev.composedPath()[0];
+      if (ev.key === 'Escape' && this._sheet && (ev.composedPath().includes(this) || from === document.body || from === document.documentElement)) this._closeAny();
+    };
+    // back on a hidden tab, an open camera's still is fetched at once
+    this._onVisible ||= () => { if (this._cam) runStill(this._asCameraHost()); };
+    document.addEventListener('visibilitychange', this._onVisible);
+    window.addEventListener('resize', this._onResize);
+    window.addEventListener('keydown', this._onKey);
+    window.visualViewport?.addEventListener('resize', this._onResize);
+    requestAnimationFrame(this._onResize);
+    this._render();
+  }
+  // leaving the view and coming back (HA disconnects the card) starts from the same camera and roof
+  disconnectedCallback(): void {
+    document.removeEventListener('visibilitychange', this._onVisible!);
+    window.removeEventListener('resize', this._onResize!);
+    window.removeEventListener('keydown', this._onKey!);
+    window.visualViewport?.removeEventListener('resize', this._onResize!);
+    if (this._stretchRo) { this._stretchRo.disconnect(); this._stretchRo = null; this._stretchSec = null; }
+    if (this._stretchFrame) { cancelAnimationFrame(this._stretchFrame); this._stretchFrame = 0; }
+    if (this._view && !this._view.failed) this._keep = { mode: this._view.mode(), view: this._view.view() };
+    this._unmount();
+  }
+
+  // removed after its fade by a timer, since under reduced motion no transitionend comes
+  _unveil(): void {
+    if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
+    const sr = this.shadowRoot, view = sr.querySelector('.view'), img = sr.querySelector('.poster');
+    view?.classList.remove('loading');
+    if (!img) return;
+    img.classList.add('gone');
+    setTimeout(() => img.remove(), 400);
+  }
+  _onFirstFrame(): void {
+    const veil = this._veil;
+    if (!veil) return;
+    veil.first = true;
+    veil.cap = setTimeout(() => this._unveil(), UNVEIL_CAP);
+    this._heroData();
+    this._veilCheck();
+  }
+  _onIdle(): void {
+    if (this._veil) this._veil.lookSettled = !this._posterLook;
+    this._savePoster();
+    this._veilCheck();
+  }
+  _onLook(): void {
+    this._posterLook = false;
+  }
+  _onHome(h: boolean): void {
+    this._atHome = h;
+    this._idleHome();
+    this._pickPicture();
+  }
+
+  // unveilDue() over what the mount has seen so far
+  _veilCheck(): void {
+    const v = this._veil;
+    if (v && unveilDue({ first: v.first, photo: this._style === 'photo', lookSettled: v.lookSettled, picture: this._pic ? this._pic.state : 'none' })) this._unveil();
+  }
+  // the stored poster, once per mount: the canvas at the first settle, or on the tablet hero the
+  // first picture shown, so the next load starts from it. The engine's snapshot keeps an open
+  // door's glow, so while one shows the poster waits for a later settle
+  _savePoster(): void {
+    const pic = this._pic;
+    if (!this._posterDue || this._posterLook || this._hiddenByPicture || !this._view || (pic && (pic.state === 'wait' || pic.state === 'shown'))) return;
+    const url = this._view.snapshot(POSTER_W);
+    if (url) this._posterFrom(url);
+    else this._posterDue = false;
+  }
+  _posterFrom(url: string): void {
+    if (!this._posterDue) return;
+    this._posterDue = false;
+    const key = posterKey(this._isHero, this._style);
+    void toJpeg(url, POSTER_W).then((data) => { if (data) writePoster(key, data); });
+  }
+
+  // the tablet hero's picture for now (pickFrame), or the live scene; a frame's signed URL is
+  // resolved when the frame changes, a frame that fails is not asked for again this mount. The
+  // pictures have the winter layer as it is and every other layer at its default
+  _pickPicture(): void {
+    const v = this._view, pic = this._pic;
+    if (!v || v.failed || !pic || !this._hass) return;
+    const layers = v.layers();
+    const plain = layers.every(({ id, on }) => id === SEASONAL || on === layerDefault(id));
+    const el = this.shadowRoot.querySelector<HTMLElement>('.view')!;
+    const car = v.carState();
+    // the end of a drive has no callback of its own: onIdle waits while a pulsing marker keeps the engine drawing
+    if (car === 'driving') this._driveTimer ||= setTimeout(() => { this._driveTimer = null; this._pickPicture(); }, 1000);
+    // not the engine's busy(): in 0.1.0 it stays true in any model with a car or camera fans
+    let frame = this._atHome && !this._hiddenByPicture && plain ? pickFrame(pic.index, {
+      sun: v.sun(), sky: this._sky, car, size: [el.clientWidth, el.clientHeight], camera: v.homeCamera(),
+      winter: layers.some((l) => l.id === SEASONAL && l.on), picked: !!this._time,
+    }) : null;
+    if (frame && pic.bad.has(frame.file)) frame = null;
+    if (!frame) {
+      pic.file = null;
+      if (pic.state === 'wait') pic.state = 'none';
+      void v.setPicture(null);
+      this._veilCheck();
+      return;
+    }
+    if (frame.file === pic.file) return;
+    const file = (pic.file = frame.file);
+    if (pic.state !== 'shown') pic.state = 'wait';
+    const stale = () => this._view !== v || pic.file !== file;
+    void (async () => {
+      try {
+        const { url } = (await this._hass!.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(this._config.pictures!.dir as string, file) })) as { url: string };
+        if (stale()) return;
+        const ok = await v.setPicture(url);
+        if (stale()) return;
+        if (!ok) throw new Error(`${file} did not decode`);
+        pic.state = 'shown';
+        this._posterFrom(url);
+      } catch (e) {
+        if (stale()) return;
+        console.warn('house3d-card: picture', e);
+        pic.bad.add(file);
+        pic.file = null;
+        if (pic.state !== 'shown') pic.state = 'failed';
+        this._savePoster();
+      }
+      this._veilCheck();
+    })();
+  }
+  // a hero's size and home camera on its element, for the stills' size and a check of the pictures
+  _heroData(): void {
+    const el = this.shadowRoot?.querySelector<HTMLElement>('.view'), v = this._view;
+    if (!this._isHero || !el || !v || v.failed) return;
+    this.dataset['heroSize'] = `${el.clientWidth}x${el.clientHeight}`;
+    const cam = v.homeCamera();
+    if (cam) this.dataset['homeCamera'] = JSON.stringify(cam);
+  }
+
+  // the tablet hero's way home: HOME_AFTER after the last touch away from it
+  _idleHome(): void {
+    clearTimeout(this._homeTimer);
+    this._homeTimer = 0;
+    if (!this._pic || !this._view || this._atHome) return;
+    this._homeTimer = setTimeout(() => {
+      this._homeTimer = 0;
+      const v = this._view;
+      if (!v) return;
+      if (this._sheet) this._closeAny();
+      if (v.mode() !== 'roof') v.setMode('roof');
+      v.reset();
+    }, HOME_AFTER);
+  }
+
+  _stopTimers(): void {
+    stopStill(this._asCameraHost());
+    this._glowTick(false);
+    if (this._driveTimer) { clearTimeout(this._driveTimer); this._driveTimer = null; }
+    if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
+    clearTimeout(this._homeTimer);
+    this._homeTimer = 0;
+    if (this._seasonTimer) { clearInterval(this._seasonTimer); this._seasonTimer = null; }
+  }
+
+  _unmount(): void {
+    this._stopTimers();
+    this._pic = null;
+    if (this._view) { this._view.dispose(); this._view = null; }
+    if (this._ro) { this._ro.disconnect(); this._ro = null; }
+    this._mounting = null;
+    this._token = null;
+    this._pushed = false;
+    this._carSt = undefined;
+    this._carHome = undefined;
+  }
+
+  _render(): void {
+    if (!this._config || !this.isConnected || this._view || this._mounting) return;
+    const sr = this.shadowRoot, t = this._t;
+    // a hero is the page's picture: its corner buttons, the view's controls in its sheet
+    // a remount (a new style, a scene) swaps the canvas in place, as it carries the view over
+    const fresh = !this._keep, poster = fresh && readPoster(posterKey(this._isHero, this._style));
+    // a hero's expand button opens the dashboard's own 3D view (`full_view`): the browser's
+    // fullscreen is no use, as an iPhone grants it to a video only
+    const full = this._isHero && typeof this._config.full_view === 'string' && this._config.full_view ? this._config.full_view : null;
+    sr.innerHTML = `<style>${STYLE}</style><ha-card class="wrap${full ? ' to-full' : ''}"><div class="view${fresh && !poster ? ' loading' : ''}"></div>${poster ? `<img class="poster" alt="" src="${esc(poster)}">` : ''}
+      <div class="bar">${this._isHero ? '' : `${modeSeg(t, 'roof')}
+        <button type="button" class="icon-btn" data-act="reset" aria-label="${t.resetView}" title="${t.resetView}"></button>`}${full ? `
+        <button type="button" class="icon-btn" data-act="full" aria-label="${t.fullView}" title="${t.fullView}"></button>` : ''}
+        <button type="button" class="icon-btn" data-act="layers" aria-label="${this._isHero ? t.view : t.layersTitle}" title="${this._isHero ? t.view : t.layersTitle}" aria-expanded="false"></button></div>
+      <aside class="sheet" hidden aria-live="polite"></aside><section class="campanel" hidden></section>${cornerMarkup(this._credit(), this._overlayConf)}</ha-card>`;
+    this._placeOverlay();
+    this._sheet = null;
+    this._cam = null;
+    const wrap = sr.querySelector<HTMLElement>('.wrap')!, stage = sr.querySelector<HTMLElement>('.view')!;
+    // a hero lets the wheel scroll the page, where the orbit controls on the canvas would zoom the house
+    wrap.addEventListener('wheel', (ev) => { if (this.hasAttribute('hero') && !this.hasAttribute('panel')) ev.stopPropagation(); }, { capture: true });
+    this._ro?.disconnect();
+    if (typeof ResizeObserver === 'function') {
+      // a frame later, as the engine's own resize sets the home camera's aspect
+      this._ro = new ResizeObserver(() => {
+        wrap.classList.toggle('narrow', wrap.clientWidth < 600);
+        stage.classList.toggle('h3d-narrow', stage.clientWidth < NARROW_OVERLAY);
+        requestAnimationFrame(() => { this._heroData(); this._pickPicture(); });
+      });
+      this._ro.observe(wrap);
+    }
+    // any touch on the hero puts its way home off
+    ['pointerdown', 'pointerup', 'wheel', 'keydown'].forEach((type) => wrap.addEventListener(type, () => { if (this._homeTimer) this._idleHome(); }, { capture: true, passive: true }));
+    const token = (this._mounting = {});
+    this._token = token;
+    const failed = (err: unknown) => {
+      // a newer render or a disconnect owns the card now
+      if (this._token !== token || !this.isConnected) return;
+      this._unveil();
+      this._stopTimers();
+      this._pic = null;
+      if (this._view) { this._view.dispose(); this._view = null; }
+      this._mounting = null;
+      this._token = null;
+      stage.innerHTML = `<div class="msg"><span>${t.loadFailed}</span>
+        <button type="button" class="now" data-act="retry">${t.retry}</button><small>${esc((err as Error)?.message || err)}</small></div>`;
+      sr.querySelector('[data-act="retry"]')!.addEventListener('click', () => this._render());
+    };
+    loadEngine().then((mod) => (this._token === token && this.isConnected ? this._mount(mod, token, stage) : undefined)).catch(failed);
+  }
+
+  async _mount(mod: Engine, token: object, stage: HTMLElement): Promise<void> {
+    const keep = this._keep || {};
+    this._mod = mod;
+    this._posterDue = !this._keep && !this._time && this._sceneTime === undefined;
+    this._posterLook = this._style === 'photo';
+    this._veil = { first: false, lookSettled: false, cap: 0 };
+    const index = this._isHero ? pictureIndex(this._config.pictures) : null;
+    this._pic = index ? { index, file: null, state: 'wait', bad: new Set() } : null;
+    this._atHome = false;
+    this._hiddenByPicture = false;
+    const now = new Date();
+    this._season = mod.seasonOn(this._time || now);
+    this._window = mod.seasonWindow(now);
+    const start = heroMount(this._isHero, this._style, resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season });
+    const sr = this.shadowRoot;
+    const setIcon = (selector: string, name: string) => { const el = sr.querySelector(selector); if (el) el.innerHTML = mod.icon(name); };
+    setIcon('.bar [data-act="reset"]', 'reset');
+    setIcon('.bar [data-act="full"]', 'expand');
+    setIcon('[data-act="layers"]', 'layers');
+    // the viewer's callbacks, some before createViewer() resolves; a stale viewer's are dropped
+    const mine = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this._token === token) f(...a); };
+    const current = () => this._token === token && this.isConnected;
+    const options: Parameters<Engine['createViewer']>[2] = {
+      ...viewerOptions(this._config, {
+        start,
+        assets: assetsUrl(import.meta.url),
+        car: startCar(this._car || undefined, this._hass),
+        reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        noWebGL: this._t.noWebGL,
+        keep: { ...(keep.mode && { mode: keep.mode }), ...(keep.view && { view: keep.view }) },
+      }),
+      onMarker: mine((id: string) => this._open(id)),
+      onRoom: mine((id: string | null) => this._tapRoom(id)),
+      onMode: mine((m: 'roof' | 'open') => this._onMode(m)),
+      onFeature: mine((id: string) => this._openFeature(id)),
+      // the sun moves on once a minute and with the sliders; an open PV sheet follows it
+      onSun: mine((sun: SunNow | null) => {
+        if (!this._view) return;
+        if (this._sheet === 'feature') this._renderPv(sun);
+        this._pickPicture();
+      }),
+      onFirstFrame: mine(() => this._onFirstFrame()),
+      onIdle: mine(() => this._onIdle()),
+      onLook: mine(() => this._onLook()),
+      onHome: mine((h: boolean) => this._onHome(h)),
+      // a tap on the car replays the drive-in; the stored arrival stays as it is
+      onCar: mine(() => {
+        if (!this._carHome) return;
+        this._view?.setCar('arrive');
+        this._pickPicture();
+      }),
+    };
+    const create = () => mod.createViewer(stage, this._config.model as never, options);
+    // one engine starts at a time: a remount during a load waits for the older viewer to be dropped
+    // rather than holding two GPU contexts and two sets of textures
+    const creating = this._creating ? this._creating.then(() => (current() ? create() : null)) : create();
+    const settled: Promise<void> = creating
+      // the card moved on while the engine was starting: this viewer is nobody's
+      .then((v) => { if (v && !current()) v.dispose(); }, () => {})
+      .then(() => { if (this._creating === settled) this._creating = null; });
+    this._creating = settled;
+    const view = await creating;
+    if (!view || !current()) return;
+    this._mounting = null;
+    this._keep = null;
+    this._view = view;
+    if (!view.failed) {
+      stage.classList.add('h3d');
+      stage.classList.toggle('h3d-real', mod.isLit(this._style));
+      stage.classList.toggle('h3d-narrow', stage.clientWidth < NARROW_OVERLAY);
+      cardLayers(view, start);
+    }
+    if (view.failed) this._unveil();
+    this._seasonTimer = setInterval(() => this._checkSeason(), 60000);
+    this._listen();
+    this._states.clear();
+    this._pushed = false;
+    this._carSt = undefined;
+    this._carHome = undefined;
+    this._sunSet = false;
+    this._sky = null;
+    if (this._time) view.setTime(this._time);
+    if (this._hass) this.hass = this._hass;
+    if (keep.layers) this._openLayers();
+    if (keep.camera) openCamera(this._asCameraHost(), keep.camera.id, keep.camera.ring);
+  }
+
+  // the bar's, the sheet's and the camera panel's taps, on the elements this render made
+  _listen(): void {
+    const sr = this.shadowRoot, full = this._config.full_view;
+    sr.querySelector('.bar')!.addEventListener('click', (ev) => {
+      const target = ev.target as Element;
+      const mode = target.closest<HTMLElement>('[data-mode]');
+      if (mode) this._view?.setMode(mode.dataset['mode'] as 'roof' | 'open');
+      else if (target.closest('[data-act="reset"]')) this._view?.reset();
+      else if (target.closest('[data-act="full"]')) this._navigate(full as string);
+    });
+    sr.querySelector('[data-act="layers"]')!.addEventListener('click', () => (this._sheet === 'layers' ? this._closeSheet() : this._openLayers()));
+    const sheet = sr.querySelector('.sheet')!;
+    sheet.addEventListener('click', (ev) => {
+      const target = ev.target as Element;
+      const mode = target.closest<HTMLElement>('[data-mode]');
+      if (mode) return void this._view?.setMode(mode.dataset['mode'] as 'roof' | 'open');
+      if (target.closest('[data-act="reset"]')) return void this._view?.reset();
+      const row = target.closest<HTMLElement>('[data-entity]');
+      if (row) return void this._open(row.dataset['entity']!);
+      const sw = target.closest<HTMLElement>('[data-layer]');
+      if (sw) return void this._switchLayer(sw.dataset['layer']!, sw.getAttribute('aria-checked') !== 'true');
+      const st = target.closest<HTMLElement>('[data-style]');
+      if (st) return void this._restyle(st.dataset['style'] as Style);
+      if (target.closest('[data-act="now"]')) {
+        this._setTime(null);
+        // the simple style shows the button only while a slider time is kept
+        return void (!this._lit() && this._openLayers());
+      }
+      if (target.closest('[data-act="close"]')) return void (this._sheet === 'layers' ? this._closeSheet() : this._openRoom(null));
+    });
+    sheet.addEventListener('input', (ev) => { if ((ev.target as Element).closest('[data-time]')) this._setTime(this._sliderTime()); });
+    sr.querySelector('.campanel')!.addEventListener('click', (ev) => {
+      const b = (ev.target as Element).closest<HTMLElement>('[data-cam]'), cam = this._cam;
+      if (!b || !cam) return;
+      const act = b.dataset['cam']!, step = act === 'prev' ? -1 : act === 'next' ? 1 : 0, i = cam.ring.indexOf(cam.id), n = cam.ring.length;
+      if (step) openCamera(this._asCameraHost(), cam.ring[(i + step + n) % n]!, cam.ring);
+      else if (act === 'full') this._go(cam.id);
+      else closeCamera(this._asCameraHost());
+    });
+  }
+
+  // a tap on a room, or on empty space (null), which closes either sheet
+  _tapRoom(id: string | null): void {
+    if (id || this._sheet !== 'layers') this._openRoom(id);
+    else this._closeSheet();
+  }
+  _onMode(m: 'roof' | 'open'): void {
+    this.shadowRoot.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['mode'] === m)));
+    // the roof going on closes a room sheet; a future item's and a camera's stay
+    if (m === 'roof' && this._sheet !== 'feature' && this._sheet !== 'camera') this._openRoom(null);
+  }
+
+  // a new style remounts the engine; the mode, the camera, the time and the open Kihid sheet carry over
+  _restyle(style: Style): void {
+    // during a scene, picking the style it shows is still the visitor's choice for clearScene()
+    if (style === this._style && this._sceneTime !== undefined) writeStyle(style);
+    if (style === this._style || !this._view) return;
+    this._style = style;
+    writeStyle(style);
+    this._remount();
+  }
+
+  /**
+   * A page's scene (the demo's scenarios) shows a style and a fixed instant for a while, before the
+   * engine mounts too. The style is not stored, so clearScene() goes back to the visitor's own; a
+   * call with a time only moves the sky without a remount.
+   */
+  setScene({ style, time }: { style?: Style; time?: string | number | Date } = {}): void {
+    const at = time ? new Date(time) : null;
+    this._sceneTime = at;
+    if (style) style = heroMount(this._isHero, style).style;
+    if (!style || style === this._style) return this._setTime(at);
+    this._style = style;
+    this._time = at;
+    this._remount();
+  }
+
+  // the stored style and the live time again; a style or time the visitor picked during the scene
+  // stays, as their own choice
+  clearScene(): void {
+    if (this._sceneTime === undefined) return;
+    const live = this._time === this._sceneTime;
+    this._sceneTime = undefined;
+    const style = heroMount(this._isHero, readStyle()).style;
+    if (style === this._style) return live ? this._setTime(null) : undefined;
+    this._style = style;
+    if (live) this._time = null;
+    this._remount();
+  }
+
+  _readLayers(): Switches {
+    return this._isHero ? this._heroLayers : readLayers();
+  }
+
+  _writeLayers(layers: Switches): void {
+    if (this._isHero) this._heroLayers = layers;
+    else writeLayers(layers);
+  }
+
+  _remount(): void {
+    if (this._view && !this._view.failed) this._keep = { mode: this._view.mode(), view: this._view.view(), layers: this._sheet === 'layers', camera: this._cam };
+    this._unmount();
+    this._render();
+  }
+
+  // the sun needs the house's place: HA's location and the model's grid bearing; without any of
+  // them a lit style keeps its fixed sun
+  _applySun(hass: Hass): void {
+    const c = hass.config || {}, geo = this._config.model.georef || {};
+    const lat = num(c.latitude), lon = num(c.longitude), bearing = num(geo.x_axis_bearing_deg);
+    if (lat === null || lon === null || bearing === null) return;
+    this._view!.setSun({ lat, lon, bearing });
+    this._sunSet = true;
+  }
+
+  // the sky of config.weather while the time is live; a picked time has the season's, since
+  // today's weather does not belong to another day
+  _applySky(): void {
+    if (!this._view || !this._hass) return;
+    const sky = this._time ? null : skyOf(this._config.weather ? this._hass.states[this._config.weather] : undefined);
+    if (sky === this._sky) return;
+    this._sky = sky;
+    this._view.setSky(sky);
+    this._pickPicture();
+  }
+
+  // a lit style (Päris, Foto) has the sun, its time sliders and a night; asked once the engine is in
+  _lit(): boolean {
+    return this._mod!.isLit(this._style);
+  }
+
+  _sliderTime(): Date {
+    const sr = this.shadowRoot;
+    const q = Number(sr.querySelector<HTMLInputElement>('[data-time="hour"]')!.value), d = Number(sr.querySelector<HTMLInputElement>('[data-time="day"]')!.value);
+    return sliderDate(q, d);
+  }
+
+  _setTime(t: Date | null): void {
+    this._time = t;
+    this._view?.setTime(t);
+    this._applySky();
+    this._checkSeason();
+    this._syncTime();
+  }
+
+  // the sliders show the time in use; live, they jump to now and the hour shows to the minute
+  _syncTime(): void {
+    const sr = this.shadowRoot, hour = sr?.querySelector<HTMLInputElement>('[data-time="hour"]'), day = sr?.querySelector<HTMLInputElement>('[data-time="day"]');
+    if (!hour || !day) return;
+    const now = new Date(), at = this._time || now;
+    hour.value = String(at.getHours() * 4 + Math.floor(at.getMinutes() / 15));
+    day.value = String(dayOfYear(at));
+    sr.querySelector('[data-out="hour"]')!.textContent = this._time ? hourText(Number(hour.value)) : `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    sr.querySelector('[data-out="day"]')!.textContent = formatsFor(this._lang).dayFmt.format(dayDate(Number(day.value)));
+    sr.querySelector('[data-act="now"]')!.setAttribute('aria-pressed', String(!this._time));
+  }
+
+  // `overlay`, a card config drawn in the corner (A3's compact chips). Its element is made once its
+  // type is defined, which may come after this card, since khe-cards.js loads its parts first;
+  // an element HA's hass reaches before its upgrade would keep hass as a plain property. A new
+  // config of the same type reconfigures the element.
+  _makeOverlay(conf: CardConfig['overlay']): void {
+    this._overlayConf = conf;
+    const tag = conf && typeof conf.type === 'string' ? conf.type.replace(/^custom:/, '') : null;
+    // an overlay that cannot be drawn leaves the house without it, never the house broken
+    const failed = (e: unknown) => { console.warn('house3d-card: overlay', e); this._overlay?.remove(); this._overlay = null; };
+    if (this._overlay && tag === this._overlayTag) {
+      try { this._overlay.setConfig(conf); } catch (e) { failed(e); }
+      return;
+    }
+    this._overlay?.remove();
+    this._overlay = null;
+    if (!tag || typeof customElements === 'undefined') return;
+    customElements.whenDefined(tag).then(() => {
+      if (this._overlayConf !== conf) return;
+      const el = document.createElement(tag) as Overlay;
+      el.setConfig(conf);
+      this._overlay = el;
+      this._overlayTag = tag;
+      if (this._hass) el.hass = this._hass;
+      this._placeOverlay();
+    }).catch(failed);
+  }
+  // _render rewrites the shadow root, so the overlay's element goes back into the new box
+  _placeOverlay(): void {
+    const box = this._overlay && this.shadowRoot?.querySelector('.corner .overlay');
+    if (box && this._overlay!.parentNode !== box) box.appendChild(this._overlay!);
+  }
+
+  // the licence asks for the licensor, the dataset and its date: the line opens from an info
+  // button top left, since the bottom corners hold the phone's button bar. Only ETAK data is
+  // credited: a made-up surroundings layer (the demo's test house) names no licensor.
+  _credit(): string {
+    const sur = this._config.model.surroundings;
+    if (!sur || !String(sur.source || '').startsWith('ETAK,')) return '';
+    const d = /(\d{4})-(\d{2})-(\d{2})/.exec(sur.source || '');
+    return `<details class="credit"><summary aria-label="${this._t.source}">${INFO}</summary><span>${this._t.credit}${d ? `, ${d[3]}.${d[2]}.${d[1]}` : ''}</span></details>`;
+  }
+
+  _push(): void {
+    const view = this._view!;
+    this._pushed = true;
+    const now = new Date();
+    // the state goes into the marker's accessible name; toMarker has no hass to format it
+    const markers = this._devices.map((d) => {
+      const st = this._states.get(d.entity);
+      return { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
+    });
+    view.setMarkers(markers);
+    const lit = markers.some(showsLive);
+    if (lit !== this._hiddenByPicture) { this._hiddenByPicture = lit; this._pickPicture(); }
+    // a motion glow goes out with no state change, so the markers are pushed again once a minute
+    this._glowTick(markers.some((m) => m.glow));
+    view.setRoomChips(roomChips(markers, this._config.model.rooms || [], this._lang));
+    this._pushCar();
+    if (this._sheet === 'room') this._refreshRoom();
+    else if (this._sheet === 'layers') { this._renderLayers(); this._syncTime(); }
+  }
+
+  _glowTick(on: boolean): void {
+    if (on && !this._glowTimer) this._glowTimer = setInterval(() => { if (this._view) this._push(); }, 60000);
+    else if (!on && this._glowTimer) { clearInterval(this._glowTimer); this._glowTimer = null; }
+  }
+
+  // acts only when home/away changes, so attribute updates (a new location) never replay the drive-in
+  _pushCar(): void {
+    const car = this._car;
+    if (!car) return;
+    const st = car.entity ? this._carSt : undefined;
+    const first = this._carHome === undefined, was = this._carHome;
+    const now = carHome(st);
+    // unavailable and unknown keep the last known value; on the first push they count as away
+    const home = now === null ? !!was : now;
+    this._carHome = home;
+    if (!first && home === was) return;
+    this._view!.setCar(carMove(home, st, car.entity as string));
+    this._pickPicture();
+  }
+
+  // update the open sheet's rows in place: replacing them would drop focus and a tap in progress
+  _refreshRoom(): void {
+    this.shadowRoot.querySelectorAll<HTMLElement>('.sheet [data-entity]').forEach((row) => {
+      const d = this._devices.find((x) => x.entity === row.dataset['entity'])!;
+      const st = this._states.get(d.entity);
+      row.className = toMarker(d, st).state;
+      row.querySelector('.st')!.textContent = this._stateText(st);
+    });
+  }
+
+  // a camera opens its picture over the view, its arrows walking cameraRing(); anything else goes
+  // where _go() sends it
+  _open(entityId: string): void {
+    if (entityId.startsWith('camera.') && this._ring(entityId).length) openCamera(this._asCameraHost(), entityId);
+    else this._go(entityId);
+  }
+
+  // config.views maps an entity to the view it opens instead of more-info: a camera's full screen
+  _go(entityId: string): void {
+    const path = (this._config.views || {})[entityId];
+    if (path) this._navigate(path);
+    else this._moreInfo(entityId);
+  }
+
+  // the cameras the panel's arrows walk from id, round this house's middle
+  _ring(id: string): string[] {
+    return cameraRing(this._devices, id, houseCentre(this._config.model.rooms));
+  }
+
+  _asCameraHost(): CameraHost {
+    return this as unknown as CameraHost;
+  }
+
+  _navigate(path: string): void {
+    this.dispatchEvent(new CustomEvent('hass-action', { detail: { action: 'tap', config: { tap_action: { action: 'navigate', navigation_path: path } } }, bubbles: true, composed: true }));
+  }
+
+  _moreInfo(entityId: string): void {
+    this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
+  }
+
+  _stateText(st: HassState | undefined): string {
+    if (!st) return this._t.missing;
+    if (this._hass && typeof this._hass.formatEntityState === 'function') return this._hass.formatEntityState(st);
+    return st.state;
+  }
+
+  _closeAny(): void {
+    if (this._sheet === 'layers') this._closeSheet();
+    else if (this._sheet === 'camera') closeCamera(this._asCameraHost());
+    else this._openRoom(null);
+  }
+
+  _closeSheet(): void {
+    const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
+    this._sheet = null;
+    sheet.hidden = true;
+    sheet.innerHTML = '';
+    this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'false');
+  }
+
+  // a room sheet and Kihid replace each other; a tap on empty space and the roof going on close
+  // only a room sheet
+  _openRoom(id: string | null): void {
+    if (this._sheet === 'camera') closeCamera(this._asCameraHost());
+    const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
+    const room = id ? this._config.model.rooms?.find((r) => r.id === id) : undefined;
+    if (!room && this._sheet === 'layers') return;
+    this._room = room ? id : null;
+    // the camera moves in on an opened room and stays where it is when the sheet closes
+    this._view?.focusRoom(this._room);
+    if (!room) return this._closeSheet();
+    this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'false');
+    const mod = this._mod!;
+    const rows = this._devices.filter((d) => d.room === id).map((d) => {
+      const st = this._states.get(d.entity);
+      return { entity: d.entity, type: d.type, name: d.name, state: toMarker(d, st).state, stateText: this._stateText(st) };
+    });
+    sheet.innerHTML = roomSheet(this._t, room, formatsFor(this._lang).nf1.format(mod.roomArea(room as never)), rows, mod.icon);
+    sheet.hidden = false;
+    this._sheet = 'room';
+  }
+
+  // a future item's sheet: its facts, and for PV the clear-sky estimate at the sun's time
+  _openFeature(id: string): void {
+    const fut = this._config.model.future || {}, item = (fut.items || []).find((it) => it.id === id);
+    if (!item || !this._mod) return;
+    if (this._sheet === 'camera') closeCamera(this._asCameraHost());
+    const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
+    this._room = null;
+    this._view?.focusRoom(null);
+    this._feature = item;
+    sheet.innerHTML = featureSheet(this._t, featureText(item, fut.as_of, null, this._lang), this._mod.icon);
+    this._sheet = 'feature';
+    this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'false');
+    sheet.hidden = false;
+    this._renderPv(this._view ? this._view.sun() : null);
+  }
+
+  // the PV line, left out without a sun (no place) or for another kind
+  _renderPv(sun: SunNow | null): void {
+    const el = this.shadowRoot.querySelector<HTMLElement>('.sheet .pv'), item = this._feature, mod = this._mod!;
+    if (!el || !item) return;
+    const roofs = this._config.model.roofs || {};
+    if (item.kind !== 'pv' || !sun || !roofs[item.roof!] || !(item.kwp! > 0)) { el.hidden = true; return; }
+    const kw = mod.pvNow(item.kwp!, mod.roofNormal(this._config.model as never, item.roof!, item.pos), sun);
+    el.textContent = featureText(item, null, { kw, alt: sun.alt, time: sun.time, live: !this._time }, this._lang).pv;
+    el.hidden = false;
+  }
+
+  _openLayers(): void {
+    if (this._sheet === 'camera') closeCamera(this._asCameraHost());
+    const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
+    this._room = null;
+    this._view?.focusRoom(null);
+    sheet.innerHTML = layersSheet({ t: this._t, hero: this._isHero, mode: this._view?.mode() ?? 'roof', style: this._style, lit: this._lit(), picked: !!this._time }, this._mod!.icon);
+    this._sheet = 'layers';
+    this._syncTime();
+    this._renderLayers();
+    sheet.hidden = false;
+    this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'true');
+  }
+
+  // rows are replaced only when the set of layers changes, so a switch keeps its focus
+  _renderLayers(): void {
+    const list = this.shadowRoot.querySelector<HTMLElement>('.sheet .switches');
+    if (!list || !this._view) return;
+    const layers = sortLayers(this._view.layers());
+    const ids = layers.map((l) => l.id).join(' ');
+    if (list.dataset['ids'] !== ids || !layers.length) {
+      list.dataset['ids'] = ids;
+      list.innerHTML = switchRows(this._t, layers);
+      return;
+    }
+    list.querySelectorAll('[data-layer]').forEach((row, i) => row.setAttribute('aria-checked', String(layers[i]!.on)));
+  }
+
+  _switchLayer(id: string, on: boolean): void {
+    this._view!.setLayer(id as never, on);
+    this._writeLayers(storeLayer(this._readLayers(), id, on, this._mod!.seasonWindow(new Date())));
+    this._renderLayers();
+    this._pickPicture();
+  }
+
+  // once a minute while mounted (a tablet mounted on 31 October) and on every time set: the
+  // season of the day shown, the sliders' or today's, switches its layer to that season's
+  // default, unless a switch flipped in today's window holds it; today's window ending drops
+  // that switch even while a kept slider day stays in its season
+  _checkSeason(now: Date = new Date()): void {
+    if (!this._view || !this._mod) return;
+    const on = this._mod.seasonOn(this._time || now), win = this._mod.seasonWindow(now);
+    if (on === this._season && win === this._window) return;
+    this._season = on;
+    this._window = win;
+    if (SEASONAL in resolveLayers(this._readLayers(), win)) return;
+    this._view.setLayer(SEASONAL, on);
+    if (this._sheet === 'layers') this._renderLayers();
+    this._pickPicture();
+  }
+}

@@ -10,7 +10,8 @@ builds and saves. Edit there, run here, and HA picks the new config up live.
 Usage:  ha-dashboard.py            (saves the Overview to "lovelace")
 Needs:  python3 with `websockets`, the HA long-lived token in
         ~/.config/khe/ha-token, optional family list in ~/.config/khe/ha-people.json,
-        optional 3D house model (HOUSE3D_MODEL, below).
+        optional 3D house model (HOUSE3D_MODEL, below), which needs the engine package
+        (`npm ci`) and Node 26 or later (HOUSE3D_NODE when `node` is older).
 """
 
 import asyncio
@@ -21,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard
-import house3d_model
+import house3d_cli
 
 HA = "192.168.0.11:8123"
 URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
@@ -51,21 +52,30 @@ def _local(name, default):
 
 # The 3D card's model: every layer but the standalone viewer's showcase, with the family's room
 # names, so it lives only in HA's .storage. None when there is no model.
-def house3d_card_model():
-    path = os.environ.get("HOUSE3D_MODEL") or str(
+def house3d_model_path():
+    return os.environ.get("HOUSE3D_MODEL") or str(
         Path(__file__).resolve().parents[2] / "khe-meta/house/house-model.md"
     )
+
+
+def house3d_card_model():
+    path = house3d_model_path()
     if not os.path.exists(path):
         print(
             f"house3d: no model at {path}, the 3D view is left out (saving removes a live one)",
             file=sys.stderr,
         )
         return None
-    layers = house3d_model.read_layers(path)
-    problems = house3d_model.validate(layers)
+    problems = house3d_cli.problems(path)
     if problems:
         raise SystemExit("house3d model: " + "; ".join(problems))
-    return house3d_model.card_model(layers)
+    return house3d_cli.card_model(path)
+
+
+# The hash of the card model, taken from the model file, so before the car's entity goes in, as
+# the stills tool takes it.
+def house3d_model_hash():
+    return house3d_cli.card_model_hash(house3d_model_path())
 
 
 # The model's own car entity wins; the house file's only fills a missing one.
@@ -78,13 +88,12 @@ def with_car_entity(model, entity):
     return {**model, "car": {**car, "entity": entity}}
 
 
-# The tablet hero's pictures (ADR-019) from the set's index, when the set was made from this model
-# (its hash taken before the car's entity goes in, as the stills tool takes it); HA's media view
-# serves images only, so the card gets the index here.
+# The tablet hero's pictures (ADR-019) from the set's index, when the set was made from this model;
+# HA's media view serves images only, so the card gets the index here.
 def house3d_pictures(model, index):
     if model is None or not index:
         return None
-    if index.get("model") != house3d_model.card_model_hash(model):
+    if index.get("model") != house3d_model_hash():
         print(
             "house3d: the pictures were made from another model, the tablet shows the live house",
             file=sys.stderr,

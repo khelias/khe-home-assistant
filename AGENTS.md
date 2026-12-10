@@ -41,8 +41,10 @@ This file holds rules and pointers; the reference lives in:
   columns on three and the middle on the living-room tablet ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
   Foto in the hero and on a first visit, and the tablet hero's winter
   Cycles pictures ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
-  and one period and one unit for Energia, Soojuspump and Ventilatsioon
+  one period and one unit for Energia, Soojuspump and Ventilatsioon
   ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
+  and the 3D card built from the engine's package and committed
+  ([ADR-021](docs/decisions/021-the-card-is-a-committed-bundle.md))
 - [ROADMAP.md](ROADMAP.md) - house automation, near-term and the long form
 
 House documentation (HA rollout, dashboard layout, HVAC protocols, energy)
@@ -79,10 +81,12 @@ demo/              the public demo: the house's Overview on made-up data,
                    player in scenario.js; not deployed to HA
 docs/              operational notes and the README screenshot
   decisions/       ADRs: NNN-slug.md, numbered from 001
-house3d/           3D house view: the HA card house3d-card.js, and the engine's
-                   pinned copy from khe-house3d (core house3d.js, scene/,
-                   viewer.html, place.html, vendored three.js), never edited
-                   here (below)
+card/              the 3D house card in TypeScript (src/) on the engine
+                   package @khelias/house3d, and build.mjs, which writes
+                   house3d/ and demo/model.json (ADR-021)
+house3d/           the card's committed build, never edited by hand: the entry
+                   house3d-card.js, the engine module house3d.js, Foto's
+                   assets/ and build.json (version and hashes)
 scripts/           dashboard/ package (entities.py as the single source of house
                    entity ids, primitives.py, view modules kodu/energia/climate/
                    security/media/settings and overview.py, no I/O; ADR-005 to
@@ -94,20 +98,17 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    English, ADR-003), dashboard_scenarios.py (the demo's
                    scenarios),
                    ha-ws.py (HA WebSocket commands from the CLI),
-                   house3d-build.py (the demo build; the viewer build and
-                   scan go to the engine's house3d_viewer.py),
-                   house3d-copy.sh (writes and checks the engine's copy),
-                   house3d_model.py and house3d_viewer.py (the engine's
-                   copy), house3d-test.sh (the 3D card's, demo's and the
-                   cards' tests),
+                   house3d-build.py (the demo build, and the viewer build and
+                   privacy scan through the engine's CLI), house3d_cli.py
+                   (runs that CLI with Node 26 or later: the model, its hash,
+                   validation),
                    pv-sim.py (rooftop PV, battery and EV simulation against
                    the Estfeed hourly load), check.sh, install-hooks.sh
-tests/house3d/     3D card and demo tests: the demo build (Python unittest),
-                   the demo dashboard, its recorder and scenario player
-                   (node:test) on the made-up demo house fixture-demo.md,
-                   the card (engine-card.test.mjs over the copy's
-                   engine-harness.mjs) on the test house fixture-model.md;
-                   both houses and the harness are the engine's copy
+tests/house3d/     3D card and demo tests: the demo build (Python unittest);
+                   the card, the demo dashboard, its recorder and scenario
+                   player (Vitest) on the package's made-up houses
+                   (fixture-model.md, fixture-demo.md)
+tests/browser/     the built demo in Chromium and WebKit (Playwright)
 tests/dashboard/   dashboard generator, demo catalogue and scenario tests
                    (Python unittest, split by view area over helpers.py)
 tests/cards/       the dashboard cards' pure helpers and module invariants
@@ -119,18 +120,25 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 
 - Setup once after cloning: `python3 -m venv .venv && .venv/bin/pip install
   ruff==0.17.0` (the version `ci.yml` pins; `.venv/Scripts` on Windows), then
-  `bash scripts/install-hooks.sh` for the gitleaks pre-commit hook.
+  `bash scripts/install-hooks.sh` for the gitleaks pre-commit hook. Node 26
+  (`.nvmrc`); `check.sh` runs `npm ci` itself when the lock file moved.
 - `bash scripts/check.sh` is the whole check: `bash -n` on every
-  `scripts/*.sh`, `scripts/house3d-copy.sh --check`,
-  `scripts/house3d-test.sh` (needs `node` and `python3`), the
-  dashboard tests, the privacy scan of the demo when the real model is at
-  hand (skipped in CI) and ruff lint and format over `scripts/`. It runs
-  everything and exits 1 if anything failed. CI runs it with `RUFF=ruff`, the
-  workspace commit gate before each commit.
+  `scripts/*.sh`, the TypeScript check, Vitest, `house3d/` against its
+  `build.json`, the dashboard cards' tests, the Python tests, the privacy
+  scan of the demo when the real model is at hand (skipped in CI) and ruff
+  lint and format over `scripts/`. It runs everything and exits 1 if anything
+  failed. CI runs it with `RUFF=ruff`, the workspace commit gate before each
+  commit.
+- `npm run build` rebuilds `house3d/` and `demo/model.json` after a change to
+  `card/` or an engine bump; the check fails until it has run.
+- `npm run test:browser` builds the demo and drives it in Chromium and WebKit
+  on a software GPU (`npx playwright install chromium webkit` once). Not part
+  of the check or CI: run it after a card or engine change.
 - `ruff check --fix scripts && ruff format scripts` before committing Python.
 - `python3 -I scripts/house3d-build.py --demo OUTDIR` builds the demo from the
-  made-up demo house only (`tests/house3d/fixture-demo.md`): the card, the
-  engine, the dashboard cards, `demo/` and the generated dashboard, states,
+  made-up demo house only (the committed `demo/model.json`): the built card
+  and engine from `house3d/`, the dashboard cards, `demo/` and the generated
+  dashboard, states,
   series and recorder profiles, in Estonian and as `*.en.json` in English,
   which the demo shows with `?lang=en` ([ADR-003](docs/decisions/003-demo-in-english.md),
   [ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)). khe-sites
@@ -138,15 +146,13 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
   deploy: a push to khe-sites, its weekly schedule, or
   `gh workflow run deploy.yml -R khelias/khe-sites`, which the agent runs
   itself after a demo change lands on `main`.
-- `bash scripts/house3d-copy.sh <commit>` writes the 3D engine's copy from
-  [khe-house3d](https://github.com/khelias/khe-house3d) at that commit (a full
-  sha on its `main`; a fork's commit or a symlink is refused) with its hashes
-  in `house3d-engine.json` ([estate
-  ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)).
-  The copy is what that file's `include` lists, the script among them, but
-  the card, its `own`; it is never edited here (`--check` fails on it):
-  change khe-house3d and bump the copy, with `HOUSE3D_VERSION` and the
-  Lovelace resource's `?v=`. Ruff leaves the copy's Python out.
+- The engine is [khe-house3d](https://github.com/khelias/khe-house3d), taken
+  as the npm package `@khelias/house3d`, pinned exactly with the `three` it is
+  tested with ([estate
+  ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)).
+  An engine change is a release there and a bump here: change the pin,
+  `npm install`, `npm run build`, `npm run test:browser`, and after the deploy
+  the Lovelace resource's `?v=`.
 - `ha-ws.py` and `ha-dashboard.py` import `websockets`, and `pv-sim.py`
   needs numpy and scipy (plus websockets for its `fetch`). The `.venv` above
   carries only ruff; run those scripts from a venv that has them.
@@ -163,20 +169,21 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
    khe-workspace commit gate; names and street addresses by nobody.
 2. **The 3D view and the demo carry no house data.** The model is khe-meta's
    `house/house-model.md`. Run `scripts/house3d-build.py --scan <model>
-   house3d/` with the real model before every commit that touches
-   `house3d/`, and before publishing anything built from the model.
-   `check.sh` scans `house3d/`, `cards/`, `demo/`, `scripts/dashboard_demo.py`,
-   its English, `scripts/dashboard_scenarios.py` and every module under
-   `scripts/dashboard/` except `entities.py`, the
-   test and demo houses and the whole fresh demo build with `--count` whenever the
+   house3d/ card/` with the real model before every commit that touches
+   them, and before publishing anything built from the model.
+   `check.sh` scans `house3d/`, `card/`, `cards/`, `demo/`,
+   `scripts/dashboard_demo.py`, its English, `scripts/dashboard_scenarios.py`,
+   every module under `scripts/dashboard/` except `entities.py`, the cards'
+   test fixtures and the whole fresh demo build with `--count` whenever the
    model is at hand (the main checkout's khe-meta or `HOUSE3D_MODEL`), so the
-   commit gate covers the demo; CI has no model. What the two houses may
-   carry anyway (their `devices` key) is allowed
-   per file in `check.sh`, with the reason, not by loosening a pattern. The ids and labels the scan flags are spelled once,
-   in `scripts/dashboard/entities.py`, and the demo takes them from there.
-3. **Modules under `house3d/scene/` and `cards/parts/` import nothing**
-   ([notes](docs/operational-notes.md#the-3d-house-view-house3d)); the engine
-   and card module tests enforce it.
+   commit gate covers the demo; CI has no model. What the demo's models and
+   the engine module may carry anyway (a `devices` key) is allowed per file in
+   `check.sh` and `house3d-build.py`, with the reason, not by loosening a
+   pattern. The ids and labels the scan flags are spelled once, in
+   `scripts/dashboard/entities.py`, and the demo takes them from there.
+3. **Modules under `cards/parts/` import nothing**
+   ([ADR-002](docs/decisions/002-own-dashboard-cards.md)); the card module
+   tests enforce it. The 3D card is bundled, so its modules import freely.
 4. **Fork PRs can reach the homelab runner**, since the deploy runs there:
    approve a fork run as the workspace `AGENTS.md` says ([estate
    ADR-023](https://github.com/khelias/khe-architecture/blob/main/decisions/023-agent-pushes-where-its-session-allows.md)
@@ -185,7 +192,8 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 ## Deploy
 
 A push to `main` that touches `config/`, `house3d/` or `cards/` runs `deploy.yml` on
-the homelab runner. It first runs `house3d-copy.sh --check`, which stops it on a changed engine copy; then a throwaway container of the running HA image (no
+the homelab runner, which copies `house3d/` as committed (CI's check against
+`build.json` is its integrity check). A throwaway container of the running HA image (no
 network, entrypoint `sh`, so no second HA starts) checks that the volume
 holds `.storage`, runs `check_config` on a copy of `config/`, then replaces
 `configuration.yaml`, `packages/`, `tuya_local_devices/`, `www/house3d/` and
@@ -202,14 +210,11 @@ Automated writers
 ([estate ADR-007](https://github.com/khelias/khe-architecture/blob/main/decisions/007-automated-writers.md)): Renovate
 automerges GitHub Actions minor and patch updates, digests and pins
 (`renovate.json`) once a release is three days old, and every merge to `main` that touches `config/`,
-`house3d/` or `cards/` deploys the config. `house3d-bump.yml` runs weekly and on dispatch: it
-copies khe-house3d's `main`, bumps `HOUSE3D_VERSION`, runs `check.sh` and only then opens or
-updates one PR from the bot's branch `house3d-bump` ([estate
-ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
-point 3); a PR closed unmerged declines that engine commit, and the workflow token's PR starts
-no `ci.yml`, so close and reopen it for the required check. Merging deploys, and the Lovelace
-resource's `?v=` stays a manual step. To stop it, disable the workflow. The way back is to revert the commit on
-`main` and push: the revert is a new config deploy, and HA keeps running
+`house3d/` or `cards/` deploys the config. It never automerges `@khelias/house3d` or `three`
+([estate
+ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md));
+a bump of either is merged by hand, and the Lovelace resource's `?v=` stays a manual step. The
+way back is to revert the commit on `main` and push: the revert is a new config deploy, and HA keeps running
 what it loaded last until a restart or reload, so restart or reload it
 after the revert lands.
 

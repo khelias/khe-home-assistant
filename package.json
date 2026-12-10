@@ -1,0 +1,27 @@
+{
+  "name": "khe-home-assistant",
+  "private": true,
+  "type": "module",
+  "description": "The 3D house card of this Home Assistant, built on @khelias/house3d",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "node card/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "node -e \"fs.rmSync('.demo-build', { recursive: true, force: true })\" && python3 -I scripts/house3d-build.py --demo .demo-build && playwright test"
+  },
+  "dependencies": {
+    "@khelias/house3d": "0.1.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
