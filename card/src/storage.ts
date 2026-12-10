@@ -5,7 +5,7 @@ import type { Style } from './types.js';
 
 export const memory = new Map<string, unknown>();
 
-export const LAYERS_KEY = 'house3d-layers';
+const LAYERS_KEY = 'house3d-layers';
 export type Switches = Record<string, unknown>;
 
 export function readLayers(): Switches {

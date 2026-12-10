@@ -31,7 +31,7 @@ export async function importRetry<T>(load: (url: string) => Promise<T>, urlFor: 
 }
 
 let engine: Promise<Engine> | null = null, loads = 0;
-export const engineUrl = (n: number): string => `./house3d.js?v=${HOUSE3D_VERSION}${n ? `&r=${n}` : ''}`;
+const engineUrl = (n: number): string => `./house3d.js?v=${HOUSE3D_VERSION}${n ? `&r=${n}` : ''}`;
 export function loadEngine(): Promise<Engine> {
   engine ??= importRetry<Engine>((url) => import(/* @vite-ignore */ url), () => engineUrl(loads++)).catch((e) => {
     engine = null;

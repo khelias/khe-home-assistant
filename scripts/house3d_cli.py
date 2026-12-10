@@ -5,6 +5,7 @@ It needs Node 26 or later: HOUSE3D_NODE, else the `node` on PATH (the desktop ap
 old one).
 """
 
+import functools
 import json
 import os
 import re
@@ -20,6 +21,7 @@ FIXTURES = PACKAGE / "dist" / "fixtures"
 NODE_MAJOR = 26
 
 
+@functools.cache
 def node():
     """A Node new enough for the engine, or exit saying what to do."""
     exe = os.environ.get("HOUSE3D_NODE") or shutil.which("node")

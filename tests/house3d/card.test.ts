@@ -924,14 +924,14 @@ describe('what changed with the engine', () => {
     const mod = { seasonOn, seasonWindow, isLit, icon: () => '', createViewer: (_el: unknown, _model: unknown, o: unknown) => { options = o; starts++; return new Promise((r) => { resolve = () => r(view); }); } };
     const token = {};
     const el = bare({ _config: { model }, _isHero: false, _style: 'photo', _time: null, _sceneTime: undefined, _keep: null, _car: null, _t: TEXT.et, _heroLayers: {}, _states: new Map(),
-      _token: token, _mounting: token, _hass: undefined, shadowRoot: { querySelector: element, querySelectorAll: () => [] }, _unveil: () => unveiled.push(true) });
+      _token: token, _hass: undefined, shadowRoot: { querySelector: element, querySelectorAll: () => [] }, _unveil: () => unveiled.push(true) });
     Object.defineProperty(el, 'isConnected', { value: true, configurable: true });
     storage();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const done = el._mount(mod, token, element());
     const again = () => {
       const next = {};
-      el._token = el._mounting = next;
+      el._token = next;
       return el._mount(mod, next, element());
     };
     return { el, done, again, starts: () => starts, resolve: () => resolve(), options: () => options, classes, disposed, unveiled };
@@ -943,7 +943,6 @@ describe('what changed with the engine', () => {
     m.resolve();
     await m.done;
     expect(m.el._view).toBeTruthy();
-    expect(m.el._mounting).toBeNull();
     expect(m.classes).toContain('h3d');
     expect(m.classes).toContain('h3d-real');
     expect(m.options()).toMatchObject({ theme: 'photo', homeMargin: 0.12, car: 'away' });

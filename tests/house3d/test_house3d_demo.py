@@ -20,10 +20,6 @@ hb = importlib.util.module_from_spec(_bspec)
 _bspec.loader.exec_module(hb)
 
 
-def card_version():
-    return json.loads((SRC / "build.json").read_text(encoding="utf-8"))["version"]
-
-
 def run(*args, env=None):
     return subprocess.run([sys.executable, "-I", str(BUILD), *map(str, args)], capture_output=True, text=True, env=env)
 
@@ -94,7 +90,7 @@ class Demo(unittest.TestCase):
             self.assertFalse((out / "dashboard.js").exists())
 
     def test_demo_carries_the_card_and_demo_versions(self):
-        version = card_version()
+        version = hb.card_version()
         cards = hb.cards_version()
         demo = hb.demo_version(f"{version}/{cards}")
         self.assertEqual(

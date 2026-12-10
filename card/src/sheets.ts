@@ -5,14 +5,14 @@ import { esc, formatsFor, pad, textFor, type Text } from './text.js';
 import type { FutureItem, Room, Style } from './types.js';
 
 // The Kihid sheet's switches, in this order.
-export const LAYER_ORDER = ['markers', 'fans', 'trees', 'car', 'surroundings', 'future', 'winter'];
+const LAYER_ORDER = ['markers', 'fans', 'trees', 'car', 'surroundings', 'future', 'winter'];
 export const sortLayers = <L extends { id: string }>(layers: readonly L[]): L[] => {
   const rank = (id: string) => (LAYER_ORDER.includes(id) ? LAYER_ORDER.indexOf(id) : LAYER_ORDER.length);
   return [...layers].sort((a, b) => rank(a.id) - rank(b.id));
 };
 
 // The lit styles' sliders: the time of day in quarter hours (96 is 24:00) and the day of this year.
-export const yearStart = (): Date => new Date(new Date().getFullYear(), 0, 1);
+const yearStart = (): Date => new Date(new Date().getFullYear(), 0, 1);
 export const dayOfYear = (d: Date): number => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - yearStart().getTime()) / 86400000);
 export const hourText = (q: number): string => `${pad(Math.floor(q / 4))}:${pad((q % 4) * 15)}`;
 export const dayDate = (n: number): Date => new Date(yearStart().getFullYear(), 0, 1 + n);

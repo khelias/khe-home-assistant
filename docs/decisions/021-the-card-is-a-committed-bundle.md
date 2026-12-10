@@ -20,9 +20,9 @@ with Python alone, on Node 24, without installing anything here.
    engine module `./house3d.js?v=<version>` with one retry, so a cached old
    entry still finds a file, and Foto's assets in `assets/`.
 2. **`house3d/build.json` is the record of the build**: the version (a
-   digest of the inputs), the SHA-256 of the card's sources, of the build
-   configuration and of the lock entries for `@khelias/house3d` and `three`,
-   and the SHA-256 of every output file. `scripts/check.sh` fails when the
+   digest of the inputs and of the bundler's versions), the SHA-256 of the
+   card's sources, of the build configuration and of the lock entries for
+   `@khelias/house3d` and `three`, and the SHA-256 of every output file. `scripts/check.sh` fails when the
    inputs or the outputs differ from it, which keeps an integrity check on
    the served files.
 3. **Toolchain bumps (Vite, TypeScript, Vitest, Playwright) are not

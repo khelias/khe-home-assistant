@@ -21,25 +21,29 @@ const at = (path) => relative(ROOT, path).split(sep).join('/');
 // a text file is hashed with LF line ends: Git for Windows checks it out with CRLF
 const digest = (f) => {
   const data = readFileSync(f);
-  return sha(/\.(ts|mjs|js|json)$/.test(f) ? data.toString('utf-8').replaceAll('\r\n', '\n') : data);
+  return sha(/\.(ts|mjs|js|json|md)$/.test(f) ? data.toString('utf-8').replaceAll('\r\n', '\n') : data);
 };
 const files = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name === '.DS_Store' ? [] : [join(dir, e.name)]))
   .sort();
 
+const locked = (name) => {
+  const entry = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf-8')).packages[`node_modules/${name}`];
+  if (!entry) throw new Error(`package-lock.json has no ${name}`);
+  return { version: entry.version, integrity: entry.integrity };
+};
+
 function inputs() {
   const sources = [...files(join(ROOT, 'card', 'src')), join(ROOT, 'card', 'build.mjs'), join(ROOT, 'vite.config.ts'), join(ROOT, 'tsconfig.json')];
-  const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf-8')).packages;
   return {
     sources: Object.fromEntries(sources.map((f) => [at(f), digest(f)])),
-    packages: Object.fromEntries(PACKAGES.map((name) => {
-      const entry = lock[`node_modules/${name}`];
-      if (!entry) throw new Error(`package-lock.json has no ${name}`);
-      return [name, { version: entry.version, integrity: entry.integrity }];
-    })),
+    packages: Object.fromEntries(PACKAGES.map((name) => [name, locked(name)])),
   };
 }
-const versionOf = (i) => sha(JSON.stringify(i)).slice(0, 10);
+// the bundler's versions name the build too: a rebuild after its bump changes the files, so ?v=
+// has to change with them
+const tools = () => Object.fromEntries(['vite', 'rolldown'].map((name) => [name, locked(name).version]));
+const versionOf = (i, t) => sha(JSON.stringify([i, t])).slice(0, 10);
 
 const outputs = () => Object.fromEntries([...files(OUT).filter((f) => f !== MANIFEST), join(ROOT, DEMO_MODEL)]
   .map((f) => [at(f), digest(f)]));
@@ -59,21 +63,21 @@ function check() {
     ...differences(built.inputs?.packages ?? {}, now.packages, 'package'),
     ...differences(built.outputs ?? {}, outputs(), 'built file'),
   ];
-  if (!out.length && built.version !== versionOf(now)) out.push('build.json: its version is not its inputs\'');
+  if (!out.length && built.version !== versionOf(now, built.tools)) out.push('build.json: its version is not its inputs\'');
   return out;
 }
 
 async function write() {
   const { build } = await import('vite');
-  const now = inputs();
-  const version = versionOf(now);
+  const now = inputs(), used = tools();
+  const version = versionOf(now, used);
   rmSync(OUT, { recursive: true, force: true });
   process.env.HOUSE3D_VERSION = version;
   for (const mode of ['engine', 'card']) await build({ configFile: join(ROOT, 'vite.config.ts'), root: ROOT, mode, logLevel: 'warn' });
   const cli = join(ROOT, 'node_modules/@khelias/house3d/dist/cli.js');
   execFileSync(process.execPath, [cli, 'assets', join(OUT, 'assets')], { stdio: 'inherit' });
   writeFileSync(join(ROOT, DEMO_MODEL), execFileSync(process.execPath, [cli, 'model', '--demo']));
-  writeFileSync(MANIFEST, `${JSON.stringify({ version, inputs: now, outputs: outputs() }, null, 1)}\n`);
+  writeFileSync(MANIFEST, `${JSON.stringify({ version, inputs: now, tools: used, outputs: outputs() }, null, 1)}\n`);
   console.log(`built house3d/ ${version} (@khelias/house3d ${now.packages['@khelias/house3d'].version})`);
 }
 

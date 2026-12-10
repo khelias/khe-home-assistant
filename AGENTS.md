@@ -293,8 +293,9 @@ the operator first; an approval covers that task only.
   own look (ADR-035 points 1 and 9):
   the dashboard may use glass, blur, gradients and its own controls, and
   honours reduced transparency and reduced motion. The family shell around
-  the house, the `/ha/` demo's header, follows ADR-035; this repo has no npm
-  project and is outside the family's design check (`khe-design-lint`). On
+  the house, the `/ha/` demo's header, follows ADR-035; this repo is outside
+  the family's design check (`khe-design-lint`), its npm project building only
+  the 3D card. On
   `/ha/` the header takes the dark family values until the 3D view has a
   light theme.
 - **Keep the house idiom in a new view**, and read two existing views first.

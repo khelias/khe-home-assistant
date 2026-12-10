@@ -6,7 +6,7 @@ import type { CardConfig, HassState, Style } from './types.js';
 
 // switched off until the user turns it on: what the house does not have yet. Every other layer
 // starts on, the camera fans too, which the engine alone starts off.
-export const LAYERS_OFF: Record<string, boolean> = { future: false };
+const LAYERS_OFF: Record<string, boolean> = { future: false };
 export const layerDefault = (id: string): boolean => LAYERS_OFF[id] ?? true;
 
 // the home view's clear margin when the card config names none: v1's, so no framing moved with

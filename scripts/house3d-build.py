@@ -133,16 +133,14 @@ def build_demo(outdir):
 def engine_allowed(args):
     """`house3d scan`'s arguments, with the engine module's `devices` label allowed: its schema
     validator names the key without carrying one. Allowed in that file alone."""
-    i = 0
-    while i < len(args) and args[i].startswith("--"):
-        i += {"--allow-devices-key": 2, "--allow-device-name": 3}.get(args[i], 1)
+    # the CLI takes --count only first
+    n = 1 if args[:1] == ["--count"] else 0
     allow = []
-    for p in map(Path, args[i + 1 :]):
+    for p in map(Path, args[n:]):
         module = p if p.name == ENGINE else p / ENGINE
         if module.is_file():
             allow += ["--allow-devices-key", str(module)]
-    # after the caller's options: the CLI takes --count only first
-    return [*args[:i], *allow, *args[i:]]
+    return [*args[:n], *allow, *args[n:]]
 
 
 def main(argv):

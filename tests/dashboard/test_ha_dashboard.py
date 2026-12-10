@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import house3d_cli
 from dashboard import walk
+from helpers import card_model
 
 FIXTURE = house3d_cli.FIXTURES / "fixture-model.md"
 
@@ -28,7 +29,7 @@ def load_ha_dashboard():
 
 
 def model_without_car_entity():
-    model = house3d_cli.card_model(FIXTURE)
+    model = card_model(FIXTURE)
     del model["car"]["entity"]
     return model
 
