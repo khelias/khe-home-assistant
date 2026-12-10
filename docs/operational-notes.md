@@ -398,18 +398,19 @@ Cycles stills from HA's `media/house3d/` (`media_dirs` in
 the live markers. Any interaction, non-default layer, active door/gate/pergola
 or car animation, or night falls back to live 3D (returning to home 2 min after
 the last touch). `ha-dashboard.py` reads the index from
-`~/.config/khe/house3d-stills.json` and omits it when `card_model_hash()` no
-longer matches the model.
+`~/.config/khe/house3d-stills.json` and omits it when its model hash no longer
+matches the model.
 
 Regenerate after a change to the house model, the hero's size or `home_margin`,
 or an engine bump that affects Foto, winter, lights, building or ground:
 
 1. Read `data-hero-size` on the tablet layout (1480x924 window, HA sidebar
    hidden).
-2. In `khe-house3d` at this repo's pinned engine commit, run outside the
-   sandbox:
+2. In `khe-house3d` at the release this repo pins, 0.1.1 or later (Node 26,
+   `npm ci`), run outside the sandbox:
    `bash scripts/house3d-stills.sh <khe-meta house-model.md> <out> --size <WxH> --place <lat,lon>`
-   (~7 h at 128 samples; re-running renders only missing frames).
+   (hours: about 25 s a frame at 64 samples, some 7 h for the winter's frames,
+   and longer at the default 128; re-running renders only missing frames).
 3. Copy `<out>/index.json` to `~/.config/khe/house3d-stills.json`, copy `<out>`
    into the HA config volume as `media/house3d.new` via a throwaway container
    of the running HA image, then `mv` it over `media/house3d`.
