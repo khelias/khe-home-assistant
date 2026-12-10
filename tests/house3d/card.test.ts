@@ -670,6 +670,19 @@ describe('the tablet hero\'s pictures', () => {
     for (const p of [null, 'house3d', { ...PICTURES, dir: '' }, { ...PICTURES, files: 'x' }]) expect(pictureIndex(p)).toBeNull();
   });
 
+  // the index of a sample set of the engine's test house, rendered by khe-house3d's
+  // scripts/house3d-stills.sh, without its place
+  test('a set rendered by the stills tools is picked for each of its suns and car states', () => {
+    const made = JSON.parse(readFileSync(new URL('./fixtures/stills-index.json', import.meta.url), 'utf-8'));
+    const set = pictureIndex({ dir: 'house3d', size: made.size, camera: made.camera, files: made.frames.map((f: { file: string }) => f.file) })!;
+    expect(set.frames).toHaveLength(made.frames.length);
+    for (const f of made.frames) {
+      // an overcast frame holds for a sun at its altitude in any direction
+      const sun = sunAt(f.az ?? 123, f.alt);
+      expect(pickFrame(set, now({ sun, sky: f.sky, car: f.car, size: made.size, camera: made.camera }))?.file).toBe(f.file);
+    }
+  });
+
   test('pickFrame takes the clear grid cell and the overcast altitude, in each car state', () => {
     for (const car of ['parked', 'away']) {
       expect(fileOf({ car })).toBe(`${car}-clear-180-10.jpg`);
