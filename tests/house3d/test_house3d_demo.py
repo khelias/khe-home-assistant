@@ -6,21 +6,18 @@ import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEMO_HOUSE = ROOT / "tests/house3d/fixture-demo.md"
-ENGINE = ROOT / "house3d"
+sys.path.insert(0, str(ROOT / "scripts"))
+import house3d_cli
+
+# the engine's made-up demo house, which demo/model.json is built from
+DEMO_HOUSE = house3d_cli.FIXTURES / "fixture-demo.md"
+SRC = ROOT / "house3d"
 BUILD = ROOT / "scripts/house3d-build.py"
 DEMO = ROOT / "demo"
 
-_spec = importlib.util.spec_from_file_location("house3d_model", ROOT / "scripts/house3d_model.py")
-hm = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(hm)
 _bspec = importlib.util.spec_from_file_location("house3d_build", BUILD)
 hb = importlib.util.module_from_spec(_bspec)
 _bspec.loader.exec_module(hb)
-
-
-def layers():
-    return hm.read_layers(DEMO_HOUSE)
 
 
 def run(*args, env=None):
@@ -50,19 +47,35 @@ class Demo(unittest.TestCase):
             out = self.build(tmp)
             for name in self.DEMO_FILES:
                 self.assertTrue((out / name).is_file(), name)
-            self.assertTrue((out / "scene").is_dir())
-            self.assertTrue((out / "vendor").is_dir())
+            self.assertTrue((out / "assets" / "basis").is_dir())
+            self.assertFalse((out / "build.json").exists())
             self.assertTrue((out / "parts").is_dir())
             for part in hb.CARDS_PARTS.glob("*.js"):
                 self.assertEqual((out / "parts" / part.name).read_bytes(), part.read_bytes(), part.name)
             model = json.loads((out / "model.json").read_text(encoding="utf-8"))
-            L = layers()
-            self.assertEqual(model["devices"], L["private"]["devices"])
-            self.assertEqual(model["car"], L["private"]["car"])
-            self.assertEqual(model["surroundings"], L["surroundings"]["surroundings"])
+            # the committed demo/model.json is the demo house's card model as the engine builds it
+            self.assertEqual(model, house3d_cli.card_model(DEMO_HOUSE))
+            self.assertIn("devices", model)
+            self.assertIn("car", model)
+            self.assertIn("surroundings", model)
             self.assertIn("walls", model)
             self.assertNotIn("showcase", model)
             self.assertNotIn("room_names", model)
+
+    def test_demo_needs_no_node_and_no_packages(self):
+        # khe-sites builds the demo in a bare checkout with python3 alone
+        with tempfile.TemporaryDirectory() as tmp:
+            self.build(tmp, env={**os.environ, "PATH": "/nonexistent", "HOUSE3D_NODE": "/nonexistent"})
+
+    def test_scan_allows_the_devices_key_in_the_engine_module_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp)
+            args = hb.engine_allowed(["--count", "model.md", str(out), str(DEMO)])
+            engine = str(out / "house3d.js")
+            self.assertEqual(
+                args,
+                ["--count", "--allow-devices-key", engine, "model.md", str(out), str(DEMO)],
+            )
 
     def test_demo_writes_the_dashboard_states_and_series(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -77,7 +90,7 @@ class Demo(unittest.TestCase):
             self.assertFalse((out / "dashboard.js").exists())
 
     def test_demo_carries_the_card_and_demo_versions(self):
-        version = re.search(r"^const HOUSE3D_VERSION = (\d+);", (ENGINE / "house3d-card.js").read_text(), re.M).group(1)
+        version = hb.card_version()
         cards = hb.cards_version()
         demo = hb.demo_version(f"{version}/{cards}")
         self.assertEqual(
@@ -86,7 +99,8 @@ class Demo(unittest.TestCase):
         self.assertRegex(demo, r"^[0-9a-f]{10}$")
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp)
-            self.assertIn(f"?v={version}", (out / "demo.js").read_text(encoding="utf-8"))
+            self.assertIn(f"house3d-card.js?v={version}", (out / "demo.js").read_text(encoding="utf-8"))
+            self.assertIn(version, (out / "house3d-card.js").read_text(encoding="utf-8"))
             self.assertIn(f"khe-cards.js?v={cards}", (out / "demo.js").read_text(encoding="utf-8"))
             self.assertEqual((out / "khe-cards.js").read_bytes(), hb.CARDS.read_bytes())
             for name in ("index.html", "demo.js"):

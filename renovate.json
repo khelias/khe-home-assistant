@@ -33,6 +33,11 @@
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["major", "minor", "patch", "digest"],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "The 3D engine and its three.js are never automerged: they change what the tablet and the demo draw (estate ADR-053)",
+      "matchPackageNames": ["@khelias/house3d", "three"],
+      "automerge": false
     }
   ]
 }

@@ -37,8 +37,10 @@ automations do.
   needs them leaves its card or entity out when they are missing.
 - **The 3D view** is generated from a private model of the house: walls,
   roofs, rooms, the yard, the neighbourhood from the national topographic
-  database, and live device markers. It runs as a custom card inside HA, on
-  the 3D engine from [khe-house3d](https://github.com/khelias/khe-house3d).
+  database, and live device markers. It runs as a custom card inside HA,
+  written in TypeScript on the 3D engine from
+  [khe-house3d](https://github.com/khelias/khe-house3d), published to npm as
+  `@khelias/house3d`.
 
 The quirks behind each of these are in
 [docs/operational-notes.md](docs/operational-notes.md).
@@ -53,8 +55,9 @@ locally at http://localhost:8000 (Python 3.10 or newer):
 python3 -I scripts/house3d-build.py --demo demo-out && python3 -m http.server 8000 --directory demo-out
 ```
 
-The check of the scripts, the 3D view, the dashboard and the demo first
-needs a `.venv` with ruff (the setup line in [AGENTS.md](AGENTS.md)), then:
+The check of the scripts, the 3D view, the dashboard and the demo needs
+Node 26 and a `.venv` with ruff (the setup line in [AGENTS.md](AGENTS.md)),
+then:
 
 ```bash
 bash scripts/check.sh

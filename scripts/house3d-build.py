@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """Build the HA dashboard demo of the made-up demo house; the standalone viewer build and the
-privacy scan are the engine's (house3d_viewer.py, vendored from khe-house3d), and every other
-argument goes to it.
+privacy scan are the engine's (`house3d`, @khelias/house3d, through house3d_cli.py).
 
 Usage:  house3d-build.py --demo OUTDIR                  build the HA dashboard demo of the demo house
-        house3d-build.py MODEL OUTDIR                   house3d_viewer.py: build the viewer, then scan
+        house3d-build.py MODEL OUTDIR                   house3d viewer: build the viewer, then scan
         house3d-build.py --scan [--count] [ALLOW]... MODEL PATH...
-                                                        house3d_viewer.py: scan, exit 1 on any hit
+                                                        house3d scan, exit 1 on any hit
 
-The demo build reads only the made-up demo house (tests/house3d/fixture-demo.md), never a
-model argument or HOUSE3D_MODEL, and writes every .html, .js, .css and .svg of demo/, the HA
-card, the engine, the dashboard cards (cards/khe-cards.js), model.json with every layer the card
-gets in HA, and the dashboard: the house's Overview on made-up data
-(scripts/dashboard_demo.py) as dashboard.json, their starting states as states.json, their
-chart data as series.json and the scenarios a visitor plays (scripts/dashboard_scenarios.py) as
-scenarios.json, the simulated recorder it reads its history and dated states from as
-recorder.json (one file for both languages), and the same in English with the demo house's model as dashboard.en.json,
-states.en.json, series.en.json, scenarios.en.json and model.en.json. In the demo's files __HOUSE3D_VERSION__ becomes the card's version,
-__KHE_CARDS_VERSION__ the dashboard cards' version and __DEMO_VERSION__ a hash of the demo's
-files, the generated JSON files and those two versions. khe-sites publishes it at khe.ee/ha/demo/, in a window on khe.ee/ha/. The demo house is
+The demo build reads only committed files, so it needs python3 alone (khe-sites runs it in a bare
+checkout): the card and the engine as `npm run build` wrote them into house3d/ (their version is
+house3d/build.json's), demo/model.json, the made-up demo house's card model written by the same
+build, never a model argument or HOUSE3D_MODEL, and writes every .html, .js, .css and .svg of
+demo/, the dashboard cards (cards/khe-cards.js), model.json with every layer the card gets in HA,
+and the dashboard: the house's Overview on made-up data (scripts/dashboard_demo.py) as
+dashboard.json, their starting states as states.json, their chart data as series.json and the
+scenarios a visitor plays (scripts/dashboard_scenarios.py) as scenarios.json, the simulated
+recorder it reads its history and dated states from as recorder.json (one file for both
+languages), and the same in English with the demo house's model as dashboard.en.json,
+states.en.json, series.en.json, scenarios.en.json and model.en.json. In the demo's files
+__HOUSE3D_VERSION__ becomes the card's version, __KHE_CARDS_VERSION__ the dashboard cards'
+version and __DEMO_VERSION__ a hash of the demo's files, the generated JSON files and those two
+versions. khe-sites publishes it at khe.ee/ha/demo/, in a window on khe.ee/ha/. The demo house is
 public; the dashboard comes from the generator, which names the real house's devices, so
 check.sh scans the demo build with the real model whenever one is at hand.
 """
@@ -33,15 +35,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_demo
 import dashboard_scenarios
-import house3d_model
-import house3d_viewer
+import house3d_cli
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "house3d"
 DEMO = ROOT / "demo"
 CARDS = ROOT / "cards" / "khe-cards.js"
 CARDS_PARTS = ROOT / "cards" / "parts"
-DEMO_HOUSE = house3d_viewer.DEMO
+BUILD = SRC / "build.json"
+DEMO_MODEL = DEMO / "model.json"
+ENGINE = "house3d.js"
 DEMO_SUFFIXES = (".html", ".js", ".css", ".svg")
 
 
@@ -54,7 +57,7 @@ def version_of(path, name):
 
 
 def card_version():
-    return version_of(SRC / "house3d-card.js", "HOUSE3D_VERSION")
+    return json.loads(BUILD.read_text(encoding="utf-8"))["version"]
 
 
 def cards_version():
@@ -67,8 +70,7 @@ def demo_files(demo=DEMO):
 
 
 def demo_model():
-    layers = house3d_viewer.full_model(DEMO_HOUSE)
-    return house3d_model.with_room_names(house3d_model.merge(layers, house3d_model.CARD))
+    return json.loads(DEMO_MODEL.read_text(encoding="utf-8"))
 
 
 def demo_data(model):
@@ -76,6 +78,7 @@ def demo_data(model):
     scenarios, and the same in English with the demo house's model (ADR-003)."""
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     return {
+        "model.json": dump(model),
         "dashboard.json": dump(dashboard_demo.demo_config(model)),
         "states.json": dump(dashboard_demo.demo_states(model)),
         "series.json": dump(dashboard_demo.demo_series()),
@@ -105,12 +108,14 @@ def demo_version(card, demo=DEMO, data=None):
 def build_demo(outdir):
     model = demo_model()
     data = demo_data(model)
-    out = house3d_viewer.copy_engine(outdir)
-    shutil.copyfile(SRC / "house3d-card.js", out / "house3d-card.js")
+    out = Path(outdir)
+    shutil.copytree(
+        SRC, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("build.json", ".DS_Store")
+    )
     shutil.copyfile(CARDS, out / CARDS.name)
     shutil.copytree(CARDS_PARTS, out / CARDS_PARTS.name, dirs_exist_ok=True)
     # nginx and Cloudflare cache .js for 30 days: ?v= on every module, as on HA's resource URL.
-    # The card and engine keep the card's version, and the dashboard cards theirs, so HA's
+    # The card and engine keep the build's version, and the dashboard cards theirs, so HA's
     # resource URLs move only with them.
     version, cards = card_version(), cards_version()
     demo = demo_version(f"{version}/{cards}", data=data)
@@ -119,20 +124,34 @@ def build_demo(outdir):
         text = text.replace("__HOUSE3D_VERSION__", version).replace("__DEMO_VERSION__", demo)
         text = text.replace("__KHE_CARDS_VERSION__", cards)
         (out / f.name).write_text(text, encoding="utf-8")
-    house3d_viewer.write_model(out, model)
     for name, text in data.items():
         (out / name).write_text(text, encoding="utf-8")
-    print(f"built demo {out} (card v{version}, cards v{cards}, demo {demo})")
+    print(f"built demo {out} (card {version}, cards v{cards}, demo {demo})")
     return 0
+
+
+def engine_allowed(args):
+    """`house3d scan`'s arguments, with the engine module's `devices` label allowed: its schema
+    validator names the key without carrying one. Allowed in that file alone."""
+    # the CLI takes --count only first
+    n = 1 if args[:1] == ["--count"] else 0
+    allow = []
+    for p in map(Path, args[n:]):
+        module = p if p.name == ENGINE else p / ENGINE
+        if module.is_file():
+            allow += ["--allow-devices-key", str(module)]
+    return [*args[:n], *allow, *args[n:]]
 
 
 def main(argv):
     if len(argv) == 2 and argv[0] == "--demo":
         return build_demo(argv[1])
-    if argv[:1] == ["--demo"]:
-        print(__doc__.split("\n\n")[1], file=sys.stderr)
-        return 2
-    return house3d_viewer.main(argv)
+    if argv[:1] == ["--scan"] and len(argv) > 2:
+        return house3d_cli.run("scan", *engine_allowed(argv[1:])).returncode
+    if len(argv) == 2 and not argv[0].startswith("--"):
+        return house3d_cli.run("viewer", *argv).returncode
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

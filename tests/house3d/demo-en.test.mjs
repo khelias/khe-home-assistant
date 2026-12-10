@@ -1,8 +1,8 @@
 // Tests of the demo's English UI (ADR-003): demo/strings.js picks English from ?lang=en, and
 // cards.js and charts.js format with it. The formatters are fixed when the modules load, so this
 // file sets location before importing them, in its own process; demo.test.mjs keeps Estonian.
-// Run from the repo root: node --test tests/house3d/demo-en.test.mjs
-import { test } from 'node:test';
+// Run from the repo root: npx vitest run tests/house3d/demo-en.test.mjs
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';

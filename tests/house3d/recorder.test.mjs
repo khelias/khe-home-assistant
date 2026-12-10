@@ -1,8 +1,8 @@
 // Tests of the demo's recorder (demo/recorder.js, ADR-012) on the profiles the demo ships
 // (dashboard_demo.demo_recorder()): HA's response shapes as the house gives them (tests/cards/
 // fixtures/), states that agree with the statistics on any day, the zone's days and the prices.
-// Run from the repo root: node --test tests/house3d/recorder.test.mjs
-import { test } from 'node:test';
+// Run from the repo root: npx vitest run tests/house3d/recorder.test.mjs
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -13,8 +13,8 @@ const { createRecorder } = await import(new URL('demo/recorder.js', `file://${RO
 const cards = await import(new URL('cards/khe-cards.js', `file://${ROOT}`));
 const { zoneParts, dayStart, lastMonthName, sensorWords } = cards;
 
-const py = `import json, sys; sys.path.insert(0, 'scripts'); import dashboard_demo as d, dashboard as dc
-m = __import__('house3d_model'); fx = m.with_room_names(m.merge(m.read_layers('tests/house3d/fixture-demo.md'), m.CARD))
+const py = `import json, sys; sys.path.insert(0, 'scripts'); import dashboard_demo as d, dashboard as dc, house3d_cli
+fx = house3d_cli.card_model(house3d_cli.FIXTURES / 'fixture-demo.md')
 ids = {k: v['id'] for k, v in d.CATALOGUE.items()}
 print(json.dumps({'spec': d.demo_recorder(), 'en': d.demo_states_en(fx)['levels'], 'et': d.demo_states(fx)['levels'],
   'ids': {k: ids[getattr(dc, k)] for k in ('MONTH', 'TODAY', 'YESTERDAY', 'BOILER_MONTH', 'VENT_MONTH', 'RECOVERED', 'OUTDOOR', 'HUMIDITY', 'FORECAST', 'PRICE_LEVEL', 'PERGOLA_LIGHT')},

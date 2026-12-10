@@ -1,8 +1,8 @@
 // Tests of the demo dashboard on what the demo ships: dashboard.json, states.json and
 // series.json of a house3d-build.py --demo run (the real generator's views on made-up data),
 // rendered by demo/cards.js, demo/charts.js and demo/icons.js on demo/sim.js.
-// Run from the repo root: node --test tests/house3d/demo.test.mjs
-import { test } from 'node:test';
+// Run from the repo root: npx vitest run tests/house3d/demo.test.mjs
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';

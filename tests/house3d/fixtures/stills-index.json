@@ -1,0 +1,76 @@
+{
+ "size": [
+  1480,
+  924
+ ],
+ "camera": {
+  "position": [
+   21.427753766146,
+   11.568588957613933,
+   -11.225830753935433
+  ],
+  "target": [
+   29.704345100447643,
+   1.5899999999999999,
+   6.523376640703879
+  ],
+  "fov": 38,
+  "aspect": 1.6017316017316017
+ },
+ "frames": [
+  {
+   "sky": "clear",
+   "az": 160,
+   "alt": 28,
+   "car": "away",
+   "file": "away-clear-160-28.jpg"
+  },
+  {
+   "sky": "clear",
+   "az": 215,
+   "alt": 20,
+   "car": "away",
+   "file": "away-clear-215-20.jpg"
+  },
+  {
+   "sky": "clear",
+   "az": 85,
+   "alt": 0,
+   "car": "away",
+   "file": "away-clear-85-0.jpg"
+  },
+  {
+   "sky": "overcast",
+   "alt": 36,
+   "car": "away",
+   "file": "away-overcast-36.jpg"
+  },
+  {
+   "sky": "clear",
+   "az": 160,
+   "alt": 28,
+   "car": "parked",
+   "file": "parked-clear-160-28.jpg"
+  },
+  {
+   "sky": "clear",
+   "az": 215,
+   "alt": 20,
+   "car": "parked",
+   "file": "parked-clear-215-20.jpg"
+  },
+  {
+   "sky": "clear",
+   "az": 85,
+   "alt": 0,
+   "car": "parked",
+   "file": "parked-clear-85-0.jpg"
+  },
+  {
+   "sky": "overcast",
+   "alt": 36,
+   "car": "parked",
+   "file": "parked-overcast-36.jpg"
+  }
+ ]
+}

@@ -1,8 +1,8 @@
 // Tests of the demo's scenario player (demo/scenario.js) on what the demo ships: scenarios.json
 // and states.json of a house3d-build.py --demo run, and their English, played on demo/sim.js with
 // a clock the test moves by hand.
-// Run from the repo root: node --test tests/house3d/scenario.test.mjs
-import { test } from 'node:test';
+// Run from the repo root: npx vitest run tests/house3d/scenario.test.mjs
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const { createSim } = await import(new URL('demo/sim.js', `file://${ROOT}`));
 const { play, targets } = await import(new URL('demo/scenario.js', `file://${ROOT}`));
-const { sunPosition } = await import(new URL('house3d/scene/sun.js', `file://${ROOT}`));
+const { sunPosition } = await import('@khelias/house3d/core');
 
 const out = mkdtempSync(join(tmpdir(), 'house3d-scenario-'));
 let model, built;
