@@ -344,10 +344,10 @@ and the viewer API are in
   automerged and fails the check until `npm run build` is committed to it.
 - **Load failure:** the card retries the engine once after 2 s with `&r=<n>`,
   then shows "Proovi uuesti" and logs `house3d: loading <engine URL> failed:`.
-- **Engine 0.1.0 gaps:** its `busy()` stays true with a car or camera fans in
-  the model, so the card decides itself when the tablet's picture must give way
-  (`showsLive` in `card/src/markers.ts`); the pergola's LED glows every night,
-  whether the pergola light is on or not.
+- **When the tablet's picture gives way:** the card decides it (`showsLive`
+  in `card/src/markers.ts`: an open door or the pergola light, and a poll
+  while the car drives). The engine's `busy()` could take this over since
+  0.1.1.
 - **Browser state and CSP:** per-browser choices live in `localStorage`:
   `house3d-style` (defaults to Foto, [ADR-019](decisions/019-the-hero-and-first-visit-show-foto.md)),
   `house3d-layers` (Talv defaults on 1 Nov to 31 Mar and a manual flip holds
@@ -395,9 +395,9 @@ and the viewer API are in
 By day in winter, the living-room tablet hero (`MIDDLE` layout) shows Blender
 Cycles stills from HA's `media/house3d/` (`media_dirs` in
 `config/configuration.yaml`, signed URLs only, never in git or `www/`) under
-the live markers. Any interaction, non-default layer, active door/gate/pergola
-or car animation, or night falls back to live 3D (returning to home 2 min after
-the last touch). `ha-dashboard.py` reads the index from
+the live markers. Any interaction, a non-default layer, an open door, the
+pergola light, a car drive or night falls back to live 3D (returning to home
+2 min after the last touch). `ha-dashboard.py` reads the index from
 `~/.config/khe/house3d-stills.json` and omits it when its model hash no longer
 matches the model.
 

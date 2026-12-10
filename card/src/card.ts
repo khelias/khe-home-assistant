@@ -303,7 +303,6 @@ export class House3dCard extends Base implements CameraHost {
     const car = v.carState();
     // the end of a drive has no callback of its own: onIdle waits while a pulsing marker keeps the engine drawing
     if (car === 'driving') this._driveTimer ||= setTimeout(() => { this._driveTimer = null; this._pickPicture(); }, 1000);
-    // not the engine's busy(): in 0.1.0 it stays true in any model with a car or camera fans
     let frame = this._atHome && !this._hiddenByPicture && plain ? pickFrame(pic.index, {
       sun: v.sun(), sky: this._sky, car, size: [el.clientWidth, el.clientHeight], camera: v.homeCamera(),
       winter: layers.some((l) => l.id === SEASONAL && l.on), picked: !!this._time,

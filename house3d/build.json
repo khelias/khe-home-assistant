@@ -1,10 +1,10 @@
 {
- "version": "de337cbc86",
+ "version": "85c44b471a",
  "inputs": {
   "sources": {
    "card/src/camera-panel.ts": "bc1930955cf91fc0f97478b1d5766fc2dbb9f45c47bc46df2c3bad3cf40707c1",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
-   "card/src/card.ts": "b0599006c4aa12155bcb35833ab115a1ff70f3952be4885f526ea99e37d1eec9",
+   "card/src/card.ts": "1176b629237caaedb4523faa3280ae963d93c810af9f02c9c5efb05724129749",
    "card/src/config.ts": "d030dc6d239208ad778a9a019f82f4d1cf6dd7adf91c557e5d32a73501b43d20",
    "card/src/engine.ts": "25242099a7b6622358674daaa273aab9a688dca5ab52f7156cfbbca26bbd23f3",
    "card/src/house3d-card.ts": "d86ee9a1f172614a26314645e0108d46d700cb075bfe310415debc7f62d3dd29",
@@ -25,8 +25,8 @@
   },
   "packages": {
    "@khelias/house3d": {
-    "version": "0.1.0",
-    "integrity": "sha512-DgtPmdC8kkvB3qE+/qXTS3SAm/pefDFJg1u/rNzk1z/UUL3cyyjh/LzmNHevYt7xRBqdGeyB8kV7wGU4JkJx0Q=="
+    "version": "0.1.1",
+    "integrity": "sha512-QflpU5LNPmG0V8Pu8V2Jd6Eli6Y/uDUUXaeXj2VYEtYUCrpU9WG36uv8mUPWId1fNNkA2JjaKd2kJ47OFoylGg=="
    },
    "three": {
     "version": "0.187.0",
@@ -94,8 +94,8 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "cc23ef53d70d533f2f8982116855f95a2526d51c977aa840306add8b2f17498f",
-  "house3d/house3d.js": "59943dffa711bb933bd48f4a3ab8b0c2752f5a32274dcbb1a67f4ab87a8b6c81",
+  "house3d/house3d-card.js": "ba63c6501286a6950c291ec52fed00deb2c0ed5d90e5f4735dab3af5d22f7bcb",
+  "house3d/house3d.js": "36f105abd2b1241e6ae2e50f33e8d5e2c788637f935a78c2d15976a0ef48cb87",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
 }
