@@ -26,8 +26,9 @@ Android tablets were not measured.
    light tier's fewer leaf cards do not show; its contact shadows and
    snowfall stay off.
 2. **A browser that has picked no style opens the full 3D view in Foto**,
-   at the engine's own tier. A style picked in the Kihid sheet is still
-   kept per browser and wins.
+   at the device's tier: the light one on a phone, a tablet or a weak
+   device. A style picked in the Kihid sheet is still kept per browser and
+   wins.
 3. **The demo's scenarios show Foto**, so a scenario shows what a visitor
    gets.
 4. **By day in winter the living-room tablet's hero shows a Cycles

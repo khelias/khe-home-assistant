@@ -23,8 +23,8 @@ export function skyOf(st: Pick<HassState, 'state'> | undefined): 'clear' | 'over
 
 /**
  * The card config's `lights` ('real', the default, or 'glow' to keep the yard's lights as glows)
- * and `tufts` (false leaves the lawn's grass tufts out); both act in Foto's full view only (the
- * hero is the light tier).
+ * and `tufts` (false leaves the lawn's grass tufts out); both act in Foto's full view on the high
+ * tier only (the hero and a light device draw neither).
  */
 export const yardLook = (c: { lights?: unknown; tufts?: unknown }): { lights: 'real' | 'glow'; tufts: boolean } =>
   ({ lights: c.lights === 'glow' ? 'glow' : 'real', tufts: c.tufts !== false });
@@ -40,7 +40,7 @@ export interface Start {
  * What the engine starts with. A hero (a card with `height`, a dashboard's top) is always Foto at
  * its light tier with the live sun; it keeps its layer switches to itself, not in the stored ones of
  * the full 3D view (ADR-006, ADR-009, ADR-019). Any other card is as the visitor left it, at the
- * engine's own tier. season holds the seasonal layers' defaults for the day shown
+ * device's tier (lightDevice). season holds the seasonal layers' defaults for the day shown
  * ({ winter: seasonOn(at) }), under the switches; snow falls in the full view only, since the hero
  * sits on an always-on dashboard.
  */
@@ -48,6 +48,14 @@ export function heroMount(hero: boolean, style: Style, layers?: Record<string, b
   const all = { ...LAYERS_OFF, ...(season || {}), ...(layers || {}) };
   return { style: hero ? 'photo' : style, ...(hero && { quality: 'low' as const }), layers: all, snowfall: !hero };
 }
+
+const LIGHT_UA = /Android|iPhone|iPad|iPod|Mobile/i;
+/**
+ * Whether the device takes Foto's light tier: a phone or a tablet (coarse pointer or mobile UA), or
+ * few cores or little memory. v1's engine picked this itself; v2's leaves it to the card.
+ */
+export const lightDevice = (nav: { hardwareConcurrency?: number; deviceMemory?: number; userAgent?: string }, coarse: boolean): boolean =>
+  coarse || (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory || 8) <= 4 || LIGHT_UA.test(nav.userAgent || '');
 
 /** Foto's textures and models sit beside the card's own file: /local/house3d/assets/ on HA, the demo's folder on khe.ee. */
 export const assetsUrl = (cardUrl: string): string => new URL('assets/', cardUrl).href;
@@ -58,15 +66,17 @@ export interface ViewerInput {
   assets: string;
   car: 'away' | 'parked';
   reduceMotion: boolean;
+  /** The device takes the light tier (lightDevice). */
+  light?: boolean;
   noWebGL: string;
   keep?: { mode?: 'roof' | 'open'; view?: ViewState };
 }
 
-export function viewerOptions(config: CardConfig, { start, assets, car, reduceMotion, noWebGL, keep }: ViewerInput): ViewerOptions {
+export function viewerOptions(config: CardConfig, { start, assets, car, reduceMotion, light, noWebGL, keep }: ViewerInput): ViewerOptions {
   const winter = start.layers[SEASONAL];
   return {
     theme: start.style,
-    ...(start.quality && { quality: start.quality }),
+    ...((start.quality || light) && { quality: 'low' as const }),
     // winter is the engine's season, not a layer to start off; the others it starts on are switched after (cardLayers)
     off: Object.keys(start.layers).filter((id) => id !== SEASONAL && !start.layers[id]) as NonNullable<ViewerOptions['off']>,
     season: winter === undefined ? 'auto' : winter ? 'winter' : 'summer',

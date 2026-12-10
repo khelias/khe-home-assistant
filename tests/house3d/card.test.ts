@@ -12,7 +12,7 @@ import { isLit, seasonOn, seasonWindow } from '@khelias/house3d/runtime';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
-import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
+import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
 import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight } from '../../card/src/layout.js';
 import { importRetry } from '../../card/src/load.js';
 import { cameraRing, cameraStillUrl, houseCentre, motionGlow, roomChips, showsLive, toMarker } from '../../card/src/markers.js';
@@ -874,6 +874,17 @@ describe('what changed with the engine', () => {
     expect(viewerOptions({ model }, { ...input, keep: { mode: 'open' } }).mode).toBe('open');
   });
 
+  test('a phone, a tablet or a weak device takes the light tier, as v1\'s engine picked', () => {
+    const laptop = { hardwareConcurrency: 10, deviceMemory: 8, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' };
+    expect(lightDevice(laptop, false)).toBe(false);
+    expect(lightDevice(laptop, true)).toBe(true);
+    expect(lightDevice({ ...laptop, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' }, false)).toBe(true);
+    expect(lightDevice({ ...laptop, hardwareConcurrency: 4 }, false)).toBe(true);
+    expect(lightDevice({ ...laptop, deviceMemory: 4 }, false)).toBe(true);
+    expect(lightDevice({}, false)).toBe(false);
+    expect(viewerOptions({ model }, { ...input, light: true }).quality).toBe('low');
+  });
+
   test('the camera fans start on, as v1 had them: the engine alone starts them off', () => {
     const set: unknown[] = [];
     cardLayers({ layers: () => [{ id: 'fans', on: false }, { id: 'future', on: false }, { id: 'trees', on: true }, { id: 'winter', on: true }], setLayer: (id, on) => set.push([id, on]) },
@@ -928,7 +939,7 @@ describe('what changed with the engine', () => {
   });
 
   // a card at the start of a mount, with an engine whose createViewer the test resolves
-  function mounting(viewer: Record<string, unknown>) {
+  function mounting(viewer: Record<string, unknown>, coarse = false) {
     let resolve!: () => void, options: any;
     const classes = new Set<string>(), disposed: boolean[] = [], unveiled: boolean[] = [];
     const element = () => ({ classList: { add: (c: string) => classes.add(c), toggle: (c: string, on: boolean) => on && classes.add(c), remove() {} }, addEventListener() {}, innerHTML: '', clientWidth: 900 });
@@ -940,7 +951,8 @@ describe('what changed with the engine', () => {
       _token: token, _hass: undefined, shadowRoot: { querySelector: element, querySelectorAll: () => [] }, _unveil: () => unveiled.push(true) });
     Object.defineProperty(el, 'isConnected', { value: true, configurable: true });
     storage();
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: coarse && q === '(pointer: coarse)' }));
+    vi.stubGlobal('navigator', { hardwareConcurrency: 10, userAgent: 'Mozilla/5.0 (Macintosh)' });
     const done = el._mount(mod, token, element());
     const again = () => {
       const next = {};
@@ -961,6 +973,16 @@ describe('what changed with the engine', () => {
     expect(m.options()).toMatchObject({ theme: 'photo', homeMargin: 0.12, car: 'away' });
     expect(m.options().assets).toMatch(/\/assets\/$/);
     clearInterval(m.el._seasonTimer);
+  });
+
+  test('a mount on a touch screen starts the light tier, on a laptop the engine\'s own', async () => {
+    for (const coarse of [true, false]) {
+      const m = mounting({}, coarse);
+      expect(m.options().quality).toBe(coarse ? 'low' : undefined);
+      m.resolve();
+      await m.done;
+      clearInterval(m.el._seasonTimer);
+    }
   });
 
   test('a viewer that failed shows its own message: the card unveils and styles no overlay', async () => {

@@ -3,7 +3,7 @@
 import type { SunNow, Viewer, ViewState } from '@khelias/house3d/runtime';
 import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
 import { carHome, carMove, startCar } from './car.js';
-import { assetsUrl, cardLayers, heroMount, layerDefault, skyOf, viewerOptions } from './config.js';
+import { assetsUrl, cardLayers, heroMount, layerDefault, lightDevice, skyOf, viewerOptions } from './config.js';
 import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight, viewHeight } from './layout.js';
 import { loadEngine, type Engine } from './load.js';
 import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
@@ -454,6 +454,7 @@ export class House3dCard extends Base implements CameraHost {
         assets: assetsUrl(import.meta.url),
         car: startCar(this._car || undefined, this._hass),
         reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        light: lightDevice(navigator, matchMedia('(pointer: coarse)').matches),
         noWebGL: this._t.noWebGL,
         keep,
       }),
