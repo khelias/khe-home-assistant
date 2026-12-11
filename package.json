@@ -13,7 +13,7 @@
     "test:browser": "node -e \"fs.rmSync('.demo-build', { recursive: true, force: true })\" && python3 -I scripts/house3d-build.py --demo .demo-build && playwright test"
   },
   "dependencies": {
-    "@khelias/house3d": "0.1.4",
+    "@khelias/house3d": "0.1.5",
     "three": "0.187.0"
   },
   "devDependencies": {
