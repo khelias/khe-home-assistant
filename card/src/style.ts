@@ -20,8 +20,10 @@ export const STYLE = `
 .loadhouse .full { clip-path: inset(calc((1 - var(--done, 0)) * 100%) 0 0 0); transition: clip-path 0.3s ease-out; }
 .loadhouse:not(.run) .empty { animation: breathe 2.2s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.4; } }
-.loadhouse.corner { place-items: end start; padding: 12px; }
-.loadhouse.corner svg { width: 24px; height: 19px; }
+/* the engine's room labels sit stacked in the corner until its first frame */
+.wrap:has(.loadhouse:not(.gone)) .h3d-overlay { visibility: hidden; }
+.loadhouse.small { place-items: end start; padding: 12px; }
+.loadhouse.small svg { width: 24px; height: 19px; }
 .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: opacity 0.3s ease; }
 .poster.gone { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .loadhouse:not(.run) .empty { animation: none; } .loadhouse, .loadhouse .full, .poster { transition: none; } }
