@@ -61,6 +61,12 @@ export function stretchHeight({ min, top, rest, beside, bottom }: { min: number;
  * The top left corner: the credit as it is, or with an `overlay` card the overlay's box over it,
  * the credit flowing under the box however tall it grows.
  */
+const HOUSE = '<polygon points="21,68 21,43 50,19 79,43 79,68"></polygon><rect x="12" y="71" width="76" height="9" rx="1"></rect>';
+/** The house that fills from the bottom up as the engine starts (`onProgress` sets `--done`): small in the bottom left corner over a poster, else centred on the dark ground. */
+export function loadHouse(corner: boolean): string {
+  return `<div class="loadhouse${corner ? ' corner' : ''}" aria-hidden="true"><svg class="empty" viewBox="10 20 80 62">${HOUSE}</svg><svg class="full" viewBox="10 20 80 62">${HOUSE}</svg></div>`;
+}
+
 export function cornerMarkup(credit: string, overlay: unknown): string {
   return overlay ? `<div class="corner"><div class="overlay"></div>${credit}</div>` : credit;
 }

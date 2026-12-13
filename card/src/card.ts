@@ -4,7 +4,7 @@ import type { SunNow, Viewer, ViewState } from '@khelias/house3d/runtime';
 import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
 import { carHome, carMove, startCar } from './car.js';
 import { assetsUrl, cardLayers, heroMount, layerDefault, lightDevice, skyOf, viewerOptions } from './config.js';
-import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight, viewHeight } from './layout.js';
+import { besideBottoms, cornerMarkup, heroSize, loadHouse, stretchBox, stretchHeight, viewHeight } from './layout.js';
 import { loadEngine, type Engine } from './load.js';
 import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
 import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
@@ -241,11 +241,22 @@ export class House3dCard extends Base implements CameraHost {
   // removed after its fade by a timer, since under reduced motion no transitionend comes
   _unveil(): void {
     if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
-    const sr = this.shadowRoot, view = sr.querySelector('.view'), img = sr.querySelector('.poster');
-    view?.classList.remove('loading');
+    const sr = this.shadowRoot, img = sr.querySelector('.poster');
+    const house = sr.querySelector('.loadhouse');
+    if (house) {
+      house.classList.add('gone');
+      setTimeout(() => house.remove(), 400);
+    }
     if (!img) return;
     img.classList.add('gone');
     setTimeout(() => img.remove(), 400);
+  }
+  // the loading house fills as the engine reports; it holds full from the first frame until the unveil
+  _onProgress(done: number): void {
+    const house = this.shadowRoot.querySelector<HTMLElement>('.loadhouse');
+    if (!house) return;
+    house.classList.add('run');
+    house.style.setProperty('--done', String(done));
   }
   _onFirstFrame(): void {
     const veil = this._veil;
@@ -388,7 +399,7 @@ export class House3dCard extends Base implements CameraHost {
     // a hero's expand button opens the dashboard's own 3D view (`full_view`): the browser's
     // fullscreen is no use, as an iPhone grants it to a video only
     const full = this._isHero && typeof this._config.full_view === 'string' && this._config.full_view ? this._config.full_view : null;
-    sr.innerHTML = `<style>${STYLE}</style><ha-card class="wrap${full ? ' to-full' : ''}"><div class="view${fresh && !poster ? ' loading' : ''}"></div>${poster ? `<img class="poster" alt="" src="${esc(poster)}">` : ''}
+    sr.innerHTML = `<style>${STYLE}</style><ha-card class="wrap${full ? ' to-full' : ''}"><div class="view"></div>${poster ? `<img class="poster" alt="" src="${esc(poster)}">` : ''}${loadHouse(!!poster)}
       <div class="bar">${this._isHero ? '' : `${modeSeg(t, 'roof')}
         <button type="button" class="icon-btn" data-act="reset" aria-label="${t.resetView}" title="${t.resetView}"></button>`}${full ? `
         <button type="button" class="icon-btn" data-act="full" aria-label="${t.fullView}" title="${t.fullView}"></button>` : ''}
@@ -467,6 +478,7 @@ export class House3dCard extends Base implements CameraHost {
         if (this._sheet === 'feature') this._renderPv(sun);
         this._pickPicture();
       }),
+      onProgress: mine((done: number) => this._onProgress(done)),
       onFirstFrame: mine(() => this._onFirstFrame()),
       onIdle: mine(() => this._onIdle()),
       onLook: mine(() => this._onLook()),
