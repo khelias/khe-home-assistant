@@ -342,6 +342,7 @@ and the viewer API are in
   the card passes the same version to the engine module it imports.
 - **Engine updates:** a Renovate PR for `@khelias/house3d` or `three` is not
   automerged and fails the check until `npm run build` is committed to it.
+- **Loading house:** while the engine starts, a house icon fills from the bottom up as the engine reports its progress (`onProgress`, engine 0.2.1): centred on the dark ground, or small in the bottom left corner over a stored poster, where it holds full until the poster goes. Without a poster it leaves at the first frame.
 - **Load failure:** the card retries the engine once after 2 s with `&r=<n>`,
   then shows "Proovi uuesti" and logs `house3d: loading <engine URL> failed:`.
 - **When the tablet's picture gives way:** the card decides it (`showsLive`
