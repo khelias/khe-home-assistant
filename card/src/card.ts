@@ -241,17 +241,16 @@ export class House3dCard extends Base implements CameraHost {
   // removed after its fade by a timer, since under reduced motion no transitionend comes
   _unveil(): void {
     if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
-    const sr = this.shadowRoot, img = sr.querySelector('.poster');
-    const house = sr.querySelector('.loadhouse');
-    if (house) {
-      house.classList.add('gone');
-      setTimeout(() => house.remove(), 400);
-    }
-    if (!img) return;
-    img.classList.add('gone');
-    setTimeout(() => img.remove(), 400);
+    const sr = this.shadowRoot;
+    // the poster and the loading house fade together
+    for (const el of [sr.querySelector('.poster'), sr.querySelector('.loadhouse')]) this._fadeOut(el);
   }
-  // the loading house fills as the engine reports; it holds full from the first frame until the unveil
+  _fadeOut(el: Element | null): void {
+    if (!el) return;
+    el.classList.add('gone');
+    setTimeout(() => el.remove(), 400);
+  }
+  // the loading house fills as the engine reports
   _onProgress(done: number): void {
     const house = this.shadowRoot.querySelector<HTMLElement>('.loadhouse');
     if (!house) return;
@@ -261,6 +260,8 @@ export class House3dCard extends Base implements CameraHost {
   _onFirstFrame(): void {
     const veil = this._veil;
     if (!veil) return;
+    // over a poster the house holds full until the unveil; with none the live scene is under it already
+    if (!this.shadowRoot.querySelector('.poster')) this._fadeOut(this.shadowRoot.querySelector('.loadhouse'));
     veil.first = true;
     veil.cap = setTimeout(() => this._unveil(), UNVEIL_CAP);
     this._heroData();

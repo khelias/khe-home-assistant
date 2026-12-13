@@ -666,6 +666,19 @@ describe('the loading picture', () => {
     expect(house.removed).toBe(true);
   });
 
+  test('with no poster the live scene is under the house at the first frame, so it leaves then', () => {
+    vi.useFakeTimers();
+    const { el, house } = veiled();
+    const root = el.shadowRoot;
+    el.shadowRoot = { querySelector: (q: string) => (q === '.poster' ? null : root.querySelector(q)) };
+    el._onProgress(1);
+    expect(house.classes.has('gone')).toBe(false);
+    el._onFirstFrame();
+    expect(house.classes.has('gone')).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(house.removed).toBe(true);
+  });
+
   test('a card with no house on screen takes progress without a throw', () => {
     const el = bare({ shadowRoot: { querySelector: () => null } });
     expect(() => el._onProgress(0.5)).not.toThrow();

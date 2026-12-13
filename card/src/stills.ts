@@ -88,7 +88,7 @@ export function pickFrame(index: PictureSet | null, { sun, sky, car, size, camer
 
 export const mediaId = (dir: string, file: string): string => `media-source://media_source/${dir}/${file}`;
 
-// The stored poster, or a first visit's wave, stays until the house is ready, at most
+// The stored poster, with the loading house over it, stays until the view is ready, at most
 // UNVEIL_CAP ms after the first frame: on the tablet hero with pictures until the picture shows,
 // or at once when it fails; with no picture to show, or on any other card, in Foto until the look
 // is in and the loop has settled after it, in the other styles at the first frame. A look that

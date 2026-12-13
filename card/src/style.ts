@@ -22,7 +22,7 @@ export const STYLE = `
 @keyframes breathe { 50% { opacity: 0.4; } }
 /* the engine's room labels sit stacked in the corner until its first frame */
 .wrap:has(.loadhouse:not(.gone)) .h3d-overlay { visibility: hidden; }
-.loadhouse.small { place-items: end start; padding: 12px; }
+.loadhouse.small { place-items: end start; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
 .loadhouse.small svg { width: 24px; height: 19px; }
 .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: opacity 0.3s ease; }
 .poster.gone { opacity: 0; }
