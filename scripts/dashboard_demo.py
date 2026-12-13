@@ -553,6 +553,12 @@ entry(
     "sensor.ventilatsioon_sel_kuul", "sensor.demo_vent_month", "27", "Ventilatsioon sel kuul", **KWH
 )
 entry("sensor.jarelkute_sel_kuul", "sensor.demo_afterheat_month", "0", "Järelküte sel kuul", **KWH)
+for (real, name, *_), (word, state) in zip(
+    dc.PLUGS,
+    [("server", "38"), ("monitor", "16"), ("desktop", "14"), ("printer", "9")],
+    strict=True,
+):
+    entry(real, f"sensor.demo_{word}_month", state, f"{name} sel kuul", **KWH)
 entry(
     "select.komfovent_holidays_micro_ventilation",
     "select.demo_holiday_micro",
@@ -1078,6 +1084,15 @@ def demo_recorder():
         # the filter barely moves over a month
         ids[dc.FILTER]: _wave_profile(34, 0, 12, 1, 0),
         ids[dc.HEATER_MONTH]: _counter(0, 0, 0, state="month", last="last_period"),
+        # the plugs: a server around the clock, a desk and a printer mostly by day
+        **{
+            ids[real]: _counter(*use, state="month")
+            for (real, *_), use in zip(
+                dc.PLUGS,
+                [(0.08, 0, 0), (0.035, 0.03, 14), (0.03, 0.025, 16), (0.018, 0.015, 13)],
+                strict=True,
+            )
+        },
         # a shower most afternoons and a drizzle before dawn, some days dry; the two-hour sensor is
         # the next two hours of it, and the forecast reads the same profile
         ids[dc.RAIN_NOW]: {"kind": "rain", "showers": [[13, 15, 0.6], [4, 5, 0.3]]},

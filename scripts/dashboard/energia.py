@@ -77,6 +77,17 @@ def energia():
                                 "view": "/lovelace/ventilatsioon",
                                 "hide_zero": True,
                             },
+                            *[
+                                {
+                                    "name": name,
+                                    "statistic": statistic,
+                                    "icon": icon,
+                                    "color": color,
+                                    "since": since,
+                                    "hide_zero": True,
+                                }
+                                for statistic, name, icon, color, since in E.PLUGS
+                            ],
                         ],
                         grid_options={"columns": "full"},
                     ),

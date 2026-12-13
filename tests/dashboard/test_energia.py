@@ -74,7 +74,8 @@ class Energia(unittest.TestCase):
             self.assertEqual(date.fromisoformat(day).isoformat(), day)
 
     def test_every_split_row_has_a_statistic_and_a_view(self):
-        parts = self.card("split")["parts"]
+        plugs = {statistic for statistic, *_ in D.PLUGS}
+        parts = [p for p in self.card("split")["parts"] if p["statistic"] not in plugs]
         for part in parts:
             with self.subTest(part=part["name"]):
                 self.assertTrue(part["view"].startswith("/lovelace/"))
@@ -83,6 +84,14 @@ class Energia(unittest.TestCase):
             [p["statistic"] for p in parts], [D.BOILER_MONTH, D.VENT_MONTH, D.HEATER_MONTH]
         )
         self.assertEqual([p["name"] for p in parts if p.get("kind") == "month_counter"], ["Boiler"])
+
+    def test_the_plugs_come_last_from_their_own_day_and_only_where_they_measured(self):
+        rows = self.card("split")["parts"][-len(D.PLUGS) :]
+        for row, (statistic, name, _icon, _color, since) in zip(rows, D.PLUGS, strict=True):
+            with self.subTest(name):
+                self.assertEqual((row["statistic"], row["since"]), (statistic, since))
+                self.assertEqual(date.fromisoformat(since).isoformat(), since)
+                self.assertTrue(row["hide_zero"])
 
     def test_the_months_come_from_the_statistics_the_card_names(self):
         month = self.card("month")
