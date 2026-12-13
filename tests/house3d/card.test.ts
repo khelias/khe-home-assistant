@@ -612,9 +612,12 @@ describe('the loading picture', () => {
   function veiled(over = {}) {
     const gone: string[] = [];
     const poster = { classList: { add: (c: string) => gone.push(c) }, remove() {} };
-    const el = bare({ shadowRoot: { querySelector: (q: string) => (q === '.poster' ? poster : { classList: { remove() {} } }) },
+    // the loading house: its classes and its --done, and whether it was taken out
+    const house = { classes: new Set<string>(), vars: {} as Record<string, string>, removed: false,
+      classList: { add(c: string) { house.classes.add(c); } }, style: { setProperty(k: string, v: string) { house.vars[k] = v; } }, remove() { house.removed = true; } };
+    const el = bare({ shadowRoot: { querySelector: (q: string) => (q === '.poster' ? poster : q === '.loadhouse' ? house : { classList: { remove() {} } }) },
       _veil: { first: false, lookSettled: false, cap: 0 }, _style: 'photo', _posterLook: true, _pic: null, _posterDue: false, ...over });
-    return { el, gone };
+    return { el, gone, house };
   }
 
   test('in Foto the poster goes once the look is in and the loop settles, at most 5 s after the first frame', () => {
@@ -641,6 +644,44 @@ describe('the loading picture', () => {
     const plain = veiled({ _style: 'real', _posterLook: false });
     plain.el._onFirstFrame();
     expect(plain.gone).toEqual(['gone']);
+  });
+
+  test('the loading house fills with the engine\'s progress, holds full past the first frame and leaves at the unveil', () => {
+    vi.useFakeTimers();
+    const { el, house, gone } = veiled();
+    el._onProgress(0.4);
+    expect(house.classes.has('run')).toBe(true);
+    expect(house.vars['--done']).toBe('0.4');
+    el._onProgress(1);
+    el._onFirstFrame();
+    // Foto: the first frame is not the unveil, so the house stays full over the poster
+    expect(house.vars['--done']).toBe('1');
+    expect(house.classes.has('gone')).toBe(false);
+    el._onLook();
+    el._onIdle();
+    expect(gone).toEqual(['gone']);
+    expect(house.classes.has('gone')).toBe(true);
+    expect(house.removed).toBe(false);
+    vi.advanceTimersByTime(400);
+    expect(house.removed).toBe(true);
+  });
+
+  test('with no poster the live scene is under the house at the first frame, so it leaves then', () => {
+    vi.useFakeTimers();
+    const { el, house } = veiled();
+    const root = el.shadowRoot;
+    el.shadowRoot = { querySelector: (q: string) => (q === '.poster' ? null : root.querySelector(q)) };
+    el._onProgress(1);
+    expect(house.classes.has('gone')).toBe(false);
+    el._onFirstFrame();
+    expect(house.classes.has('gone')).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(house.removed).toBe(true);
+  });
+
+  test('a card with no house on screen takes progress without a throw', () => {
+    const el = bare({ shadowRoot: { querySelector: () => null } });
+    expect(() => el._onProgress(0.5)).not.toThrow();
   });
 });
 
@@ -809,7 +850,7 @@ describe('the tablet hero\'s pictures', () => {
   test('the tablet hero waits on its picture, and a failed one unveils at once', async () => {
     const gone: string[] = [];
     const { el } = tablet({ _view: { ...tablet().view, setPicture: () => Promise.resolve(false) } });
-    el.shadowRoot = { querySelector: (q: string) => (q === '.poster' ? { classList: { add: (c: string) => gone.push(c) }, remove() {} } : { clientWidth: 1000, clientHeight: 600, classList: { remove() {} } }) };
+    el.shadowRoot = { querySelector: (q: string) => (q === '.poster' ? { classList: { add: (c: string) => gone.push(c) }, remove() {} } : q === '.loadhouse' ? null : { clientWidth: 1000, clientHeight: 600, classList: { remove() {} } }) };
     el._veil = { first: true, lookSettled: false, cap: 0 };
     el._style = 'photo';
     vi.spyOn(console, 'warn').mockImplementation(() => {});

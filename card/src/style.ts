@@ -13,12 +13,20 @@ export const STYLE = `
   color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", var(--paper-font-body1_-_font-family, system-ui), sans-serif; }
 :host([panel]) .wrap { border-radius: 0; }
 .view { position: absolute; inset: 0; }
-.view.loading { background: linear-gradient(100deg, transparent 35%, rgba(111, 227, 255, 0.06) 50%, transparent 65%) 0 0 / 300% 100%;
-  animation: wave 1.8s linear infinite; }
-@keyframes wave { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.loadhouse { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity 0.3s ease; }
+.loadhouse.gone { opacity: 0; }
+.loadhouse svg { grid-area: 1 / 1; width: 72px; height: 56px; fill: var(--line); }
+.loadhouse .empty { opacity: 0.15; }
+.loadhouse .full { clip-path: inset(calc((1 - var(--done, 0)) * 100%) 0 0 0); transition: clip-path 0.3s ease-out; }
+.loadhouse:not(.run) .empty { animation: breathe 2.2s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.4; } }
+/* the engine's room labels sit stacked in the corner until its first frame */
+.wrap:has(.loadhouse:not(.gone)) .h3d-overlay { visibility: hidden; }
+.loadhouse.small { place-items: end start; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
+.loadhouse.small svg { width: 24px; height: 19px; }
 .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: opacity 0.3s ease; }
 .poster.gone { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .view.loading { animation: none; } .poster { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .loadhouse:not(.run) .empty { animation: none; } .loadhouse, .loadhouse .full, .poster { transition: none; } }
 /* glass: what stays still blurs what is under it; the moving markers are the engine's, unblurred */
 .bar, .sheet, .campanel, .credit span { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   border: 0.5px solid var(--glass-edge); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
