@@ -77,7 +77,9 @@ the page follows it, not the electricity alone.
    cannot be cut there (a counter silent for over two days). The split
    and Boileri elekter share that one helper. A
    year's split reads consumption and cost by the month and only the parts
-   and the price by the hour.
+   and the price by the hour. The metering plugs (`PLUGS`) are rows of it
+   too: each has its own first day there instead of in `SINCE`, says it when it
+   is inside the period, and is hidden where it has measured nothing.
 6. **Kodu's use row opens Energia** on the period that is tapped, and has no
    sheet of its own.
 

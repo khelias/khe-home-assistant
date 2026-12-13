@@ -457,8 +457,9 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
     };
   }
 
-  // Who used the period's energy: { from, cut, until, kwh, eur, rows }, rows [{ ...part, kwh, eur, paid,
-  // share: { kwh, eur } }] with the rest of the house last, null when the period has nothing to split.
+  // Who used the period's energy: { from, cut, until, kwh, eur, rows }, rows [{ ...part, from, kwh, eur, paid,
+  // share: { kwh, eur } }] with the rest of the house last, null when the period has nothing to split. A
+  // part with a first day of its own (`since`) inside the period has a later `from` than the split.
   // Both units cover the same hours, to the earlier of the two counters' ends.
   function splitRows(res, c, span, tz) {
     const from = splitFrom(c, span, tz);
@@ -489,9 +490,10 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
     const kwh = total(c.consumption, 'cutoff'), eur = total(c.cost, 'costCutoff');
     const price = new Map(((res.hours || {})[c.price] || []).map(r => [r.start, num(r.mean)]));
     const parts = c.parts.map(p => {
-      const own = (isCounter(p) ? counted.get(p.statistic).rows : rows('hours', p.statistic)).filter(inside);
+      const begins = p.since ? Math.max(from, sinceDay(p.since, tz)) : from;
+      const own = (isCounter(p) ? counted.get(p.statistic).rows : rows('hours', p.statistic)).filter(r => inside(r) && r.start >= begins);
       const priced = own.filter(r => (price.get(r.start) ?? null) !== null);
-      return { ...p, kwh: sum(own, r => r.change), priced: sum(priced, r => r.change), eur: sum(priced, r => r.change * price.get(r.start)) };
+      return { ...p, from: begins, kwh: sum(own, r => r.change), priced: sum(priced, r => r.change), eur: sum(priced, r => r.change * price.get(r.start)) };
     });
     const used = { kwh: sum(parts, p => p.kwh), eur: sum(parts, p => p.eur), priced: sum(parts, p => p.priced) };
     // the kWh that have euros; a year's months do not say which hours lack them
@@ -535,7 +537,7 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
   .rows{display:flex;flex-direction:column}
   .r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;color:var(--text)}
   .r + .r{border-top:1px solid var(--hair)}
-  .r i{flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;color:#fff}
+  .r i{flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center}
   .r .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
   .r .n{font-size:15px;font-weight:600}
   .r .e{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
@@ -566,13 +568,13 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
       if (d.error) return say(w.dataFailed);
       const s = d.res.split;
       if (!s || !(s.kwh > 0)) return say(emptyText(span, now, tz, w));
-      const color = r => a3Color(r.color)[0], key = unit === 'eur' ? 'eur' : 'kwh';
-      const bar = s.rows.filter(r => r[key] > 0).map(r => `<span style="flex:${r[key].toFixed(4)};background:${color(r)}"></span>`).join('');
+      const key = unit === 'eur' ? 'eur' : 'kwh';
+      const bar = s.rows.filter(r => r[key] > 0).map(r => `<span style="flex:${r[key].toFixed(4)};background:${a3Color(r.color)[0]}"></span>`).join('');
       const late = span.current && c.fresh && stateOf(states, c.fresh) === 'off';
       const list = s.rows.map((r, i) => {
-        const [v, share] = splitShown(r, unit, L), name = r.rest ? w.rest : r.name;
-        const note = r.rest ? (late ? w.late : w.restNote) : '';
-        const body = `<i style="background:${color(r)}">${icon(r.icon || 'bolt', 18, 'currentColor')}</i><span class="m"><span class="n">${esc(name)}</span>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span><span class="e"><b class="num">${esc(v)}</b><span class="sub">${esc(share) || '&nbsp;'}</span></span>`;
+        const [v, share] = splitShown(r, unit, L), name = r.rest ? w.rest : r.name, [disc, fg] = a3Color(r.color);
+        const note = r.rest ? (late ? w.late : w.restNote) : r.from > s.from ? w.fromDay(dateOf(r.from, tz, L)) : '';
+        const body = `<i style="background:${disc}">${icon(r.icon || 'bolt', 18, fg)}</i><span class="m"><span class="n">${esc(name)}</span>${note ? `<span class="sub">${esc(note)}</span>` : ''}</span><span class="e"><b class="num">${esc(v)}</b><span class="sub">${esc(share) || '&nbsp;'}</span></span>`;
         if (!r.view) return `<div class="r">${body}</div>`;
         this._actions.set(`r${i}`, navigate(r.view));
         return `<button type="button" class="r press" data-k="r${i}" aria-label="${esc([name, v, share].filter(Boolean).join(', '))}">${body}</button>`;

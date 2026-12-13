@@ -105,6 +105,20 @@ MONTH = "sensor.maja_sel_kuul"
 BOILER_MONTH = "sensor.boiler_energy_month"
 VENT_MONTH = "sensor.ventilatsioon_sel_kuul"
 HEATER_MONTH = "sensor.jarelkute_sel_kuul"
+# the metering plugs' month counters: (statistic, name, icon, color, first day) of their rows in
+# Energia's split
+PLUGS = [
+    ("sensor.server_selle_kuu_tarbimine", "Server", "server", "indigo", "2026-12-13"),
+    (
+        "sensor.ekraan_ja_maci_laadija_selle_kuu_tarbimine",
+        "Ekraan ja Maci laadija",
+        "tv",
+        "teal",
+        "2026-12-13",
+    ),
+    ("sensor.lauaarvuti_selle_kuu_tarbimine", "Lauaarvuti", "pc", "green", "2026-12-13"),
+    ("sensor.3d_printer_selle_kuu_tarbimine", "3D-printer", "printer", "yellow", "2026-12-13"),
+]
 # the period each figure opens on Energia (ADR-020)
 USAGE = [
     (TODAY, "Täna", {"kind": "day"}),

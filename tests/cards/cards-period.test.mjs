@@ -691,9 +691,9 @@ test('period card: the buttons set the kind, the unit and the period', async () 
   leave(c);
 });
 
-const split = (state, now, rec = {}) => {
-  const s = periodSpan(state, now, TZ), reqs = splitRequests(SPLIT, s, now, TZ);
-  return { s, reqs, rows: splitRows(load(reqs, recorder({ now, ...rec })).res, SPLIT, s, TZ) };
+const split = (state, now, rec = {}, conf = SPLIT) => {
+  const s = periodSpan(state, now, TZ), reqs = splitRequests(conf, s, now, TZ);
+  return { s, reqs, rows: splitRows(load(reqs, recorder({ now, ...rec })).res, conf, s, TZ) };
 };
 
 test('split: the parts by the hour, their euros by the hour\'s price, the rest last', () => {
@@ -716,6 +716,22 @@ test('split: parts that begin inside the period, and a period before them', () =
   assert.equal(splitNote(r, s, 'kwh', TZ), 'alates 13.9');
   const before = split(on('month', at(2026, 8, 20)), NOW);
   assert.deepEqual([before.reqs, before.rows], [{}, null]);
+});
+
+test('split: a part that begins after the others counts from its own day, and says so', async () => {
+  const plug = { name: 'Server', statistic: 'vent', icon: 'server', color: 'yellow', since: '2026-10-20', hide_zero: true };
+  const conf = { ...SPLIT, parts: [...SPLIT.parts, plug] };
+  const part = state => split(state, NOW, {}, conf).rows.rows.find(r => r.name === 'Server');
+  const oct = part(on('month', at(2026, 10, 1)));
+  assert.equal(oct.from, at(2026, 10, 20));
+  near(oct.kwh, total('vent', at(2026, 10, 20), at(2026, 11, 1)));
+  assert.equal(part(on('month', at(2026, 11, 1))).from, at(2026, 11, 1));
+  assert.equal(part(on('month', at(2026, 9, 20))), undefined, 'hidden before it');
+  const c = await cardOf(SplitCard, { ...conf, k: 'since' }, on('month', at(2026, 10, 1)));
+  assert.match(html(c), /Server<\/span><span class="sub">alates 20\.10/);
+  // yellow has a dark icon of its own
+  assert.match(html(c), /"#1c1c1e"/);
+  leave(c);
 });
 
 test('split: both units to the earlier counter\'s end, with a note where it is less', () => {
