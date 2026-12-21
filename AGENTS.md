@@ -119,7 +119,8 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 ## Commands
 
 - Setup once after cloning: `python3 -m venv .venv && .venv/bin/pip install
-  ruff==0.17.0` (the version `ci.yml` pins; `.venv/Scripts` on Windows), then
+  "$(grep -m1 -o 'ruff==[0-9.]*' .github/workflows/ci.yml)"` (the version
+  `ci.yml` pins, which Renovate bumps; `.venv/Scripts` on Windows), then
   `bash scripts/install-hooks.sh` for the gitleaks pre-commit hook. Node 26
   (`.nvmrc`); `check.sh` runs `npm ci` itself when the lock file moved.
 - `bash scripts/check.sh` is the whole check: `bash -n` on every
