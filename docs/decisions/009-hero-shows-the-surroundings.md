@@ -1,6 +1,6 @@
 # ADR-009: The hero shows the surroundings and their credit
 
-- **Status:** Accepted (2026-11-12; amended 2026-11-27: the credit opens from an info button; the hero's style is Foto, ADR-019)
+- **Status:** Accepted (2026-11-12; amended 2026-11-27: the credit opens from an info button; the hero's style is Foto, ADR-019; amended 2026-12-22: the winter hero leaves the surroundings to the Ümbrus switch, [ADR-022](022-the-house-in-baked-light.md))
 - **Related:** [ADR-006](006-a3-front-page-live-hero.md), [ADR-001](001-own-3d-engine.md)
 
 ## Context

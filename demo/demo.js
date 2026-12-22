@@ -525,7 +525,7 @@ function startScenario(s) {
   show(pane);
   if (location.hash.slice(1) !== pane.view.path) location.hash = pane.view.path;
   // the scenario's sky is the shown view's 3D card's for the whole story, also while the visitor
-  // looks at another view; every other card returns to its own style and time. A hero's twin
+  // looks at another view; every other card returns to its own time. A hero's twin
   // takes it too, so a resize across four columns keeps the story's sky.
   const c3 = s.time ? shown3d() : null;
   const sky = !c3 ? [] : heroes.has(c3) ? [...heroes] : [c3];
@@ -540,7 +540,7 @@ function startScenario(s) {
     onEnd: () => sceneDone(true)
   });
   for (const el of cards3d) if (!sky.includes(el)) el.clearScene();
-  for (const el of sky) el.setScene({ style: 'photo', time: s.time });
+  for (const el of sky) el.setScene({ time: s.time });
   sceneTime = sky.length ? s.time : null;
   syncStills();
 

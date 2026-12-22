@@ -37,16 +37,23 @@ export interface Start {
 }
 
 /**
- * What the engine starts with. A hero (a card with `height`, a dashboard's top) is always Foto at
- * its light tier with the live sun; it keeps its layer switches to itself, not in the stored ones of
- * the full 3D view (ADR-006, ADR-009, ADR-019). Any other card is as the visitor left it, at the
- * device's tier (lightDevice). season holds the seasonal layers' defaults for the day shown
+ * The look the card shows (ADR-022): the baked house while there is a set for it and nothing asked for is missing from it.
+ * It is a winter one, without the surroundings and the future items, so those switched on, winter switched off or another
+ * season shown take Foto. switches are the visitor's own (resolveLayers), winter the season of the day shown.
+ */
+export const lookOf = ({ baked, switches, winter }: { baked: boolean; switches: Record<string, boolean>; winter: boolean }): Style =>
+  (baked && (switches[SEASONAL] ?? winter) && !switches['surroundings'] && !switches['future'] ? 'baked' : 'photo');
+
+/**
+ * What the engine starts with, in the look given. A hero (a card with `height`, a dashboard's top) is at the light tier with
+ * the live sun; it keeps its layer switches to itself, not in the stored ones of the full 3D view (ADR-006, ADR-009). Any
+ * other card is at the device's tier (lightDevice). season holds the seasonal layers' defaults for the day shown
  * ({ winter: seasonOn(at) }), under the switches; snow falls in the full view only, since the hero
  * sits on an always-on dashboard.
  */
 export function heroMount(hero: boolean, style: Style, layers?: Record<string, boolean>, season?: Record<string, boolean>): Start {
   const all = { ...LAYERS_OFF, ...(season || {}), ...(layers || {}) };
-  return { style: hero ? 'photo' : style, ...(hero && { quality: 'low' as const }), layers: all, snowfall: !hero };
+  return { style, ...(hero && { quality: 'low' as const }), layers: all, snowfall: !hero };
 }
 
 const LIGHT_UA = /Android|iPhone|iPad|iPod|Mobile/i;
@@ -62,8 +69,12 @@ export const assetsUrl = (cardUrl: string): string => new URL('assets/', cardUrl
 
 export interface ViewerInput {
   start: Start;
+  /** The baked set's files (bakedSource), for the baked look. */
+  baked?: (file: string) => Promise<string>;
   /** Foto's assets base URL, beside the card's own file. */
   assets: string;
+  /** The sun's altitude in degrees, so the first picture is of the right time of day; none without a place. */
+  sun?: number | undefined;
   car: 'away' | 'parked';
   reduceMotion: boolean;
   /** The device takes the light tier (lightDevice). */
@@ -72,10 +83,11 @@ export interface ViewerInput {
   keep?: { mode?: 'roof' | 'open'; view?: ViewState };
 }
 
-export function viewerOptions(config: CardConfig, { start, assets, car, reduceMotion, light, noWebGL, keep }: ViewerInput): ViewerOptions {
+export function viewerOptions(config: CardConfig, { start, baked, assets, sun, car, reduceMotion, light, noWebGL, keep }: ViewerInput): ViewerOptions {
   const winter = start.layers[SEASONAL];
   return {
     theme: start.style,
+    ...(start.style === 'baked' && baked && { baked }),
     ...((start.quality || light) && { quality: 'low' as const }),
     // winter is the engine's season, not a layer to start off; the others it starts on are switched after (cardLayers)
     off: Object.keys(start.layers).filter((id) => id !== SEASONAL && !start.layers[id]) as NonNullable<ViewerOptions['off']>,
@@ -84,6 +96,7 @@ export function viewerOptions(config: CardConfig, { start, assets, car, reduceMo
     ...yardLook(config),
     homeMargin: Number.isFinite(config.home_margin) ? (config.home_margin as number) : HOME_MARGIN,
     assets,
+    ...(sun !== undefined && { sun }),
     car,
     reduceMotion,
     noWebGL,

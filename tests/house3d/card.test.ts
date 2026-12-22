@@ -1,27 +1,26 @@
 // The 3D card on the engine's made-up test house: markers and room chips, its two languages, the
 // hero's sizing and layer switches, the winter season, the future items' text, the loading picture,
-// the camera panel, the overlay, the tablet's pictures, and what changed with the engine (v1 to
+// the camera panel, the overlay, the house in baked light, and what changed with the engine (v1 to
 // @khelias/house3d, ADR-021).
 //
 // The v1 card tests (tests/house3d/engine-card.test.mjs, 46) are all here, by the same names, with
 // the viewer's getters now methods. One is narrower: "a finger on the house is the house's" also
 // read the v1 engine's canvas CSS; the engine's touch-action is khe-house3d's to test.
-import { readFileSync } from 'node:fs';
-import { sunDirection } from '@khelias/house3d/core';
-import { isLit, seasonOn, seasonWindow } from '@khelias/house3d/runtime';
+import { isLit, seasonOn, seasonWindow, sunAt } from '@khelias/house3d/runtime';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { NotGiven, bakedSet, bakedSource, mediaId, type Store } from '../../card/src/baked.js';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
-import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
+import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, lookOf, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
 import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight } from '../../card/src/layout.js';
 import { importRetry } from '../../card/src/load.js';
 import { cameraRing, cameraStillUrl, houseCentre, motionGlow, roomChips, showsLive, toMarker } from '../../card/src/markers.js';
 import { posterKey, readPoster, writePoster } from '../../card/src/poster.js';
 import { featureText } from '../../card/src/sheets.js';
-import { HOME_AFTER, UNVEIL_CAP, pickFrame, pictureIndex, unveilDue } from '../../card/src/stills.js';
 import { resolveLayers, storeLayer } from '../../card/src/storage.js';
 import { STYLE } from '../../card/src/style.js';
 import { TEXT } from '../../card/src/text.js';
+import { UNVEIL_CAP, unveilDue } from '../../card/src/unveil.js';
 import { loadModel } from './helpers.js';
 
 const model = loadModel('fixture-model.md');
@@ -334,15 +333,15 @@ describe('size and layout', () => {
 });
 
 describe('layers, style and season', () => {
-  test('heroMount puts a hero in Foto at its light tier with its layers as given, and leaves any other card as stored', () => {
+  test('heroMount puts a hero at its light tier with its layers as given, any other card at the device\'s', () => {
     const stored = { surroundings: true, garden: false };
-    expect(heroMount(true, 'simple', stored)).toEqual({ style: 'photo', quality: 'low', layers: { future: false, surroundings: true, garden: false }, snowfall: false });
-    expect(heroMount(false, 'simple', stored)).toEqual({ style: 'simple', layers: { future: false, surroundings: true, garden: false }, snowfall: true });
-    expect(heroMount(false, 'real', undefined)).toEqual({ style: 'real', layers: { future: false }, snowfall: true });
+    expect(heroMount(true, 'photo', stored)).toEqual({ style: 'photo', quality: 'low', layers: { future: false, surroundings: true, garden: false }, snowfall: false });
+    expect(heroMount(false, 'baked', stored)).toEqual({ style: 'baked', layers: { future: false, surroundings: true, garden: false }, snowfall: true });
+    expect(heroMount(false, 'photo', undefined)).toEqual({ style: 'photo', layers: { future: false }, snowfall: true });
     expect(stored).toEqual({ surroundings: true, garden: false });
     // the season's defaults sit under the switches
-    expect(heroMount(true, 'simple', {}, { winter: true })).toEqual({ style: 'photo', quality: 'low', layers: { future: false, winter: true }, snowfall: false });
-    expect(heroMount(true, 'simple', { winter: false }, { winter: true }).layers['winter']).toBe(false);
+    expect(heroMount(true, 'photo', {}, { winter: true })).toEqual({ style: 'photo', quality: 'low', layers: { future: false, winter: true }, snowfall: false });
+    expect(heroMount(true, 'photo', { winter: false }, { winter: true }).layers['winter']).toBe(false);
   });
 
   test('a winter switch holds for its season window only, the other switches as they were', () => {
@@ -355,12 +354,17 @@ describe('layers, style and season', () => {
     // a new switch drops the expired one; a plain boolean for the seasonal layer is never taken
     expect(storeLayer(stored, 'trees', true, d(2027, 11, 5))).toEqual({ trees: true });
     expect(resolveLayers({ winter: true }, d(2026, 11, 5))).toEqual({});
+    // a layer the baked house has not got, switched on, holds for its season too; switched off it stays
+    const summer = storeLayer({ future: true }, 'surroundings', true, d(2026, 6, 5));
+    expect(resolveLayers(summer, d(2026, 7, 5))).toEqual({ surroundings: true });
+    expect(resolveLayers(summer, d(2026, 11, 5))).toEqual({});
+    expect(resolveLayers(storeLayer({}, 'surroundings', false, d(2026, 6, 5)), d(2026, 11, 5))).toEqual({ surroundings: false });
   });
 
   test('the minute check turns winter on from 31 October to 1 November, unless a switch holds it', () => {
     storage();
     const calls: unknown[] = [];
-    const el = bare({ _heroLayers: {}, _isHero: false, _mod: { seasonOn, seasonWindow }, _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]) } });
+    const el = bare({ _heroLayers: {}, _isHero: false, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]) } });
     el._season = seasonOn(new Date(2026, 9, 31, 23, 59));
     el._window = seasonWindow(new Date(2026, 9, 31, 23, 59));
     el._checkSeason(new Date(2026, 9, 31, 23, 59));
@@ -381,7 +385,7 @@ describe('layers, style and season', () => {
     storage();
     const calls: unknown[] = [], today = seasonOn(new Date());
     const otherSeason = new Date(new Date().getFullYear(), today ? 6 : 0, 15, 12);
-    const el = bare({ _heroLayers: {}, _isHero: false, _mod: { seasonOn, seasonWindow }, _season: today, _window: seasonWindow(new Date()), _syncTime() {},
+    const el = bare({ _heroLayers: {}, _isHero: false, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _season: today, _window: seasonWindow(new Date()), _syncTime() {},
       _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]), setTime() {} } });
     // the in-memory copy behind localStorage keeps an earlier test's switch
     el._writeLayers({});
@@ -405,8 +409,8 @@ describe('layers, style and season', () => {
 
   test('the hero mounts with the season\'s default and no snowfall, keeping its switch to itself', () => {
     const now = new Date(2026, 11, 15, 12);
-    const el = bare({ _heroLayers: {}, _isHero: true, _mod: { seasonOn, seasonWindow }, _view: { setLayer() {} }, _renderLayers() {} });
-    const start = heroMount(true, 'simple', resolveLayers(el._readLayers(), seasonWindow(now)), { winter: seasonOn(now) });
+    const el = bare({ _heroLayers: {}, _isHero: true, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _view: { setLayer() {} }, _renderLayers() {} });
+    const start = heroMount(true, 'photo', resolveLayers(el._readLayers(), seasonWindow(now)), { winter: seasonOn(now) });
     expect(start).toEqual({ style: 'photo', quality: 'low', layers: { future: false, winter: true }, snowfall: false });
     el._switchLayer('winter', false);
     expect(resolveLayers(el._heroLayers, seasonWindow(new Date()))).toEqual({ winter: false });
@@ -423,34 +427,17 @@ describe('layers, style and season', () => {
     expect(store.size).toBe(1);
   });
 
-  test('a browser that picked no style gets Foto, and a stored pick stands', async () => {
-    // a fresh module copy, so no earlier test's in-memory style answers
-    vi.resetModules();
-    const fresh = await import('../../card/src/storage.js');
-    const { store } = storage();
-    expect(fresh.readStyle()).toBe('photo');
-    store.set('house3d-style', 'simple');
-    expect(fresh.readStyle()).toBe('simple');
-  });
-
-  test('Foto is a stored, lit style the hero always shows, with its word in both languages', () => {
-    const { store } = storage([['house3d-style', 'photo']]);
-    let remounts = 0;
-    const el = bare({ _isHero: false, _style: 'simple', _time: null, _mod: { isLit }, _view: {}, _remount() { remounts++; } });
-    expect(el._lit()).toBe(false);
-    // a scene's Päris gives way to the stored Foto when it ends
-    el.setScene({ style: 'real', time: '2026-06-21T12:00:00' });
-    expect(el._style).toBe('real');
+  test('a scene keeps its time until it is over, and the visitor\'s own time after it', () => {
+    storage();
+    const el = bare({ _isHero: false, _time: null, _sceneTime: undefined, _setTime(t: Date | null) { el._time = t; } });
+    el.setScene({ time: '2026-06-21T12:00:00' });
+    expect(el._time).toEqual(new Date('2026-06-21T12:00:00'));
     el.clearScene();
-    expect(el._style).toBe('photo');
-    expect(el._lit()).toBe(true);
-    expect(remounts).toBe(2);
-    el._restyle('simple');
-    el._restyle('photo');
-    expect(store.get('house3d-style')).toBe('photo');
-    expect(heroMount(true, 'real').style).toBe('photo');
-    expect(heroMount(false, 'photo').style).toBe('photo');
-    for (const lang of ['et', 'en'] as const) expect(TEXT[lang].photo).toBeTruthy();
+    expect(el._time).toBeNull();
+    el.setScene({ time: '2026-06-21T12:00:00' });
+    el._time = new Date(2026, 0, 1);
+    el.clearScene();
+    expect(el._time).toEqual(new Date(2026, 0, 1));
   });
 
   test('yardLook passes lights and tufts to the engine, real lights and tufts by default', () => {
@@ -570,22 +557,23 @@ describe('the loading picture', () => {
     el._savePoster();
     await settle();
     // the engine's snapshot is a PNG, several times the size: stored as a JPEG, as v1 took it
-    expect(store.get(posterKey(true, 'photo'))).toBe('data:image/jpeg;base64,AAAA');
+    expect(store.get(posterKey(true))).toBe('data:image/jpeg;base64,AAAA');
     expect(asked).toEqual(['image/jpeg 0.8 640x360']);
     expect(el._posterDue).toBe(false);
   });
 
-  test('a poster is kept per hero or full view and per style', () => {
-    const keys = [true, false].flatMap((h) => ['simple', 'real', 'photo'].map((s) => posterKey(h, s)));
-    expect(new Set(keys).size).toBe(6);
-    keys.forEach((k) => expect(k).toMatch(/^house3d-poster:/));
+  test('a poster is kept per hero or full view, and the old ones per style go', () => {
+    expect(posterKey(true)).not.toBe(posterKey(false));
+    const { store } = storage([[`${posterKey(true)}:photo`, 'data:image/jpeg;base64,OLD']]);
+    writePoster(posterKey(true), 'data:image/jpeg;base64,NEW');
+    expect([...store]).toEqual([[posterKey(true), 'data:image/jpeg;base64,NEW']]);
   });
 
   test('a poster reads back only as an image, and a failed write keeps the newer one in memory', () => {
     const { store, fake } = storage();
     let full = false;
     vi.stubGlobal('localStorage', { ...fake, setItem: (k: string, v: string) => { if (full) throw new Error('quota'); store.set(k, v); } });
-    const key = `${posterKey(false, 'real')}:test`;
+    const key = `${posterKey(false)}:test`;
     expect(readPoster(key)).toBeNull();
     store.set(key, 'not an image');
     expect(readPoster(key)).toBeNull();
@@ -596,16 +584,10 @@ describe('the loading picture', () => {
     expect(readPoster(key)).toBe('data:image/jpeg;base64,BBB');
   });
 
-  test('the poster waits for the picture on the tablet hero, for the look in Foto, for the first frame elsewhere', () => {
-    const due = (s: Partial<Parameters<typeof unveilDue>[0]>) => unveilDue({ first: true, photo: false, lookSettled: false, picture: 'none', ...s });
-    expect(due({ first: false })).toBe(false);
-    expect(due({})).toBe(true);
-    expect(due({ photo: true })).toBe(false);
-    expect(due({ photo: true, lookSettled: true })).toBe(true);
-    expect(due({ photo: true, lookSettled: true, picture: 'wait' })).toBe(false);
-    expect(due({ photo: true, picture: 'shown' })).toBe(true);
-    expect(due({ photo: true, picture: 'failed' })).toBe(true);
-    expect(due({ photo: true, picture: 'none' })).toBe(false);
+  test('the poster waits for the look in Foto, for the first frame in the baked look', () => {
+    expect(unveilDue({ first: false, lookSettled: true })).toBe(false);
+    expect(unveilDue({ first: true, lookSettled: false })).toBe(false);
+    expect(unveilDue({ first: true, lookSettled: true })).toBe(true);
   });
 
   // a card part-way through a mount, with a poster over a fake shadow root
@@ -616,7 +598,7 @@ describe('the loading picture', () => {
     const house = { classes: new Set<string>(), vars: {} as Record<string, string>, removed: false,
       classList: { add(c: string) { house.classes.add(c); } }, style: { setProperty(k: string, v: string) { house.vars[k] = v; } }, remove() { house.removed = true; } };
     const el = bare({ shadowRoot: { querySelector: (q: string) => (q === '.poster' ? poster : q === '.loadhouse' ? house : { classList: { remove() {} } }) },
-      _veil: { first: false, lookSettled: false, cap: 0 }, _style: 'photo', _posterLook: true, _pic: null, _posterDue: false, ...over });
+      _veil: { first: false, lookSettled: false, cap: 0 }, _style: 'photo', _posterLook: true, _posterDue: false, ...over });
     return { el, gone, house };
   }
 
@@ -641,7 +623,7 @@ describe('the loading picture', () => {
     vi.advanceTimersByTime(1);
     expect(slow.gone).toEqual(['gone']);
 
-    const plain = veiled({ _style: 'real', _posterLook: false });
+    const plain = veiled({ _style: 'baked', _posterLook: false, _veil: { first: false, lookSettled: true, cap: 0 } });
     plain.el._onFirstFrame();
     expect(plain.gone).toEqual(['gone']);
   });
@@ -685,139 +667,130 @@ describe('the loading picture', () => {
   });
 });
 
-// the tablet hero's pictures (ADR-019): a made-up set at 1000x600, as ha-dashboard.py writes it
-const CAM = { position: [0, 11, -13], target: [7, 2, 3], fov: 38, aspect: 1000 / 600 };
-const PICTURES = {
-  dir: 'house3d', size: [1000, 600], camera: CAM,
-  files: ['parked', 'away'].flatMap((car) => [`${car}-clear-180-10.jpg`, `${car}-clear-185-10.jpg`, `${car}-overcast-10.jpg`, `${car}-overcast-12.jpg`]),
-};
-const INDEX = pictureIndex(PICTURES)!;
-const sunAt = (az: number, alt: number) => ({ dir: sunDirection(alt, az, 0), alt, time: new Date() });
+const SET = { dir: 'house3d/a1b2', model: 'hash' };
 
-describe('the tablet hero\'s pictures', () => {
-  const now = (over = {}) => ({ sun: sunAt(181, 10.4), sky: 'clear', car: 'parked', size: [1000, 600] as [number, number], camera: CAM, winter: true, picked: false, ...over });
-  const fileOf = (over = {}) => pickFrame(INDEX, now(over))?.file ?? null;
-  const moved = (v: number[], i: number, d: number) => v.map((x, k) => (k === i ? x + d : x));
-
-  test('pictureIndex reads the frames off the file names and skips anything else', () => {
-    expect(INDEX.frames.slice(0, 3)).toEqual([
-      { car: 'parked', sky: 'clear', az: 180, alt: 10, file: 'parked-clear-180-10.jpg' },
-      { car: 'parked', sky: 'clear', az: 185, alt: 10, file: 'parked-clear-185-10.jpg' },
-      { car: 'parked', sky: 'overcast', alt: 10, file: 'parked-overcast-10.jpg' },
-    ]);
-    expect(INDEX.frames).toHaveLength(8);
-    expect(pictureIndex({ ...PICTURES, files: ['index.json', 'x.jpg', 'parked-clear-180--2.jpg', 7] })!.frames)
-      .toEqual([{ car: 'parked', sky: 'clear', az: 180, alt: -2, file: 'parked-clear-180--2.jpg' }]);
-    for (const p of [null, 'house3d', { ...PICTURES, dir: '' }, { ...PICTURES, files: 'x' }]) expect(pictureIndex(p)).toBeNull();
+describe('the house in baked light', () => {
+  test('it shows in winter with a set, and Foto for whatever the set does not hold', () => {
+    const look = (over: { baked?: boolean; switches?: Record<string, boolean>; winter?: boolean } = {}) => lookOf({ baked: true, switches: {}, winter: true, ...over });
+    expect(look()).toBe('baked');
+    expect(look({ baked: false })).toBe('photo');
+    expect(look({ winter: false })).toBe('photo');
+    expect(look({ switches: { winter: false } })).toBe('photo');
+    expect(look({ winter: false, switches: { winter: true } })).toBe('baked');
+    expect(look({ switches: { future: true } })).toBe('photo');
+    expect(look({ switches: { surroundings: true } })).toBe('photo');
+    expect(look({ switches: { surroundings: false, future: false, trees: false } })).toBe('baked');
   });
 
-  // the index of a sample set of the engine's test house, rendered by khe-house3d's
-  // scripts/house3d-stills.sh, without its place
-  test('a set rendered by the stills tools is picked for each of its suns and car states', () => {
-    const made = JSON.parse(readFileSync(new URL('./fixtures/stills-index.json', import.meta.url), 'utf-8'));
-    const set = pictureIndex({ dir: 'house3d', size: made.size, camera: made.camera, files: made.frames.map((f: { file: string }) => f.file) })!;
-    expect(set.frames).toHaveLength(made.frames.length);
-    for (const f of made.frames) {
-      // an overcast frame holds for a sun at its altitude in any direction
-      const sun = sunAt(f.az ?? 123, f.alt);
-      expect(pickFrame(set, now({ sun, sky: f.sky, car: f.car, size: made.size, camera: made.camera }))?.file).toBe(f.file);
-    }
+  test('config.baked is a set only with its folder and its model', () => {
+    expect(bakedSet({ baked: SET })).toEqual(SET);
+    for (const baked of [undefined, {}, { dir: 'x' }, { dir: '', model: 'h' }, { dir: 1, model: 'h' }]) expect(bakedSet({ baked } as never)).toBeNull();
+    expect(bakedSet(undefined)).toBeNull();
   });
 
-  test('pickFrame takes the clear grid cell and the overcast altitude, in each car state', () => {
-    for (const car of ['parked', 'away']) {
-      expect(fileOf({ car })).toBe(`${car}-clear-180-10.jpg`);
-      expect(fileOf({ car, sun: sunAt(183.5, 9.2) })).toBe(`${car}-clear-185-10.jpg`);
-      expect(fileOf({ car, sun: sunAt(190, 10) })).toBe(`${car}-clear-185-10.jpg`);
-      expect(fileOf({ car, sky: 'overcast' })).toBe(`${car}-overcast-10.jpg`);
-      expect(fileOf({ car, sky: null, sun: sunAt(40, 11.2) })).toBe(`${car}-overcast-12.jpg`);
-    }
-  });
-
-  test('pickFrame gives the live scene for each case the set does not hold', () => {
-    const cases = {
-      'outside winter': { winter: false },
-      'the sun below the horizon': { sun: sunAt(181, -0.5) },
-      'no sun': { sun: null },
-      'a picked time': { picked: true },
-      'a size more than 1 % off': { size: [1011, 600] },
-      'a height more than 1 % off': { size: [1000, 593] },
-      'the camera 6 cm off': { camera: { ...CAM, position: moved(CAM.position, 0, 0.06) } },
-      'the target 6 cm off': { camera: { ...CAM, target: moved(CAM.target, 2, 0.06) } },
-      'the fov 0.2 degree off': { camera: { ...CAM, fov: 38.2 } },
-      'no camera': { camera: null },
-      'the car driving': { car: 'driving' },
-      'two cells of azimuth from a frame': { sun: sunAt(195, 10) },
-      'two cells of altitude from a frame': { sun: sunAt(181, 14.5) },
-      'two cells of altitude from an overcast frame': { sky: 'overcast', sun: sunAt(181, 6.5) },
-    };
-    for (const [what, over] of Object.entries(cases)) expect(pickFrame(INDEX, now(over)), what).toBeNull();
-    expect(pickFrame(null, now())).toBeNull();
-    expect(fileOf({ size: [1009, 595] })).toBeTruthy();
-    expect(fileOf({ camera: { ...CAM, position: moved(CAM.position, 1, 0.04), fov: 38.05 } })).toBeTruthy();
-  });
-
-  // the tablet hero with a set of pictures on a fake view; resolve_media signs each file's URL
-  function tablet(over: Record<string, unknown> = {}) {
-    const shown: unknown[] = [];
-    const view = { mode: () => view.roof, roof: 'roof', carState: () => 'parked', sun: () => sunAt(181, 10.4), homeCamera: () => CAM, resets: 0,
-      list: [{ id: 'winter', on: true }, { id: 'trees', on: true }, { id: 'future', on: false }],
-      layers: () => view.list,
-      setPicture: (url: unknown) => { shown.push(url); return Promise.resolve(true); }, reset() { view.resets++; }, setMode(m: string) { view.roof = m; } };
-    const el = bare({
-      shadowRoot: { querySelector: () => ({ clientWidth: 1000, clientHeight: 600 }) },
-      dataset: {}, _isHero: true, _config: { pictures: PICTURES }, _view: view, _sky: 'clear', _time: null,
-      _atHome: false, _hiddenByPicture: false, _sheet: null, _posterFrom() {},
-      _pic: { index: INDEX, file: null, state: 'wait', bad: new Set() },
-      _hass: { callWS: async (m: { media_content_id: string }) => ({ url: `/media/${m.media_content_id.split('/').pop()}?authSig=s` }) },
-      ...over,
-    });
-    return { el, view, shown };
+  // HA's side: resolve_media signs an address, fetch answers it
+  function served(over: { model?: string; status?: number } = {}) {
+    const asked: string[] = [];
+    const hass: any = { states: {}, callWS: async (m: { media_content_id: string }) => ({ url: `/media/${m.media_content_id.split('/').pop()}?authSig=${asked.length}` }) };
+    vi.stubGlobal('fetch', async (url: string) => { asked.push(url); return new Response(JSON.stringify({ model: over.model ?? 'hash' }), { status: over.status ?? 200 }); });
+    const files = new Map<string, Blob>();
+    const store: Store = { get: async (k) => files.get(k) ?? null, put: async (k, f) => void files.set(k, f), clear: async () => files.clear() };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    return { asked, hass, files, store };
   }
 
-  test('the tablet hero shows the picture at home and drops it on a move, a live thing, a picked time and a layer switched', async () => {
-    const { el, view, shown } = tablet();
-    const picture = '/media/parked-clear-180-10.jpg?authSig=s';
-    el._onHome(true);
-    await settle();
-    expect(shown).toEqual([picture]);
-    expect(el._pic.state).toBe('shown');
-    el._heroData();
-    expect(el.dataset.heroSize).toBe('1000x600');
-    expect(JSON.parse(el.dataset.homeCamera)).toEqual(CAM);
-    el._pickPicture();
-    await settle();
-    expect(shown).toHaveLength(1);
-    el._onHome(false);
-    expect(shown.at(-1)).toBeNull();
-    el._onHome(true);
-    await settle();
-    expect(shown.at(-1)).toBe(picture);
-    el._hiddenByPicture = true;
-    el._pickPicture();
-    expect(shown.at(-1)).toBeNull();
-    el._hiddenByPicture = false;
-    el._pickPicture();
-    await settle();
-    expect(shown.at(-1)).toBe(picture);
-    el._time = new Date(2027, 0, 10, 12);
-    el._pickPicture();
-    expect(shown.at(-1)).toBeNull();
-    el._time = null;
-    el._pickPicture();
-    await settle();
-    expect(shown.at(-1)).toBe(picture);
-    view.list = [{ id: 'winter', on: true }, { id: 'trees', on: false }, { id: 'future', on: false }];
-    el._pickPicture();
-    expect(shown.at(-1)).toBeNull();
-    view.list = [{ id: 'winter', on: false }, { id: 'trees', on: true }, { id: 'future', on: false }];
-    el._pickPicture();
-    expect(shown.at(-1)).toBeNull();
-    el._onHome(true);
-    clearTimeout(el._homeTimer);
+  test('a file comes from HA under a picture\'s name, then from the store', async () => {
+    const { asked, hass, files, store } = served();
+    expect(mediaId(SET.dir, 'house-day.ktx2')).toBe('media-source://media_source/local/house3d/a1b2/house-day.ktx2.png');
+    const source = bakedSource(SET, () => hass, Promise.resolve(store));
+    expect(await source('geo.json')).toMatch(/^blob:/);
+    expect(await source('house-day.ktx2')).toMatch(/^blob:/);
+    expect(asked).toEqual(['/media/geo.json.png?authSig=0', '/media/house-day.ktx2.png?authSig=1']);
+    expect([...files.keys()]).toEqual(['house3d/a1b2/geo.json', 'house3d/a1b2/house-day.ktx2']);
+    await bakedSource(SET, () => hass, Promise.resolve(store))('house-day.ktx2');
+    expect(asked).toHaveLength(2);
+    // a browser without storage fetches each time
+    await bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2');
+    expect(asked).toHaveLength(3);
+    // asked for again, the stored one did not work
+    const retry = bakedSource(SET, () => hass, Promise.resolve(store));
+    await retry('house-day.ktx2');
+    await retry('house-day.ktx2');
+    expect(asked).toHaveLength(4);
   });
 
-  test('an open door and the pergola light drop the picture; a lamp, a closed door and the engine\'s busy() do not', () => {
+  test('a store that never answers does not hold the house up', async () => {
+    const { asked, hass, store } = served();
+    const url = bakedSource(SET, () => hass, Promise.resolve({ ...store, get: () => new Promise<never>(() => {}) }))('house-day.ktx2');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await url).toMatch(/^blob:/);
+    expect(asked).toHaveLength(1);
+  });
+
+  test('a set of another model and a file HA does not give are refused', async () => {
+    const stale = served({ model: 'other' });
+    await expect(bakedSource(SET, () => stale.hass, Promise.resolve(stale.store))('geo.json')).rejects.toThrow('another model');
+    expect(stale.files.size).toBe(0);
+    const gone = served({ status: 404 });
+    await expect(bakedSource(SET, () => gone.hass, Promise.resolve(null))('geo.bin')).rejects.toThrow(NotGiven);
+  });
+
+  test('Kihid keeps the rows of what the baked look has not got, and switching one takes Foto', () => {
+    storage();
+    let remounts = 0;
+    const el = bare({ _heroLayers: {}, _isHero: true, _bakedLost: 0, _config: { model: { ...model, surroundings: {} }, baked: SET }, _style: 'baked', _season: true, _window: seasonWindow(new Date()),
+      _mod: { seasonOn, seasonWindow }, _view: { layers: () => [{ id: 'trees', on: true }], setLayer() {} }, _renderLayers() {}, _remount() { remounts++; el._style = el._look(); } });
+    expect(el._layers()).toEqual([{ id: 'trees', on: true }, { id: 'surroundings', on: false }, { id: 'future', on: false }, { id: 'winter', on: true }]);
+    el._switchLayer('trees', false);
+    expect(remounts).toBe(0);
+    for (const id of ['surroundings', 'future']) {
+      el._switchLayer(id, true);
+      expect(el._style).toBe('photo');
+      el._switchLayer(id, false);
+      expect(el._style).toBe('baked');
+    }
+    el._switchLayer('winter', false);
+    expect(el._style).toBe('photo');
+    el._switchLayer('winter', true);
+    expect(el._style).toBe('baked');
+    expect(remounts).toBe(6);
+  });
+
+  test('a summer day on the slider takes Foto once it is let go, not under the finger', () => {
+    storage();
+    let remounts = 0;
+    const winter = new Date(2026, 11, 15, 12), summer = new Date(2026, 6, 15, 12);
+    const el = bare({ _heroLayers: {}, _isHero: true, _bakedLost: 0, _config: { model, baked: SET }, _style: 'baked', _season: true, _window: seasonWindow(winter), _time: summer,
+      _mod: { seasonOn, seasonWindow }, _view: { setLayer() {} }, _remount() { remounts++; } });
+    el._sliding = true;
+    el._checkSeason(winter);
+    expect([remounts, el._season]).toEqual([0, true]);
+    el._sliding = false;
+    el._checkSeason(winter);
+    expect([remounts, el._season]).toEqual([1, false]);
+  });
+
+  test('a set that failed is tried again an hour later, and Foto stays until it answers', async () => {
+    storage();
+    const gone = served({ status: 404 });
+    let remounts = 0;
+    const el = bare({ _heroLayers: {}, _isHero: true, _config: { model, baked: SET }, _style: 'photo', _season: true, _window: '', _sheet: null, _hass: gone.hass, _view: { mode: () => 'roof' }, _checkSeason() {}, _remount() { remounts++; } });
+    el._bakedLost = Date.now() - 1800e3;
+    el._everyMinute();
+    expect(gone.asked).toHaveLength(0);
+    el._bakedLost = Date.now() - 3601e3;
+    el._everyMinute();
+    await settle();
+    expect(gone.asked).toHaveLength(1);
+    expect(remounts).toBe(0);
+    expect(el._bakedLost).toBeGreaterThan(Date.now() - 60e3);
+    el._hass = served().hass;
+    el._bakedLost = Date.now() - 3601e3;
+    el._everyMinute();
+    await vi.waitFor(() => expect([remounts, el._bakedLost]).toEqual([1, 0]));
+  });
+
+  test('an open door\'s glow and the pergola light keep the poster waiting; a lamp and a closed door do not', () => {
     const marker = (over: Record<string, unknown>) => ({ icon: 'light', state: 'idle', pos: [0, 0, 0], ...over }) as never;
     expect(showsLive(marker({ icon: 'door', state: 'alert' }))).toBe(true);
     expect(showsLive(marker({ role: 'pergola-light', state: 'on' }))).toBe(true);
@@ -825,74 +798,6 @@ describe('the tablet hero\'s pictures', () => {
     expect(showsLive(marker({ icon: 'door', state: 'alert', pos: undefined }))).toBe(false);
     expect(showsLive(marker({ role: 'pergola-light' }))).toBe(false);
     expect(showsLive(marker({ state: 'on', fixture: 'f1' }))).toBe(false);
-    expect(showsLive(marker({ icon: 'smoke', state: 'alert' }))).toBe(false);
-  });
-
-  test('a drive-in drops the picture and the picture returns once the car is parked', async () => {
-    vi.useFakeTimers();
-    try {
-      let car = 'away';
-      const { el, view, shown } = tablet({ _atHome: true, _car: { entity: 'device_tracker.car' }, _carHome: false, _carSt: { state: 'home', attributes: {}, last_changed: new Date().toISOString() } });
-      Object.assign(view, { carState: () => car, setCar: () => { car = 'driving'; }, busy: () => true });
-      el._pushCar();
-      expect(shown.at(-1)).toBeNull();
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(shown.at(-1)).toBeNull();
-      car = 'parked';
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(shown.at(-1)).toBe('/media/parked-clear-180-10.jpg?authSig=s');
-      expect(vi.getTimerCount()).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  test('the tablet hero waits on its picture, and a failed one unveils at once', async () => {
-    const gone: string[] = [];
-    const { el } = tablet({ _view: { ...tablet().view, setPicture: () => Promise.resolve(false) } });
-    el.shadowRoot = { querySelector: (q: string) => (q === '.poster' ? { classList: { add: (c: string) => gone.push(c) }, remove() {} } : q === '.loadhouse' ? null : { clientWidth: 1000, clientHeight: 600, classList: { remove() {} } }) };
-    el._veil = { first: true, lookSettled: false, cap: 0 };
-    el._style = 'photo';
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    el._atHome = true;
-    el._veilCheck();
-    expect(gone).toEqual([]);
-    el._pickPicture();
-    await settle();
-    expect(el._pic.state).toBe('failed');
-    expect(gone).toEqual(['gone']);
-    let asked = 0;
-    el._hass = { callWS: async () => { asked++; return { url: '/media/x.jpg' }; } };
-    el._pickPicture();
-    await settle();
-    expect(asked).toBe(0);
-  });
-
-  test('the tablet hero goes home two minutes after the last touch, not before', () => {
-    vi.useFakeTimers();
-    const { el, view } = tablet({ _pickPicture() {} });
-    el._onHome(false);
-    vi.advanceTimersByTime(HOME_AFTER - 1);
-    expect(view.resets).toBe(0);
-    vi.advanceTimersByTime(1);
-    expect(view.resets).toBe(1);
-    el._onHome(false);
-    vi.advanceTimersByTime(HOME_AFTER / 2);
-    el._idleHome();
-    vi.advanceTimersByTime(HOME_AFTER / 2);
-    expect(view.resets).toBe(1);
-    view.roof = 'open';
-    vi.advanceTimersByTime(HOME_AFTER / 2);
-    expect(view.resets).toBe(2);
-    expect(view.roof).toBe('roof');
-    el._onHome(false);
-    el._onHome(true);
-    vi.advanceTimersByTime(HOME_AFTER);
-    expect(view.resets).toBe(2);
-    const other = tablet({ _pic: null, _pickPicture() {} });
-    other.el._onHome(false);
-    vi.advanceTimersByTime(HOME_AFTER);
-    expect(other.view.resets).toBe(0);
   });
 });
 
@@ -907,7 +812,7 @@ describe('what changed with the engine', () => {
   });
 
   test('the config keys become the engine\'s options: layers off, winter the season, the look and the tier', () => {
-    const opts = viewerOptions({ model, lights: 'glow', tufts: false }, { ...input, start: heroMount(true, 'simple', { trees: false }, { winter: false }) });
+    const opts = viewerOptions({ model, lights: 'glow', tufts: false }, { ...input, start: heroMount(true, 'photo', { trees: false }, { winter: false }) });
     expect(opts).toMatchObject({ theme: 'photo', quality: 'low', off: ['future', 'trees'], season: 'summer', snowfall: false, lights: 'glow', tufts: false });
     expect(viewerOptions({ model }, input)).toMatchObject({ theme: 'photo', off: ['future'], season: 'winter', snowfall: true, reduceMotion: false });
     expect(viewerOptions({ model }, { ...input, reduceMotion: true }).reduceMotion).toBe(true);
@@ -980,15 +885,17 @@ describe('what changed with the engine', () => {
   });
 
   // a card at the start of a mount, with an engine whose createViewer the test resolves
-  function mounting(viewer: Record<string, unknown>, coarse = false) {
-    let resolve!: () => void, options: any;
+  function mounting(viewer: Record<string, unknown>, coarse = false, config: Record<string, unknown> = {}) {
+    let resolve!: () => void, reject!: () => void, options: any;
     const classes = new Set<string>(), disposed: boolean[] = [], unveiled: boolean[] = [];
     const element = () => ({ classList: { add: (c: string) => classes.add(c), toggle: (c: string, on: boolean) => on && classes.add(c), remove() {} }, addEventListener() {}, innerHTML: '', clientWidth: 900 });
     const view = { failed: false, layers: () => [], setLayer() {}, setTime() {}, setSun() {}, setSky() {}, dispose: () => disposed.push(true), ...viewer };
     let starts = 0;
-    const mod = { seasonOn, seasonWindow, isLit, icon: () => '', createViewer: (_el: unknown, _model: unknown, o: unknown) => { options = o; starts++; return new Promise((r) => { resolve = () => r(view); }); } };
+    const mod = { seasonOn, seasonWindow, sunAt, isLit, icon: () => '', createViewer: (_el: unknown, _model: unknown, o: unknown) => { options = o; starts++; return new Promise((r, no) => { resolve = () => r(view); reject = () => no(new Error('404')); }); } };
+    // a winter day, whenever the tests run
+    mod.seasonOn = () => true;
     const token = {};
-    const el = bare({ _config: { model }, _isHero: false, _style: 'photo', _time: null, _sceneTime: undefined, _keep: null, _car: null, _t: TEXT.et, _heroLayers: {}, _states: new Map(),
+    const el = bare({ _config: { model, ...config }, _bakedLost: 0, _isHero: false, _style: 'photo', _time: null, _sceneTime: undefined, _keep: null, _car: null, _t: TEXT.et, _heroLayers: {}, _states: new Map(),
       _token: token, _hass: undefined, shadowRoot: { querySelector: element, querySelectorAll: () => [] }, _unveil: () => unveiled.push(true) });
     Object.defineProperty(el, 'isConnected', { value: true, configurable: true });
     storage();
@@ -1000,7 +907,7 @@ describe('what changed with the engine', () => {
       el._token = next;
       return el._mount(mod, next, element());
     };
-    return { el, done, again, starts: () => starts, resolve: () => resolve(), options: () => options, classes, disposed, unveiled };
+    return { el, done, again, starts: () => starts, resolve: () => resolve(), reject: () => reject(), options: () => options, classes, disposed, unveiled };
   }
 
   test('the card waits for createViewer, then takes the viewer', async () => {
@@ -1014,6 +921,51 @@ describe('what changed with the engine', () => {
     expect(m.options()).toMatchObject({ theme: 'photo', homeMargin: 0.12, car: 'away' });
     expect(m.options().assets).toMatch(/\/assets\/$/);
     clearInterval(m.el._seasonTimer);
+  });
+
+  test('a baked set that does not load leaves the house in Foto', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = mounting({}, false, { baked: SET });
+    expect(m.options()).toMatchObject({ theme: 'baked', season: 'winter' });
+    expect(m.options()).not.toHaveProperty('sun');
+    expect(typeof m.options().baked).toBe('function');
+    m.reject();
+    await settle();
+    expect(m.options().theme).toBe('photo');
+    expect(m.options()).not.toHaveProperty('baked');
+    m.resolve();
+    await m.done;
+    expect(m.el._style).toBe('photo');
+    expect(m.el._bakedLost).toBeGreaterThan(0);
+    clearInterval(m.el._seasonTimer);
+  });
+
+  test('a set that fails after its second try is left alone', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = mounting({}, false, { baked: SET });
+    m.el._bakedRetried = true;
+    m.reject();
+    await settle();
+    m.resolve();
+    await m.done;
+    expect(m.el._bakedLost).toBe(Infinity);
+    clearInterval(m.el._seasonTimer);
+  });
+
+  test('Tulevik switched on beside the baked house brings no neighbours along', async () => {
+    for (const [config, off] of [[{ baked: SET }, true], [{}, false]] as const) {
+      const m = mounting({}, false, config);
+      m.resolve();
+      await m.done;
+      clearInterval(m.el._seasonTimer);
+      m.el._writeLayers({ future: { on: true, window: seasonWindow(new Date()) } });
+      const next = m.again();
+      expect(m.options().theme).toBe('photo');
+      expect(m.options().off.includes('surroundings')).toBe(off);
+      m.resolve();
+      await next;
+      clearInterval(m.el._seasonTimer);
+    }
   });
 
   test('a mount on a touch screen starts the light tier, on a laptop the engine\'s own', async () => {
@@ -1066,10 +1018,10 @@ describe('what changed with the engine', () => {
 
   test('an open door keeps the poster waiting', () => {
     let shots = 0;
-    const el = bare({ _posterDue: true, _posterLook: false, _hiddenByPicture: true, _pic: null, _view: { snapshot: () => { shots++; return null; } } });
+    const el = bare({ _posterDue: true, _posterLook: false, _glowing: true, _view: { snapshot: () => { shots++; return null; } } });
     el._savePoster();
     expect(shots).toBe(0);
-    el._hiddenByPicture = false;
+    el._glowing = false;
     el._savePoster();
     expect(shots).toBe(1);
   });

@@ -331,15 +331,13 @@ class Layout(unittest.TestCase):
         plain = D.build(HOUSE, PEOPLE, None)["views"][0]["sections"]
         self.assertEqual(shown[1:], [[unscreened(c) for c in s["cards"]] for s in plain[1:]])
 
-    def test_pictures_go_into_the_tablet_hero_alone(self):
-        pictures = {"pictures": {"dir": "house3d", "files": ["parked-overcast-10.jpg"]}}
-        view = D.build(HOUSE, PEOPLE, MODEL, pictures)["views"][0]
+    def test_the_baked_set_goes_into_every_hero(self):
+        baked = {"baked": {"dir": "house3d/a1b2", "model": "hash"}}
+        view = D.build(HOUSE, PEOPLE, MODEL, baked)["views"][0]
         heroes = [c for c in walk(view) if c.get("type") == "custom:house3d-card"]
-        middle = [c for c in heroes if D.MIDDLE in screens(c)]
-        self.assertEqual(len(middle), 1)
-        self.assertEqual({k: middle[0][k] for k in pictures}, pictures)
-        self.assertFalse([c for c in heroes if c not in middle and "pictures" in c])
-        self.assertNotIn("pictures", json.dumps(VIEW), "none without pictures")
+        self.assertGreater(len(heroes), 1)
+        self.assertTrue(all(c["baked"] == baked["baked"] for c in heroes))
+        self.assertNotIn('"baked"', json.dumps(VIEW), "none without a set")
 
     def test_a_fresh_copy_every_call(self):
         first = D.build(HOUSE, PEOPLE, MODEL)

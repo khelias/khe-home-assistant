@@ -94,7 +94,7 @@ class Overview(unittest.TestCase):
         self.ha.house3d_card_model = model_without_car_entity
         config = self.ha.local_config()
         self.assertEqual(
-            sorted(set(self.read)), ["ha-house.json", "ha-people.json", "house3d-stills.json"]
+            sorted(set(self.read)), ["ha-house.json", "ha-people.json", "house3d-baked.json"]
         )
         self.assertEqual([v["path"] for v in config["views"]][0], "kodu")
         self.assertEqual(config["views"][-1]["path"], "maja-3d")
@@ -113,56 +113,37 @@ class Overview(unittest.TestCase):
         self.assertNotIn("maja-3d", [v["path"] for v in config["views"]])
         cards = config["views"][0]["sections"][0]["cards"]
         self.assertNotIn("custom:house3d-card", [c["type"] for c in cards])
-        self.assertNotIn('"pictures"', json.dumps(config))
+        self.assertNotIn('"baked"', json.dumps(config))
 
-    def stills(self, model_hash):
-        frames = [
-            {"file": "parked-clear-180-10.jpg", "exposure": 1},
-            {"file": "away-overcast-10.jpg"},
-        ]
-        size, camera = [1000, 600], {"position": [0, 11, -13], "target": [7, 2, 3], "fov": 38}
-        self.files["house3d-stills.json"] = {
-            "format": 1,
-            "model": model_hash,
-            "size": size,
-            "camera": camera,
-            "frames": frames,
-        }
-        return {
-            "dir": "house3d",
-            "size": size,
-            "camera": camera,
-            "files": [f["file"] for f in frames],
-        }
+    def baked(self, model_hash):
+        self.files["house3d-baked.json"] = {"dir": "house3d/a1b2", "model": model_hash}
 
-    def test_the_tablet_hero_alone_gets_the_set_made_from_the_model_before_the_car_entity(self):
+    def test_every_3d_card_gets_the_set_made_from_the_model_before_the_car_entity(self):
         self.ha.house3d_card_model = model_without_car_entity
         self.ha.house3d_model_hash = lambda: "the-model"
-        want = self.stills("the-model")
-        config = self.ha.local_config()
-        heroes = [c for c in walk(config["views"][0]) if c.get("type") == "custom:house3d-card"]
-        with_pictures = [c for c in heroes if "pictures" in c]
-        self.assertEqual(len(with_pictures), 1)
-        (tablet,) = with_pictures
-        self.assertEqual(tablet["home_margin"], 0.04)
-        self.assertEqual(tablet["pictures"], want)
-        self.assertNotIn("pictures", full_view_card(config))
+        self.baked("the-model")
+        cards = [
+            c for c in walk(self.ha.local_config()) if c.get("type") == "custom:house3d-card"
+        ]
+        self.assertGreater(len(cards), 2)
+        for c in cards:
+            self.assertEqual(c["baked"], {"dir": "house3d/a1b2", "model": "the-model"})
 
     def test_the_model_hash_is_the_engines_of_the_model_file(self):
         self.ha.house3d_model_path = lambda: str(FIXTURE)
         self.assertEqual(self.ha.house3d_model_hash(), house3d_cli.card_model_hash(FIXTURE))
         self.assertRegex(self.ha.house3d_model_hash(), r"^[0-9a-f]{64}$")
 
-    def test_a_set_made_from_another_model_or_none_leaves_the_pictures_out(self):
+    def test_a_set_made_from_another_model_or_none_leaves_the_cards_in_foto(self):
         self.ha.house3d_card_model = model_without_car_entity
         self.ha.house3d_model_hash = lambda: "the-model"
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.stills("another")
+            self.baked("another")
             config = self.ha.local_config()
         self.assertIn("another model", err.getvalue())
-        self.assertNotIn('"pictures"', json.dumps(config))
-        del self.files["house3d-stills.json"]
-        self.assertNotIn('"pictures"', json.dumps(self.ha.local_config()))
+        self.assertNotIn('"baked"', json.dumps(config))
+        del self.files["house3d-baked.json"]
+        self.assertNotIn('"baked"', json.dumps(self.ha.local_config()))
 
 
 if __name__ == "__main__":

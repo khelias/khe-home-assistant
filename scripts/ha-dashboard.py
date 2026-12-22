@@ -26,8 +26,6 @@ import house3d_cli
 
 HA = "192.168.0.11:8123"
 URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
-# the media_dirs folder (config/configuration.yaml) holding the tablet hero's pictures (ADR-019)
-PICTURES = "house3d"
 
 
 # This repo is public, so nothing that identifies the house or the family is hard-coded here.
@@ -40,9 +38,8 @@ PICTURES = "house3d"
 #                                  "car_entity": "<domain>.<id>"}  (the 3D car's entity when the
 #                                  model's car has none; without one the card hides the car)
 #   ~/.config/khe/ha-people.json  [[entity_id, label], ...]
-#   ~/.config/khe/house3d-stills.json  the index.json of the tablet hero's set of pictures
-#                                 (khe-house3d scripts/house3d-stills.sh); the set itself lives
-#                                 in HA's media folder PICTURES
+#   ~/.config/khe/house3d-baked.json  where in HA's media the baked house lies and the model it was
+#                                 made from, written by scripts/house3d-media.py (ADR-022)
 #   HOUSE3D_MODEL                 path to khe-meta's house/house-model.md (the 3D view's walls, rooms and
 #                                 devices); unset, the khe-meta checkout beside this repo is used
 def _local(name, default):
@@ -73,7 +70,7 @@ def house3d_card_model():
 
 
 # The hash of the card model, taken from the model file, so before the car's entity goes in, as
-# the stills tool takes it.
+# the bake takes it.
 def house3d_model_hash():
     return house3d_cli.card_model_hash(house3d_model_path())
 
@@ -88,35 +85,33 @@ def with_car_entity(model, entity):
     return {**model, "car": {**car, "entity": entity}}
 
 
-# The tablet hero's pictures (ADR-019) from the set's index, when the set was made from this model;
-# HA's media view serves images only, so the card gets the index here.
-def house3d_pictures(model, index):
-    if model is None or not index:
+# The 3D cards' baked set (ADR-022), when it was made from this model; the card shows Foto without one.
+def house3d_baked(model, baked):
+    if model is None:
         return None
-    if index.get("model") != house3d_model_hash():
+    if not baked:
         print(
-            "house3d: the pictures were made from another model, the tablet shows the live house",
+            "house3d: no house3d-baked.json on this machine, the cards show Foto "
+            "(saving drops a baked house another machine put up)",
             file=sys.stderr,
         )
         return None
-    files = [f["file"] for f in index["frames"]]
-    return {
-        "pictures": {
-            "dir": PICTURES,
-            "size": index["size"],
-            "camera": index["camera"],
-            "files": files,
-        }
-    }
+    if baked.get("model") != house3d_model_hash():
+        print(
+            "house3d: the baked house was made from another model, the cards show Foto",
+            file=sys.stderr,
+        )
+        return None
+    return {"baked": {"dir": baked["dir"], "model": baked["model"]}}
 
 
 def local_config():
     """The real dashboard: overview() with the local house files and the model."""
     house = _local("ha-house.json", {})
     model = house3d_card_model()
-    pictures = house3d_pictures(model, _local("house3d-stills.json", None))
+    baked = house3d_baked(model, _local("house3d-baked.json", None))
     model = with_car_entity(model, house.get("car_entity"))
-    return dashboard.overview(house, _local("ha-people.json", []), model, pictures)
+    return dashboard.overview(house, _local("ha-people.json", []), model, baked)
 
 
 async def main(config, url_path):

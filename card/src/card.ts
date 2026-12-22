@@ -1,37 +1,36 @@
 // The Home Assistant card for the house 3D view. The model (every layer but showcase) arrives in
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
-import type { SunNow, Viewer, ViewState } from '@khelias/house3d/runtime';
+import type { SunNow, SunPlace, Viewer, ViewState } from '@khelias/house3d/runtime';
+import { NotGiven, bakedSet, bakedSource, setStore } from './baked.js';
 import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
 import { carHome, carMove, startCar } from './car.js';
-import { assetsUrl, cardLayers, heroMount, layerDefault, lightDevice, skyOf, viewerOptions } from './config.js';
+import { assetsUrl, cardLayers, heroMount, layerDefault, lightDevice, lookOf, skyOf, viewerOptions } from './config.js';
 import { besideBottoms, cornerMarkup, heroSize, loadHouse, stretchBox, stretchHeight, viewHeight } from './layout.js';
 import { loadEngine, type Engine } from './load.js';
 import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
 import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
 import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows } from './sheets.js';
-import { HOME_AFTER, UNVEIL_CAP, mediaId, pickFrame, pictureIndex, unveilDue, type PictureSet, type PictureState } from './stills.js';
-import { SEASONAL, readLayers, readStyle, resolveLayers, storeLayer, writeLayers, writeStyle, type Switches } from './storage.js';
+import { SEASONAL, readLayers, resolveLayers, storeLayer, writeLayers, type Switches } from './storage.js';
 import { STYLE } from './style.js';
 import { TEXT, esc, formatsFor, langOf, num, pad, type Lang, type Text } from './text.js';
+import { UNVEIL_CAP, unveilDue } from './unveil.js';
 import type { CardConfig, Car, Device, FutureItem, Hass, HassState, Style } from './types.js';
 
 const INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6M12 7.5v.01"/></svg>';
 // below this width of the view the engine's overlay drops its labels and chip names
 const NARROW_OVERLAY = 720;
 
+const BAKED_AGAIN = 3600e3;
+
 interface Veil {
   first: boolean;
   lookSettled: boolean;
   cap: ReturnType<typeof setTimeout> | 0;
 }
-interface Picture {
-  index: PictureSet;
-  file: string | null;
-  state: PictureState;
-  bad: Set<string>;
-}
 /** What a remount or a disconnect carries over. */
 interface Keep {
+  /** The look the view was in: each has its own lens, so another look starts from its own home view. */
+  look?: Style;
   mode?: 'roof' | 'open';
   view?: ViewState;
   layers?: boolean;
@@ -54,6 +53,11 @@ export class House3dCard extends Base implements CameraHost {
   declare _states: Map<string, HassState | undefined>;
   declare _room: string | null;
   declare _style: Style;
+  /** When the baked set last failed to load (ms, 0 never): the card is in Foto, and tries again after BAKED_AGAIN, once (then Infinity). */
+  declare _bakedLost: number;
+  declare _bakedRetried: boolean;
+  /** A time slider is held: a season with another look waits, as its mount would take the slider from under the finger. */
+  declare _sliding: boolean;
   declare _heroLayers: Switches;
   declare _time: Date | null;
   declare _sceneTime: Date | null | undefined;
@@ -72,13 +76,9 @@ export class House3dCard extends Base implements CameraHost {
   declare _creating: Promise<void> | null;
   declare _keep: Keep | null;
   declare _veil: Veil | null;
-  declare _pic: Picture | null;
   declare _posterDue: boolean;
   declare _posterLook: boolean;
-  declare _atHome: boolean;
-  declare _hiddenByPicture: boolean;
-  declare _driveTimer: ReturnType<typeof setTimeout> | null;
-  declare _homeTimer: ReturnType<typeof setTimeout> | 0;
+  declare _glowing: boolean;
   declare _seasonTimer: ReturnType<typeof setInterval> | null;
   declare _season: boolean;
   declare _window: string;
@@ -105,8 +105,11 @@ export class House3dCard extends Base implements CameraHost {
     this.attachShadow({ mode: 'open' });
     this._states = new Map();
     this._room = null;
-    this._style = readStyle();
+    this._style = 'photo';
     this._heroLayers = {};
+    this._bakedLost = 0;
+    this._bakedRetried = false;
+    this._sliding = false;
     this._time = null; // null: live
   }
 
@@ -116,7 +119,7 @@ export class House3dCard extends Base implements CameraHost {
     const old = this._config;
     const heroChanged = !!old && hero !== this._isHero;
     const overlayChanged = !!old && !!old.overlay !== !!config.overlay;
-    const changed = !!old && (heroChanged || overlayChanged || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.tufts !== config.tufts);
+    const changed = !!old && (heroChanged || overlayChanged || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.baked?.dir !== config.baked?.dir || old.baked?.model !== config.baked?.model || old.tufts !== config.tufts);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -129,12 +132,11 @@ export class House3dCard extends Base implements CameraHost {
     else this.style.removeProperty('--house3d-height');
     this.toggleAttribute('hero', !!this._hero.height);
     this._isHero = hero;
-    this._style = heroMount(hero, heroChanged ? readStyle() : this._style).style;
     this._devices = config.model.devices || [];
     this._rooms = new Set((config.model.rooms || []).map((r) => r.id));
     this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
     // another model or home margin starts from its own home view; another language, a hero, an overlay or full_view redraws the card
-    if (changed) { this._unmount(); this._states.clear(); this._keep = null; }
+    if (changed) { this._bakedLost = 0; this._bakedRetried = false; this._unmount(); this._states.clear(); this._keep = null; }
     if (config.overlay !== this._overlayConf) this._makeOverlay(config.overlay);
     this._render();
     this._queueStretch();
@@ -210,6 +212,7 @@ export class House3dCard extends Base implements CameraHost {
   }
 
   connectedCallback(): void {
+    if (Date.now() - this._bakedLost > BAKED_AGAIN) this._bakedLost = 0;
     this._onResize ||= () => { this._fit(); this._queueStretch(); };
     // only an Escape from the card or the bare page: one in HA's more-info dialog closes the dialog alone
     this._onKey ||= (ev: KeyboardEvent) => {
@@ -234,7 +237,7 @@ export class House3dCard extends Base implements CameraHost {
     if (this._stretchRo) { this._stretchRo.disconnect(); this._stretchRo = null; this._stretchSec = null; }
     if (this._stretchFrame) { cancelAnimationFrame(this._stretchFrame); this._stretchFrame = 0; }
     if (this._ro) { this._ro.disconnect(); this._ro = null; }
-    if (this._view && !this._view.failed) this._keep = { mode: this._view.mode(), view: this._view.view() };
+    if (this._view && !this._view.failed) this._keep = { look: this._style, mode: this._view.mode(), view: this._view.view() };
     this._unmount();
   }
 
@@ -264,7 +267,6 @@ export class House3dCard extends Base implements CameraHost {
     if (!this.shadowRoot.querySelector('.poster')) this._fadeOut(this.shadowRoot.querySelector('.loadhouse'));
     veil.first = true;
     veil.cap = setTimeout(() => this._unveil(), UNVEIL_CAP);
-    this._heroData();
     this._veilCheck();
   }
   _onIdle(): void {
@@ -275,23 +277,15 @@ export class House3dCard extends Base implements CameraHost {
   _onLook(): void {
     this._posterLook = false;
   }
-  _onHome(h: boolean): void {
-    this._atHome = h;
-    this._idleHome();
-    this._pickPicture();
-  }
-
   // unveilDue() over what the mount has seen so far
   _veilCheck(): void {
     const v = this._veil;
-    if (v && unveilDue({ first: v.first, photo: this._style === 'photo', lookSettled: v.lookSettled, picture: this._pic ? this._pic.state : 'none' })) this._unveil();
+    if (v && unveilDue({ first: v.first, lookSettled: v.lookSettled })) this._unveil();
   }
-  // the stored poster, once per mount: the canvas at the first settle, or on the tablet hero the
-  // first picture shown, so the next load starts from it. The engine's snapshot keeps an open
+  // the stored poster, once per mount: the canvas at the first settle. The engine's snapshot keeps an open
   // door's glow, so while one shows the poster waits for a later settle
   _savePoster(): void {
-    const pic = this._pic;
-    if (!this._posterDue || this._posterLook || this._hiddenByPicture || !this._view || (pic && (pic.state === 'wait' || pic.state === 'shown'))) return;
+    if (!this._posterDue || this._posterLook || this._glowing || !this._view) return;
     const url = this._view.snapshot(POSTER_W);
     if (url) this._posterFrom(url);
     else this._posterDue = false;
@@ -299,91 +293,15 @@ export class House3dCard extends Base implements CameraHost {
   _posterFrom(url: string): void {
     if (!this._posterDue) return;
     this._posterDue = false;
-    const key = posterKey(this._isHero, this._style);
+    const key = posterKey(this._isHero);
     void toJpeg(url, POSTER_W).then((data) => { if (data) writePoster(key, data); });
-  }
-
-  // the tablet hero's picture for now (pickFrame), or the live scene; a frame's signed URL is
-  // resolved when the frame changes, a frame that fails is not asked for again this mount. The
-  // pictures have the winter layer as it is and every other layer at its default
-  _pickPicture(): void {
-    const v = this._view, pic = this._pic;
-    if (!v || v.failed || !pic || !this._hass) return;
-    const layers = v.layers();
-    const plain = layers.every(({ id, on }) => id === SEASONAL || on === layerDefault(id));
-    const el = this.shadowRoot.querySelector<HTMLElement>('.view')!;
-    const car = v.carState();
-    // the end of a drive has no callback of its own: onIdle waits while a pulsing marker keeps the engine drawing
-    if (car === 'driving') this._driveTimer ||= setTimeout(() => { this._driveTimer = null; this._pickPicture(); }, 1000);
-    let frame = this._atHome && !this._hiddenByPicture && plain ? pickFrame(pic.index, {
-      sun: v.sun(), sky: this._sky, car, size: [el.clientWidth, el.clientHeight], camera: v.homeCamera(),
-      winter: layers.some((l) => l.id === SEASONAL && l.on), picked: !!this._time,
-    }) : null;
-    if (frame && pic.bad.has(frame.file)) frame = null;
-    if (!frame) {
-      pic.file = null;
-      if (pic.state === 'wait') pic.state = 'none';
-      void v.setPicture(null);
-      this._veilCheck();
-      return;
-    }
-    if (frame.file === pic.file) return;
-    const file = (pic.file = frame.file);
-    if (pic.state !== 'shown') pic.state = 'wait';
-    const stale = () => this._view !== v || pic.file !== file;
-    void (async () => {
-      try {
-        const { url } = (await this._hass!.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(this._config.pictures!.dir as string, file) })) as { url: string };
-        if (stale()) return;
-        const ok = await v.setPicture(url);
-        if (stale()) return;
-        if (!ok) throw new Error(`${file} did not decode`);
-        pic.state = 'shown';
-        this._posterFrom(url);
-      } catch (e) {
-        if (stale()) return;
-        console.warn('house3d-card: picture', e);
-        pic.bad.add(file);
-        pic.file = null;
-        if (pic.state !== 'shown') pic.state = 'failed';
-        this._savePoster();
-      }
-      this._veilCheck();
-    })();
-  }
-  // a hero's size and home camera on its element, for the stills' size and a check of the pictures
-  _heroData(): void {
-    const el = this.shadowRoot?.querySelector<HTMLElement>('.view'), v = this._view;
-    if (!this._isHero || !el || !v || v.failed) return;
-    this.dataset['heroSize'] = `${el.clientWidth}x${el.clientHeight}`;
-    const cam = v.homeCamera();
-    if (cam) this.dataset['homeCamera'] = JSON.stringify(cam);
-  }
-
-  // the tablet hero's way home: HOME_AFTER after the last touch away from it
-  _idleHome(): void {
-    clearTimeout(this._homeTimer);
-    this._homeTimer = 0;
-    if (!this._pic || !this._view || this._atHome) return;
-    this._homeTimer = setTimeout(() => {
-      this._homeTimer = 0;
-      const v = this._view;
-      if (!v) return;
-      if (this._sheet) this._closeAny();
-      if (v.mode() !== 'roof') v.setMode('roof');
-      v.reset();
-    }, HOME_AFTER);
   }
 
   _unmount(): void {
     stopStill(this);
     this._glowTick(false);
-    if (this._driveTimer) { clearTimeout(this._driveTimer); this._driveTimer = null; }
     if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
-    clearTimeout(this._homeTimer);
-    this._homeTimer = 0;
     if (this._seasonTimer) { clearInterval(this._seasonTimer); this._seasonTimer = null; }
-    this._pic = null;
     if (this._view) { this._view.dispose(); this._view = null; }
     this._token = null;
     this._pushed = false;
@@ -395,8 +313,8 @@ export class House3dCard extends Base implements CameraHost {
     if (!this._config || !this.isConnected || this._view || this._token) return;
     const sr = this.shadowRoot, t = this._t;
     // a hero is the page's picture: its corner buttons, the view's controls in its sheet
-    // a remount (a new style, a scene) swaps the canvas in place, as it carries the view over
-    const fresh = !this._keep, poster = fresh && readPoster(posterKey(this._isHero, this._style));
+    // a remount (another look, a scene) swaps the canvas in place, as it carries the view over
+    const fresh = !this._keep, poster = fresh && readPoster(posterKey(this._isHero));
     // a hero's expand button opens the dashboard's own 3D view (`full_view`): the browser's
     // fullscreen is no use, as an iPhone grants it to a video only
     const full = this._isHero && typeof this._config.full_view === 'string' && this._config.full_view ? this._config.full_view : null;
@@ -414,16 +332,12 @@ export class House3dCard extends Base implements CameraHost {
     wrap.addEventListener('wheel', (ev) => { if (this.hasAttribute('hero') && !this.hasAttribute('panel')) ev.stopPropagation(); }, { capture: true });
     this._ro?.disconnect();
     if (typeof ResizeObserver === 'function') {
-      // a frame later, as the engine's own resize sets the home camera's aspect
       this._ro = new ResizeObserver(() => {
         wrap.classList.toggle('narrow', wrap.clientWidth < 600);
         stage.classList.toggle('h3d-narrow', stage.clientWidth < NARROW_OVERLAY);
-        requestAnimationFrame(() => { this._heroData(); this._pickPicture(); });
       });
       this._ro.observe(wrap);
     }
-    // any touch on the hero puts its way home off
-    ['pointerdown', 'pointerup', 'wheel', 'keydown'].forEach((type) => wrap.addEventListener(type, () => { if (this._homeTimer) this._idleHome(); }, { capture: true, passive: true }));
     const token = (this._token = {});
     const failed = (err: unknown) => {
       // a newer render or a disconnect owns the card now
@@ -441,16 +355,14 @@ export class House3dCard extends Base implements CameraHost {
     const keep = this._keep || {};
     this._mod = mod;
     this._posterDue = !this._keep && !this._time && this._sceneTime === undefined;
-    this._posterLook = this._style === 'photo';
     this._veil = { first: false, lookSettled: false, cap: 0 };
-    const index = this._isHero ? pictureIndex(this._config.pictures) : null;
-    this._pic = index ? { index, file: null, state: 'wait', bad: new Set() } : null;
-    this._atHome = false;
-    this._hiddenByPicture = false;
+    this._glowing = false;
     const now = new Date();
     this._season = mod.seasonOn(this._time || now);
     this._window = mod.seasonWindow(now);
-    const start = heroMount(this._isHero, this._style, resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season });
+    // the baked house has no neighbours, so what is switched on beside it (Tulevik) brings none along
+    const alone = this._season && !!bakedSet(this._config) && !this._bakedLost;
+    const start = heroMount(this._isHero, this._look(), resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season, ...(alone && { surroundings: false }) });
     const sr = this.shadowRoot;
     const setIcon = (selector: string, name: string) => { const el = sr.querySelector(selector); if (el) el.innerHTML = mod.icon(name); };
     setIcon('.bar [data-act="reset"]', 'reset');
@@ -459,15 +371,18 @@ export class House3dCard extends Base implements CameraHost {
     // the viewer's callbacks, some before createViewer() resolves; a stale viewer's are dropped
     const mine = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this._token === token) f(...a); };
     const current = () => this._token === token && this.isConnected;
-    const options: Parameters<Engine['createViewer']>[2] = {
+    const set = bakedSet(this._config), place = this._place(this._hass);
+    const options = (): Parameters<Engine['createViewer']>[2] => ({
       ...viewerOptions(this._config, {
         start,
+        ...(set && start.style === 'baked' && { baked: bakedSource(set, () => this._hass, setStore(set.dir)) }),
+        sun: place ? mod.sunAt(place, this._time || now).alt : undefined,
         assets: assetsUrl(import.meta.url),
         car: startCar(this._car || undefined, this._hass),
         reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         light: lightDevice(navigator, matchMedia('(pointer: coarse)').matches),
         noWebGL: this._t.noWebGL,
-        keep,
+        keep: { ...(keep.mode && { mode: keep.mode }), ...(keep.view && keep.look === start.style && { view: keep.view }) },
       }),
       onMarker: mine((id: string) => this._open(id)),
       onRoom: mine((id: string | null) => this._tapRoom(id)),
@@ -477,21 +392,33 @@ export class House3dCard extends Base implements CameraHost {
       onSun: mine((sun: SunNow | null) => {
         if (!this._view) return;
         if (this._sheet === 'feature') this._renderPv(sun);
-        this._pickPicture();
       }),
       onProgress: mine((done: number) => this._onProgress(done)),
       onFirstFrame: mine(() => this._onFirstFrame()),
       onIdle: mine(() => this._onIdle()),
       onLook: mine(() => this._onLook()),
-      onHome: mine((h: boolean) => this._onHome(h)),
       // a tap on the car replays the drive-in; the stored arrival stays as it is
       onCar: mine(() => {
         if (!this._carHome) return;
         this._view?.setCar('arrive');
-        this._pickPicture();
       }),
+    });
+    const start3d = () => {
+      this._style = start.style;
+      this._posterLook = start.style === 'photo';
+      if (this._veil) this._veil.lookSettled = !this._posterLook;
+      return mod.createViewer(stage, this._config.model as never, options());
     };
-    const create = () => mod.createViewer(stage, this._config.model as never, options);
+    // a set that is missing, stale or does not load leaves the house in Foto for a while
+    const create = () => start3d().catch((e: unknown) => {
+      if (start.style !== 'baked' || !current()) throw e;
+      console.warn('house3d-card: the baked set, showing Foto', e);
+      this._bakedLost = this._bakedRetried ? Infinity : Date.now();
+      // a stored file that cannot be drawn would fail every visit
+      if (set && !(e instanceof NotGiven)) void setStore(set.dir).then((s) => s?.clear()).catch(() => undefined);
+      start.style = 'photo';
+      return start3d();
+    });
     // one engine starts at a time: a remount during a load waits for the older viewer to be dropped
     // rather than holding two GPU contexts and two sets of textures
     const creating = this._creating ? this._creating.then(() => (current() ? create() : null)) : create();
@@ -511,7 +438,7 @@ export class House3dCard extends Base implements CameraHost {
       cardLayers(view, start);
     }
     if (view.failed) this._unveil();
-    this._seasonTimer = setInterval(() => this._checkSeason(), 60000);
+    this._seasonTimer = setInterval(() => this._everyMinute(), 60000);
     this._listen();
     this._states.clear();
     this._pushed = false;
@@ -546,16 +473,12 @@ export class House3dCard extends Base implements CameraHost {
       if (row) return void this._open(row.dataset['entity']!);
       const sw = target.closest<HTMLElement>('[data-layer]');
       if (sw) return void this._switchLayer(sw.dataset['layer']!, sw.getAttribute('aria-checked') !== 'true');
-      const st = target.closest<HTMLElement>('[data-style]');
-      if (st) return void this._restyle(st.dataset['style'] as Style);
-      if (target.closest('[data-act="now"]')) {
-        this._setTime(null);
-        // the simple style shows the button only while a slider time is kept
-        return void (!this._lit() && this._openLayers());
-      }
+      if (target.closest('[data-act="now"]')) return void this._setTime(null);
       if (target.closest('[data-act="close"]')) return void (this._sheet === 'layers' ? this._closeSheet() : this._openRoom(null));
     });
-    sheet.addEventListener('input', (ev) => { if ((ev.target as Element).closest('[data-time]')) this._setTime(this._sliderTime()); });
+    sheet.addEventListener('input', (ev) => { if ((ev.target as Element).closest('[data-time]')) { this._sliding = true; this._setTime(this._sliderTime()); } });
+    // the slider let go: a day in another season may take the other look, whose mount redraws the sheet
+    sheet.addEventListener('change', (ev) => { if ((ev.target as Element).closest('[data-time]')) { this._sliding = false; this._checkSeason(); } });
     sr.querySelector('.campanel')!.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('[data-cam]'), cam = this._cam;
       if (!b || !cam) return;
@@ -577,42 +500,26 @@ export class House3dCard extends Base implements CameraHost {
     if (m === 'roof' && this._sheet !== 'feature' && this._sheet !== 'camera') this._openRoom(null);
   }
 
-  // a new style remounts the engine; the mode, the camera, the time and the open Kihid sheet carry over
-  _restyle(style: Style): void {
-    // during a scene, picking the style it shows is still the visitor's choice for clearScene()
-    if (style === this._style && this._sceneTime !== undefined) writeStyle(style);
-    if (style === this._style || !this._view) return;
-    this._style = style;
-    writeStyle(style);
-    this._remount();
+  /** The look for the switches, the season of the day shown and the set at hand. */
+  _look(): Style {
+    return lookOf({ baked: !!bakedSet(this._config) && !this._bakedLost, switches: resolveLayers(this._readLayers(), this._window), winter: this._season });
   }
 
   /**
-   * A page's scene (the demo's scenarios) shows a style and a fixed instant for a while, before the
-   * engine mounts too. The style is not stored, so clearScene() goes back to the visitor's own; a
-   * call with a time only moves the sky without a remount.
+   * A page's scene (the demo's scenarios) shows a fixed instant for a while, before the engine mounts too.
    */
-  setScene({ style, time }: { style?: Style; time?: string | number | Date } = {}): void {
+  setScene({ time }: { time?: string | number | Date } = {}): void {
     const at = time ? new Date(time) : null;
     this._sceneTime = at;
-    if (style) style = heroMount(this._isHero, style).style;
-    if (!style || style === this._style) return this._setTime(at);
-    this._style = style;
-    this._time = at;
-    this._remount();
+    this._setTime(at);
   }
 
-  // the stored style and the live time again; a style or time the visitor picked during the scene
-  // stays, as their own choice
+  // the live time again; a time the visitor picked during the scene stays, as their own choice
   clearScene(): void {
     if (this._sceneTime === undefined) return;
     const live = this._time === this._sceneTime;
     this._sceneTime = undefined;
-    const style = heroMount(this._isHero, readStyle()).style;
-    if (style === this._style) return live ? this._setTime(null) : undefined;
-    this._style = style;
-    if (live) this._time = null;
-    this._remount();
+    if (live) this._setTime(null);
   }
 
   _readLayers(): Switches {
@@ -624,19 +531,24 @@ export class House3dCard extends Base implements CameraHost {
     else writeLayers(layers);
   }
 
+  // another look remounts the engine; the mode, the time and an open Kihid sheet or camera carry over
   _remount(): void {
-    if (this._view && !this._view.failed) this._keep = { mode: this._view.mode(), view: this._view.view(), layers: this._sheet === 'layers', camera: this._cam };
+    if (this._view && !this._view.failed) this._keep = { mode: this._view.mode(), layers: this._sheet === 'layers', camera: this._cam };
     this._unmount();
     this._render();
   }
 
   // the sun needs the house's place: HA's location and the model's grid bearing; without any of
   // them a lit style keeps its fixed sun
-  _applySun(hass: Hass): void {
-    const c = hass.config || {}, geo = this._config.model.georef || {};
+  _place(hass: Hass | undefined): SunPlace | null {
+    const c = hass?.config || {}, geo = this._config.model.georef || {};
     const lat = num(c.latitude), lon = num(c.longitude), bearing = num(geo.x_axis_bearing_deg);
-    if (lat === null || lon === null || bearing === null) return;
-    this._view!.setSun({ lat, lon, bearing });
+    return lat === null || lon === null || bearing === null ? null : { lat, lon, bearing };
+  }
+  _applySun(hass: Hass): void {
+    const place = this._place(hass);
+    if (!place) return;
+    this._view!.setSun(place);
     this._sunSet = true;
   }
 
@@ -648,12 +560,6 @@ export class House3dCard extends Base implements CameraHost {
     if (sky === this._sky) return;
     this._sky = sky;
     this._view.setSky(sky);
-    this._pickPicture();
-  }
-
-  // a lit style (Päris, Foto) has the sun, its time sliders and a night; asked once the engine is in
-  _lit(): boolean {
-    return this._mod!.isLit(this._style);
   }
 
   _sliderTime(): Date {
@@ -664,6 +570,7 @@ export class House3dCard extends Base implements CameraHost {
 
   _setTime(t: Date | null): void {
     this._time = t;
+    if (!t) this._sliding = false;
     this._view?.setTime(t);
     this._applySky();
     this._checkSeason();
@@ -734,8 +641,7 @@ export class House3dCard extends Base implements CameraHost {
       return { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
     });
     view.setMarkers(markers);
-    const lit = markers.some(showsLive);
-    if (lit !== this._hiddenByPicture) { this._hiddenByPicture = lit; this._pickPicture(); }
+    this._glowing = markers.some(showsLive);
     // a motion glow goes out with no state change, so the markers are pushed again once a minute
     this._glowTick(markers.some((m) => m.glow));
     view.setRoomChips(roomChips(markers, this._config.model.rooms || [], this._lang));
@@ -761,7 +667,6 @@ export class House3dCard extends Base implements CameraHost {
     this._carHome = home;
     if (!first && home === was) return;
     this._view!.setCar(carMove(home, st, car.entity as string));
-    this._pickPicture();
   }
 
   // update the open sheet's rows in place: replacing them would drop focus and a tap in progress
@@ -816,6 +721,7 @@ export class House3dCard extends Base implements CameraHost {
   _closeSheet(): void {
     const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
     this._sheet = null;
+    this._sliding = false;
     sheet.hidden = true;
     sheet.innerHTML = '';
     this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'false');
@@ -874,8 +780,9 @@ export class House3dCard extends Base implements CameraHost {
     if (this._sheet === 'camera') closeCamera(this);
     const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
     this._room = null;
+    this._sliding = false;
     this._view?.focusRoom(null);
-    sheet.innerHTML = layersSheet({ t: this._t, hero: this._isHero, mode: this._view?.mode() ?? 'roof', style: this._style, lit: this._lit(), picked: !!this._time }, this._mod!.icon);
+    sheet.innerHTML = layersSheet({ t: this._t, hero: this._isHero, mode: this._view?.mode() ?? 'roof' }, this._mod!.icon);
     this._sheet = 'layers';
     this._syncTime();
     this._renderLayers();
@@ -883,11 +790,18 @@ export class House3dCard extends Base implements CameraHost {
     this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'true');
   }
 
+  // the view's layers, and with the baked look what it has not got: switched on (winter: off), Foto draws it
+  _layers(): { id: string; on: boolean }[] {
+    const own: { id: string; on: boolean }[] = this._view!.layers(), m = this._config.model;
+    if (this._style !== 'baked') return own;
+    return [...own, ...(m.surroundings ? [{ id: 'surroundings', on: false }] : []), ...(m.future?.items?.length ? [{ id: 'future', on: false }] : []), { id: SEASONAL, on: true }];
+  }
+
   // rows are replaced only when the set of layers changes, so a switch keeps its focus
   _renderLayers(): void {
     const list = this.shadowRoot.querySelector<HTMLElement>('.sheet .switches');
     if (!list || !this._view) return;
-    const layers = sortLayers(this._view.layers());
+    const layers = sortLayers(this._layers());
     const ids = layers.map((l) => l.id).join(' ');
     if (list.dataset['ids'] !== ids || !layers.length) {
       list.dataset['ids'] = ids;
@@ -898,10 +812,30 @@ export class House3dCard extends Base implements CameraHost {
   }
 
   _switchLayer(id: string, on: boolean): void {
-    this._view!.setLayer(id as never, on);
     this._writeLayers(storeLayer(this._readLayers(), id, on, this._mod!.seasonWindow(new Date())));
+    if (this._look() !== this._style) return this._remount();
+    this._view!.setLayer(id as never, on);
     this._renderLayers();
-    this._pickPicture();
+  }
+
+  // a wall tablet that loaded while HA was starting gets its look without anyone reloading it
+  _everyMinute(): void {
+    if (this._bakedLost && Date.now() - this._bakedLost > BAKED_AGAIN && this._atRest()) void this._tryBaked();
+    this._checkSeason();
+  }
+  _atRest(): boolean {
+    return !this._sheet && !!this._view && this._view.mode() === 'roof';
+  }
+  // Foto stays on screen until the set answers
+  async _tryBaked(): Promise<void> {
+    const set = bakedSet(this._config), view = this._view;
+    this._bakedLost = Date.now();
+    if (!set) return;
+    try { await bakedSource(set, () => this._hass, Promise.resolve(null))('geo.json'); } catch { return; }
+    if (this._view !== view || !this._atRest()) return;
+    this._bakedLost = 0;
+    this._bakedRetried = true;
+    if (this._look() !== this._style) this._remount();
   }
 
   // once a minute while mounted (a tablet mounted on 31 October) and on every time set: the
@@ -912,11 +846,16 @@ export class House3dCard extends Base implements CameraHost {
     if (!this._view || !this._mod) return;
     const on = this._mod.seasonOn(this._time || now), win = this._mod.seasonWindow(now);
     if (on === this._season && win === this._window) return;
+    const before = [this._season, this._window] as const;
     this._season = on;
     this._window = win;
+    if (this._look() !== this._style) {
+      if (!this._sliding) return this._remount();
+      [this._season, this._window] = before;
+      return;
+    }
     if (SEASONAL in resolveLayers(this._readLayers(), win)) return;
     this._view.setLayer(SEASONAL, on);
     if (this._sheet === 'layers') this._renderLayers();
-    this._pickPicture();
   }
 }

@@ -130,10 +130,9 @@ def first(hero, title_chips):
     return [screen(title, WIDE), *middle, screen(chips_part, WIDE), screen(title_chips, NARROW)]
 
 
-def kodu(h, model, pictures=None):
-    """A3's Kodu view. `pictures` ({"pictures": {dir, size, camera, files}}, ha-dashboard.py's
-    house3d_pictures()) goes into the living-room tablet's hero (MIDDLE) alone: by day in winter
-    it shows that set of pictures made ahead (ADR-019)."""
+def kodu(h, model, baked=None):
+    """A3's Kodu view. `baked` ({"baked": {dir, model}}, ha-dashboard.py's house3d_baked()) names the
+    set of files the 3D house is drawn from in winter (ADR-022)."""
     hero = (
         [
             {
@@ -146,6 +145,7 @@ def kodu(h, model, pictures=None):
                 "stretch": True,
                 "full_view": "/lovelace/" + E.HOUSE3D_PATH,
                 "grid_options": {"columns": "full"},
+                **(baked or {}),
             }
         ]
         if model is not None
@@ -202,7 +202,6 @@ def kodu(h, model, pictures=None):
                 **c,
                 "overlay": {**title_chips, "part": "compact"},
                 "home_margin": 0.04,
-                **(pictures or {}),
             }
             for c in hero
         ]
@@ -240,7 +239,7 @@ def kodu(h, model, pictures=None):
     }
 
 
-def build(house, people, model, pictures=None):
+def build(house, people, model, baked=None):
     """A3 as a one-view Lovelace config, a fresh copy every call."""
     h = E.House(house, people)
-    return copy.deepcopy({"title": "Kodu", "views": [kodu(h, model, pictures)]})
+    return copy.deepcopy({"title": "Kodu", "views": [kodu(h, model, baked)]})

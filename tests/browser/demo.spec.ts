@@ -104,57 +104,28 @@ test('the picture for the next load lands in storage as a JPEG', async ({ page }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/index.html#maja-3d');
   await drawn(card(page));
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('house3d-poster:full:photo')?.slice(0, 23)), { timeout: 60_000 }).toBe('data:image/jpeg;base64,');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('house3d-poster:full')?.slice(0, 23)), { timeout: 60_000 }).toBe('data:image/jpeg;base64,');
 });
 
-test('the tablet hero shows its picture at home and goes live on a touch', async ({ page }) => {
-  // a winter noon, when the sun is up and the pictures apply
+test('a baked set Home Assistant does not give leaves the hero in Foto', async ({ page }) => {
+  // a winter noon, when the baked look is due
   await page.clock.setFixedTime(new Date('2027-01-15T10:00:00Z'));
   await page.route('**/hero.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><style>body{margin:0;width:700px}</style><script type="module" src="./house3d-card.js"></script>' }));
   await page.goto('/hero.html');
   await page.waitForFunction(() => !!customElements.get('house3d-card'));
-  // one hero to measure, as the operator reads data-hero-size off the tablet, then one with a set made for it
-  const measured = await page.evaluate(async () => {
-    const model = await (await fetch('./model.json')).json();
-    const w = window as any;
-    w.hero = (pictures?: unknown) => {
-      document.body.replaceChildren();
-      const el = document.createElement('house3d-card') as any;
-      el.setConfig({ model, height: 600, home_margin: 0.04, ...(pictures ? { pictures } : {}) });
-      const canvas = document.createElement('canvas');
-      canvas.width = 8;
-      canvas.height = 8;
-      const jpeg = canvas.toDataURL('image/jpeg');
-      el.hass = { states: {}, config: { latitude: 58.6, longitude: 25.0 }, callWS: async () => ({ url: jpeg }) };
-      document.body.append(el);
-    };
-    w.hero();
-    return true;
+  await page.evaluate(async () => {
+    const model = await (await fetch('./model.json')).json(), w = window as any;
+    w.asked = [];
+    const el = document.createElement('house3d-card') as any;
+    el.setConfig({ model, height: 600, baked: { dir: 'house3d/a1b2', model: 'hash' } });
+    el.hass = { states: {}, config: { latitude: 58.6, longitude: 25.0 }, callWS: async (m: any) => { w.asked.push(m.media_content_id); throw new Error('no such file'); } };
+    document.body.append(el);
   });
-  expect(measured).toBe(true);
-  const first = card(page);
-  await drawn(first);
-  await expect.poll(() => first.evaluate((el: any) => el.dataset.homeCamera ?? null)).not.toBeNull();
-  const pictures = await first.evaluate((el: any) => {
-    const sun = el._view.sun(), [x, y, z] = sun.dir;
-    const alt = Math.round((Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI / 2) * 2;
-    return {
-      dir: 'house3d',
-      size: el.dataset.heroSize.split('x').map(Number),
-      camera: JSON.parse(el.dataset.homeCamera),
-      files: ['parked', 'away'].map((car) => `${car}-overcast-${alt}.jpg`),
-    };
-  });
-  await page.evaluate((p) => (window as any).hero(p), pictures);
   const hero = card(page);
   await drawn(hero);
-  await expect(hero.locator('.h3d-picture.on')).toBeVisible();
-  const box = (await hero.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await expect(hero.locator('.h3d-picture.on')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).asked[0])).toBe('media-source://media_source/local/house3d/a1b2/geo.json.png');
+  await expect.poll(() => hero.evaluate((el: any) => el._style)).toBe('photo');
+  await expect(hero.locator('canvas')).toHaveCount(1);
 });
 
 test('the English demo speaks English', async ({ page }) => {

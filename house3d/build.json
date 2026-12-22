@@ -1,23 +1,24 @@
 {
- "version": "1f56e1cf65",
+ "version": "5a2ef6c06b",
  "inputs": {
   "sources": {
+   "card/src/baked.ts": "af30b778209545ab6deffb8c070269913fcdbe4811cc18c0c9f2db96842cb480",
    "card/src/camera-panel.ts": "bc1930955cf91fc0f97478b1d5766fc2dbb9f45c47bc46df2c3bad3cf40707c1",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
-   "card/src/card.ts": "776916a87b0e899712a938d6db61ebef887001d9d9fb9d855ea75e3b2ccc08f3",
-   "card/src/config.ts": "d030dc6d239208ad778a9a019f82f4d1cf6dd7adf91c557e5d32a73501b43d20",
-   "card/src/engine.ts": "25242099a7b6622358674daaa273aab9a688dca5ab52f7156cfbbca26bbd23f3",
+   "card/src/card.ts": "083fb93b07d5ae8f8a8e29109b1a892d0ca716887474266ef5973ada51977e55",
+   "card/src/config.ts": "83aaea07ec24b095f747f6040a15765b9a10d7ec1c16a348888224d931639c70",
+   "card/src/engine.ts": "0ab853da62721c21ca242bb6f5db3ac7fdce1820a29578ee2e6846b8885d1540",
    "card/src/house3d-card.ts": "d86ee9a1f172614a26314645e0108d46d700cb075bfe310415debc7f62d3dd29",
    "card/src/layout.ts": "7050932b77cf897f639d5606754f7c87f454d093245c01e41f263e5dfb6aed4e",
    "card/src/load.ts": "c1e15f20b7b97ad71318a8971a6705b60ac13772a88989b80c9b59f64fd37bde",
    "card/src/markers.ts": "805dc1f13b82a53a810784d4c1eabe6773f854d681f2ae5385caa03ac932815d",
-   "card/src/poster.ts": "2eb642272f4c30f04ff8aecdbaf2de8089a01de3d1c6666b266ea4d9f913ed90",
-   "card/src/sheets.ts": "c3e307c784846d040a837b45f1ee5867a2ad9c285136bad1abc3beea742767eb",
-   "card/src/stills.ts": "1361f7b620138ac01b88da6753ecf37a03a9a6fb26407364254a3a22c0569fa6",
-   "card/src/storage.ts": "87ec07b5f61e4f0dff130c4828d93673d7359b76b6d14299cc7e23da4240d475",
-   "card/src/style.ts": "7e9e108d798e8c53f038c6e53b7f45b11374a2cf77f0f1ed3e1e240c56cb53f0",
-   "card/src/text.ts": "f3abbcdc356d822eb55fa26b28bd8ca53e4885b608e6717a12ca029c446964b5",
-   "card/src/types.ts": "d05bef690e3442500f1fee998a8804e8ddc7b78b33746c1fbf8d94c5b7b2c31e",
+   "card/src/poster.ts": "f5c63f99b60665a14bf87da6054e4d43979a7114d3a179771c551a0d16c8c525",
+   "card/src/sheets.ts": "5ae38b70cf6797706308d46075aac9bdceb63bac262c013240afecf22d9305bc",
+   "card/src/storage.ts": "4f860d0d866d47ed1c2067c4407304327469df1f34afea625175afc9f3ff2fee",
+   "card/src/style.ts": "66ca0fbc227b9f1415bb06694f04959b663ba9839c75f16bc7fb7a4da79f276f",
+   "card/src/text.ts": "bbd3d1d92b18452923c6d2683453797a18a7a2c1604622a0e91405359df2fba1",
+   "card/src/types.ts": "7c97e4431bde902035a23e4c4e495d0054a54a8caaf16a597bdfef458836442d",
+   "card/src/unveil.ts": "db53960bc9909bd7930cfb37e575b23407ffe47a14edd3bbe65f813a83ba81bf",
    "card/src/version.ts": "5ff7ae9cda711d6288045e73aa9d2b4dceeae0bec5bcc6e3201bcb595ddfbf95",
    "card/build.mjs": "aef63f486f2ddb04f9c5d7269870f13555c54ae577cad4e55d7db7f454fde05c",
    "vite.config.ts": "bb0591b7dd8a8d8aeaba0a5285ed098985d7706570e2ab7b5e23e167bebfb87e",
@@ -25,8 +26,8 @@
   },
   "packages": {
    "@khelias/house3d": {
-    "version": "0.2.1",
-    "integrity": "sha512-31ppEgPf3PSBH4LcC5Nd6lxXfIQa0PVnY1nkcz+DT8847moEYXHIQNPhiBzF4xu9evgr6Ibom35qNB++3lsbFQ=="
+    "version": "0.3.0",
+    "integrity": "sha512-rGuFwFTsmGJiWnzyROw1bw2Ym7t+eIO5BjA1QIkQwxX8e0a3m0uKLGnQYXN5QNpXufs5a9RHLGAtw416fa69MQ=="
    },
    "three": {
     "version": "0.187.0",
@@ -35,8 +36,8 @@
   }
  },
  "tools": {
-  "vite": "8.4.2",
-  "rolldown": "1.4.0"
+  "vite": "8.4.4",
+  "rolldown": "1.5.1"
  },
  "outputs": {
   "house3d/assets/bare-twig.ktx2": "2fd9eab2489ad5c8a86675a6009ffa11e16fb390fa5522967b70b7049adc9f3a",
@@ -94,8 +95,8 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "e0fe0f87398148a6fbcf3eeab4343e06677e86e13369a867c4435f37bc7de858",
-  "house3d/house3d.js": "02683309d43219d026e228641402b604b3c701041fc8bed1c054bc199ad3173f",
+  "house3d/house3d-card.js": "28f4f37f12ed3bd562de5df1af44222fa5f341ecbe454a4970a635ff231d0819",
+  "house3d/house3d.js": "bc4d1817682a74a78361cdb0f2a331ce54e68be2351fb14cedb5c2ce904a7d22",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
 }

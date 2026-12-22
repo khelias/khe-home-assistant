@@ -19,15 +19,15 @@ from .settings import (
 )
 
 
-def overview(house, people, model, pictures=None):
+def overview(house, people, model, baked=None):
     """The house's Overview: A3 views first (`kodu`, `energia`, `soojuspump`, `ventilatsioon`,
     `pergola`, `valve`, `kaamerad`, `teler`), then Süsteem, the settings and camera subviews, and
-    the 3D view (`maja-3d`) last when a model is given. `pictures` goes into the living-room
-    tablet's hero (kodu()). A fresh copy every call."""
+    the 3D view (`maja-3d`) last when a model is given. `baked` goes into every 3D card (kodu()).
+    A fresh copy every call."""
     h = E.House(house, people)
     cam_pos = camera_positions(model)
     views = [
-        kodu(h, model, pictures),
+        kodu(h, model, baked),
         energia(),
         soojuspump(),
         ventilatsioon(),
@@ -42,7 +42,7 @@ def overview(house, people, model, pictures=None):
         telerisein_seaded,
         kaamerad_seaded(h),
         *[cam_view(h, s, n, cam_pos) for s, n in h.cams],
-        *([house3d_view(h, model)] if model is not None else []),
+        *([house3d_view(h, model, baked)] if model is not None else []),
     ]
     config = copy.deepcopy({"title": "Kodu", "views": views})
     for v in config["views"]:
