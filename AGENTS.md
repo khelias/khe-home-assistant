@@ -219,7 +219,7 @@ automerges GitHub Actions minor and patch updates, digests and pins
 `house3d/` or `cards/` deploys the config. It never automerges `@khelias/house3d` or `three`
 ([estate
 ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md));
-a bump of either is merged by hand, and the Lovelace resource's `?v=` stays a manual step. The
+the agent merges a bump of either and then moves the Lovelace resource's `?v=`. The
 way back is to revert the commit on `main` and push: the revert is a new config deploy, and HA keeps running
 what it loaded last until a restart or reload, so restart or reload it
 after the revert lands.
@@ -227,9 +227,11 @@ after the revert lands.
 ## Working on Home Assistant
 
 HA is operated through its API: not the UI, not SSH. Reads the agent makes
-directly. Writes (service calls, restarts and reloads, helper values,
-registry and dashboard changes) change the running house, so the agent asks
-the operator first; an approval covers that task only.
+directly, and it puts its own change live unasked: the reload or restart the
+change needs, a new helper's first value, the card's `?v=`, a dashboard whose
+look the operator has approved. Any other write asks the operator first, above
+all one that heats, moves, opens or switches something in the house; an
+approval covers that task only.
 
 - **Token:** a long-lived token in `~/.config/khe/ha-token` on the operator's
   machine and on agent-vm, mode 600. Read it inside scripts; never print or
