@@ -695,7 +695,7 @@ describe('the house in baked light', () => {
     vi.stubGlobal('fetch', async (url: string) => { asked.push(url); return new Response(JSON.stringify({ model: over.model ?? 'hash' }), { status: over.status ?? 200 }); });
     const files = new Map<string, Blob>();
     const store: Store = { get: async (k) => files.get(k) ?? null, put: async (k, f) => void files.set(k, f), clear: async () => files.clear() };
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     return { asked, hass, files, store };
   }
 
@@ -725,6 +725,46 @@ describe('the house in baked light', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(await url).toMatch(/^blob:/);
     expect(asked).toHaveLength(1);
+  });
+
+  test('a request left without an answer is made once more, then given up', async () => {
+    const { hass } = served();
+    let calls = 0;
+    const answering = (from: number) => vi.stubGlobal('fetch', () => (++calls >= from ? Promise.resolve(new Response('x')) : new Promise(() => {})));
+    answering(2);
+    const url = bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await url).toMatch(/^blob:/);
+    calls = 0;
+    answering(3);
+    const lost = expect(bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2')).rejects.toThrow(NotGiven);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await lost;
+    expect(calls).toBe(2);
+    // a body that stops half way
+    calls = 0;
+    vi.stubGlobal('fetch', async () => (++calls > 1 ? new Response('whole') : new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(4)); } }))));
+    const half = bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await half).toMatch(/^blob:/);
+    expect(calls).toBe(2);
+    // one that waits its turn while another still comes is not late
+    calls = 0;
+    let end = (): void => {}, start = (): void => {};
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls++;
+      if (url.includes('house')) return new Response(new ReadableStream({ start(c) { const tick = () => { c.enqueue(new Uint8Array(4)); setTimeout(tick, 4000); }; end = () => c.close(); tick(); } }));
+      return new Promise<Response>((r) => { start = () => r(new Response('x')); });
+    });
+    const source = bakedSource(SET, () => hass, Promise.resolve(null));
+    const long = source('house-day.ktx2'), queued = source('car-day.ktx2');
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(calls).toBe(2);
+    start();
+    expect(await queued).toMatch(/^blob:/);
+    end();
+    vi.clearAllTimers();
+    expect(await long).toMatch(/^blob:/);
   });
 
   test('a set of another model and a file HA does not give are refused', async () => {

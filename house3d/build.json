@@ -1,11 +1,11 @@
 {
- "version": "5a2ef6c06b",
+ "version": "1747d025fa",
  "inputs": {
   "sources": {
-   "card/src/baked.ts": "af30b778209545ab6deffb8c070269913fcdbe4811cc18c0c9f2db96842cb480",
+   "card/src/baked.ts": "49d214df4555713ef0d878ba57707857ca506badf10e289532003ba3e717d006",
    "card/src/camera-panel.ts": "bc1930955cf91fc0f97478b1d5766fc2dbb9f45c47bc46df2c3bad3cf40707c1",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
-   "card/src/card.ts": "083fb93b07d5ae8f8a8e29109b1a892d0ca716887474266ef5973ada51977e55",
+   "card/src/card.ts": "fbc3b117a4b77315ca33b82cad257ac512476275fa9601401452dd88b516b0a1",
    "card/src/config.ts": "83aaea07ec24b095f747f6040a15765b9a10d7ec1c16a348888224d931639c70",
    "card/src/engine.ts": "0ab853da62721c21ca242bb6f5db3ac7fdce1820a29578ee2e6846b8885d1540",
    "card/src/house3d-card.ts": "d86ee9a1f172614a26314645e0108d46d700cb075bfe310415debc7f62d3dd29",
@@ -95,7 +95,7 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "28f4f37f12ed3bd562de5df1af44222fa5f341ecbe454a4970a635ff231d0819",
+  "house3d/house3d-card.js": "e7616fdd1fe4652b63ddec3ba5507197b5e23011357c3d720ed4927adc4a29e5",
   "house3d/house3d.js": "bc4d1817682a74a78361cdb0f2a331ce54e68be2351fb14cedb5c2ce904a7d22",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
