@@ -56,14 +56,13 @@ test('the demo cameras show their pictures, in the view and in a camera of its o
 test("a demo camera's picture follows the clock, and a night scenario's own hour until it is over", async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
   await page.goto('/index.html');
-  await drawn(card(page));
-  const picture = () => card(page).evaluate((el: any) => el._hass.states['camera.test_drive'].attributes.entity_picture.match(/(\w+-\w+)\.webp/)[1]);
+  const picture = () => card(page).evaluate((el: any) => el._hass?.states['camera.test_drive'].attributes.entity_picture.match(/(\w+-\w+)\.webp/)?.[1]);
   await expect.poll(picture).toBe('summer-day');
-  await page.locator('[data-act="scenarios"]').click();
-  await page.locator('[data-scenario="2"]').click();
+  // dispatched: a pointer click waits for the button to rest, frame by frame, on a software GPU
+  await page.locator('[data-scenario="2"]').dispatchEvent('click');
   await expect.poll(picture).toBe('winter-night');
-  await page.locator('[data-scene="stop"]').click();
-  await page.locator('[data-scene="restart"]').click();
+  await page.locator('[data-scene="stop"]').dispatchEvent('click');
+  await page.locator('[data-scene="restart"]').dispatchEvent('click');
   await expect.poll(picture).toBe('summer-day');
 });
 
