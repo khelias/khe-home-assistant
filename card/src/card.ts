@@ -53,7 +53,7 @@ export class House3dCard extends Base implements CameraHost {
   declare _states: Map<string, HassState | undefined>;
   declare _room: string | null;
   declare _style: Style;
-  /** When the baked set last failed to load (ms, 0 never): the card is in Foto, and tries again after BAKED_AGAIN, once (then Infinity). */
+  /** When the baked set last failed to load (ms, 0 never): the card is in Foto, and tries again after BAKED_AGAIN, a set that is no good once (then Infinity). */
   declare _bakedLost: number;
   declare _bakedRetried: boolean;
   /** A time slider is held: a season with another look waits, as its mount would take the slider from under the finger. */
@@ -413,7 +413,7 @@ export class House3dCard extends Base implements CameraHost {
     const create = () => start3d().catch((e: unknown) => {
       if (start.style !== 'baked' || !current()) throw e;
       console.warn('house3d-card: the baked set, showing Foto', e);
-      this._bakedLost = this._bakedRetried ? Infinity : Date.now();
+      this._bakedLost = this._bakedRetried && !(e instanceof NotGiven && e.late) ? Infinity : Date.now();
       // a stored file that cannot be drawn would fail every visit
       if (set && !(e instanceof NotGiven)) void setStore(set.dir).then((s) => s?.clear()).catch(() => undefined);
       start.style = 'photo';

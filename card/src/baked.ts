@@ -30,7 +30,44 @@ export interface Store {
 const DB = 'house3d-baked', FILES = 'files';
 // WebKit has left a database request without any answer; a store this slow counts as none
 const STORE_MS = 2000;
-const soon = <T>(p: Promise<T>): Promise<T> => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('the browser storage does not answer')), STORE_MS))]);
+// a request of a set has been left without an answer for good, which would hold the loading house up for good
+const STALL_MS = 10_000, RESOLVE_MS = 30_000;
+class Late extends Error {}
+/** When anything of a set last came: a file waits its turn for one of the browser's few connections, so the set is late as a whole. */
+interface Pulse { at: number }
+/** p, or Late after ms in which neither it nor the pulse moved; time in the background, where a page is held still, does not count. */
+const within = <T>(p: Promise<T>, ms: number, pulse?: Pulse): Promise<T> => new Promise((ok, no) => {
+  let t: ReturnType<typeof setTimeout>;
+  const wait = (left: number): void => {
+    const due = Date.now() + left;
+    t = setTimeout(() => {
+      const now = Date.now(), quiet = pulse ? now - pulse.at : ms;
+      if ((typeof document !== 'undefined' && document.hidden) || now - due > 1000) wait(ms);
+      else if (quiet < ms) wait(ms - quiet);
+      else no(new Late('no answer'));
+    }, left);
+  };
+  wait(ms);
+  p.then(ok, no).finally(() => clearTimeout(t));
+});
+/** A file's body, given up when nothing of the set has come for STALL_MS; a slow line takes the time it needs. */
+async function download(url: string, pulse: Pulse): Promise<Blob> {
+  const stop = new AbortController(), parts: BlobPart[] = [];
+  try {
+    const r = await within(fetch(url, { signal: stop.signal }), STALL_MS, pulse);
+    if (!r.ok) throw new Error(`answered ${r.status}`);
+    const body = r.body!.getReader();
+    for (;;) {
+      const { done: end, value } = await within(body.read(), STALL_MS, pulse);
+      pulse.at = Date.now();
+      if (end) return new Blob(parts);
+      parts.push(value);
+    }
+  } catch (e) {
+    stop.abort();
+    throw e;
+  }
+}
 const done = <T>(r: IDBRequest<T>): Promise<T> => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error ?? new Error('storage')); });
 
 /** The files in IndexedDB, which plain http has too (Cache Storage does not); other sets' files are dropped as it opens. */
@@ -51,12 +88,15 @@ const stores = new Map<string, Promise<Store | null>>();
 /** The page's one store for a set, or null in a browser that gives none. */
 export function setStore(dir: string): Promise<Store | null> {
   let s = stores.get(dir);
-  if (!s) stores.set(dir, (s = soon(open(dir)).catch(() => null)));
+  if (!s) stores.set(dir, (s = within(open(dir), STORE_MS).catch(() => null)));
   return s;
 }
 
 /** Home Assistant did not give a file, which says nothing about the stored ones. */
-export class NotGiven extends Error {}
+export class NotGiven extends Error {
+  /** No answer at all, rather than a no: worth asking again another time. */
+  get late(): boolean { return this.cause instanceof Late; }
+}
 
 const KEPT_MS = 60_000;
 
@@ -66,12 +106,14 @@ const KEPT_MS = 60_000;
  * did not work the first time, so it comes from HA and replaces the stored one.
  */
 export function bakedSource(set: BakedSet, hass: () => Hass | undefined, store: Promise<Store | null>): (file: string) => Promise<string> {
+  const pulse: Pulse = { at: 0 };
+  const once = async (file: string): Promise<Blob> => {
+    const { url } = (await within(hass()!.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(set.dir, file) }), RESOLVE_MS)) as { url: string };
+    return download(url, pulse);
+  };
   const fetched = async (file: string): Promise<Blob> => {
     try {
-      const { url } = (await hass()!.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(set.dir, file) })) as { url: string };
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`answered ${r.status}`);
-      return await r.blob();
+      return await once(file).catch((e: unknown) => { if (e instanceof Late) return once(file); throw e; });
     } catch (e) {
       throw new NotGiven(`${file}: ${(e as Error)?.message || String(e)}`, { cause: e });
     }
@@ -80,7 +122,7 @@ export function bakedSource(set: BakedSet, hass: () => Hass | undefined, store: 
   return async (file) => {
     const key = `${set.dir}/${file}`, kept = await store, again = asked.has(file);
     asked.add(file);
-    const had = again || !kept ? null : await soon(kept.get(key)).catch(() => null);
+    const had = again || !kept ? null : await within(kept.get(key), STORE_MS).catch(() => null);
     const blob = had ?? (await fetched(file));
     if (file === 'geo.json' && (JSON.parse(await blob.text()) as { model?: unknown }).model !== set.model) throw new Error('the baked set is of another model');
     // a full or refused storage only costs the next visit its speed
