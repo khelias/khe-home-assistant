@@ -11,7 +11,7 @@ The demo build reads only committed files, so it needs python3 alone (khe-sites 
 checkout): the card and the engine as `npm run build` wrote them into house3d/ (their version is
 house3d/build.json's), demo/model.json, the made-up demo house's card model written by the same
 build, never a model argument or HOUSE3D_MODEL, and writes every .html, .js, .css and .svg of
-demo/, the dashboard cards (cards/khe-cards.js), model.json with every layer the card gets in HA,
+demo/, its cameras' pictures (demo/stills/), the dashboard cards (cards/khe-cards.js), model.json with every layer the card gets in HA,
 and the dashboard: the house's Overview on made-up data (scripts/dashboard_demo.py) as
 dashboard.json, their starting states as states.json, their chart data as series.json and the
 scenarios a visitor plays (scripts/dashboard_scenarios.py) as scenarios.json, the simulated
@@ -46,6 +46,7 @@ BUILD = SRC / "build.json"
 DEMO_MODEL = DEMO / "model.json"
 ENGINE = "house3d.js"
 DEMO_SUFFIXES = (".html", ".js", ".css", ".svg")
+STILLS = "stills"
 
 
 def version_of(path, name):
@@ -67,6 +68,11 @@ def cards_version():
 def demo_files(demo=DEMO):
     """The demo's own files, flat and sorted; nothing else (a .DS_Store) goes out."""
     return sorted(f for f in Path(demo).iterdir() if f.is_file() and f.suffix in DEMO_SUFFIXES)
+
+
+def demo_stills(demo=DEMO):
+    """The demo cameras' pictures, sorted (scripts/demo-stills.mjs draws them)."""
+    return sorted((Path(demo) / STILLS).glob("*.webp"))
 
 
 def demo_model():
@@ -98,7 +104,7 @@ def demo_version(card, demo=DEMO, data=None):
     if data is None:
         data = demo_data(demo_model())
     h = hashlib.sha256(card.encode())
-    for f in demo_files(demo):
+    for f in [*demo_files(demo), *demo_stills(demo)]:
         h.update(b"\0" + f.name.encode() + b"\0" + f.read_bytes())
     for name in sorted(data):
         h.update(b"\0" + name.encode() + b"\0" + data[name].encode())
@@ -124,6 +130,9 @@ def build_demo(outdir):
         text = text.replace("__HOUSE3D_VERSION__", version).replace("__DEMO_VERSION__", demo)
         text = text.replace("__KHE_CARDS_VERSION__", cards)
         (out / f.name).write_text(text, encoding="utf-8")
+    (out / STILLS).mkdir(exist_ok=True)
+    for f in demo_stills():
+        shutil.copyfile(f, out / STILLS / f.name)
     for name, text in data.items():
         (out / name).write_text(text, encoding="utf-8")
     print(f"built demo {out} (card {version}, cards v{cards}, demo {demo})")

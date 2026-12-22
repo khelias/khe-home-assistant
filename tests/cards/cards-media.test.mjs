@@ -23,7 +23,7 @@ test('Kaamerad: a slot shows the still, the last one dimmed with its time in HA 
   assert.deepEqual(V.cameraSlot(st('unavailable'), undefined, false), { kind: 'down', text: 'Kaamera ei vasta' });
   assert.deepEqual(V.cameraSlot(ok, undefined, true, 'en'), { kind: 'down', text: 'Camera not responding' });
   assert.deepEqual(V.cameraSlot(undefined, undefined, false), { kind: 'down', text: 'Kaamera ei vasta' });
-  assert.deepEqual(V.cameraSlot(st('idle'), undefined, false), { kind: 'none', text: '' }, 'the demo has no picture');
+  assert.deepEqual(V.cameraSlot(st('idle'), undefined, false), { kind: 'none', text: '' }, 'no picture in the state');
 });
 
 test('Kaamerad: a thumbnail becomes the hero and the others keep their order', () => {

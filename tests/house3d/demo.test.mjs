@@ -16,6 +16,7 @@ const { CARD_TYPES, FEATURE_TYPES, ACTIONS, visible, actionFor, runAction, markd
 const { CHARTS, points } = await mod('charts.js');
 const { hasIcon, iconFor, GENERIC } = await mod('icons.js');
 const { createSim, SERVICES } = await mod('sim.js');
+const { stillName, stillUrl, sunAltitude } = await mod('stills.js');
 const { tileAction, modeAction } = await import(new URL('cards/khe-cards.js', `file://${ROOT}`));
 
 const out = mkdtempSync(join(tmpdir(), 'house3d-demo-'));
@@ -24,7 +25,7 @@ try {
   execFileSync('python3', ['-I', join(ROOT, 'scripts/house3d-build.py'), '--demo', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const read = f => JSON.parse(readFileSync(join(out, f), 'utf8'));
   [model, dashboard, data, series, modelEn] = ['model.json', 'dashboard.json', 'states.json', 'series.json', 'model.en.json'].map(read);
-  built = { files: readdirSync(out), demoJs: readFileSync(join(out, 'demo.js'), 'utf8') };
+  built = { files: readdirSync(out), stills: readdirSync(join(out, 'stills')), demoJs: readFileSync(join(out, 'demo.js'), 'utf8') };
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
@@ -44,6 +45,22 @@ const all = typed(dashboard.views);
 const cardsOf = types => all.filter(c => types.includes(c.type));
 const actions = all.flatMap(c => [c.tap_action, c.icon_tap_action]).filter(Boolean);
 const noTimers = { schedule: () => 0, cancel: () => {} };
+
+test("a demo camera's picture is the one for the hour and the season, and each is shipped", () => {
+  const place = { latitude: 58.6, longitude: 25 };
+  // noon at the equinox stands 90 - latitude high, midsummer midnight about 8 below the horizon
+  assert.ok(Math.abs(sunAltitude(new Date('2026-03-20T10:27:00Z'), 58.6, 25) - 31.4) < 0.6);
+  assert.ok(Math.abs(sunAltitude(new Date('2026-06-21T22:22:00Z'), 58.6, 25) + 8) < 0.6);
+  const cams = Object.keys(data.states).filter(e => e.startsWith('camera.'));
+  assert.ok(cams.length);
+  for (const cam of cams) {
+    const names = ['2026-07-01T10:00:00Z', '2026-07-01T22:30:00Z', '2026-12-22T10:00:00Z', '2026-12-22T18:00:00Z'].map(d => stillName(cam, new Date(d), place));
+    assert.deepEqual(names.map(n => n.replace(/^.*?-/, '')), ['summer-day.webp', 'summer-night.webp', 'winter-day.webp', 'winter-night.webp']);
+    names.forEach(n => assert.ok(built.stills.includes(n), n));
+    // the cards' time parameter must stay out of the request
+    assert.match(stillUrl(cam, new Date(), place), /^\.\/stills\/[\w-]+\.webp\?v=[^#]+#$/);
+  }
+});
 
 test("the shipped data: the house's Overview, A3 first and 3D last, on the demo house", () => {
   assert.ok(model.devices.length > 0 && model.car && model.car.entity);
