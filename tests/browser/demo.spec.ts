@@ -45,6 +45,28 @@ async function tapPoint(c: Locator, what: 'room' | 'none'): Promise<{ x: number;
 
 const still = (page: Page) => page.waitForTimeout(1500);
 
+test('the demo cameras show their pictures, in the view and in a camera of its own', async ({ page }) => {
+  const loaded = (sel: string) => expect.poll(() => page.locator(sel).evaluateAll((els) => els.map((el) => (el as HTMLImageElement).naturalWidth)));
+  await page.goto('/index.html#kaamerad');
+  await loaded('khe-cameras-card:visible .frame.live img').toEqual([1280, 1280]);
+  await page.goto('/index.html#kaamera-test_drive');
+  await loaded('.cam-stage:visible img').toEqual([1280]);
+});
+
+test("a demo camera's picture follows the clock, and a night scenario's own hour until it is over", async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+  await page.goto('/index.html');
+  await drawn(card(page));
+  const picture = () => card(page).evaluate((el: any) => el._hass.states['camera.test_drive'].attributes.entity_picture.match(/(\w+-\w+)\.webp/)[1]);
+  await expect.poll(picture).toBe('summer-day');
+  await page.locator('[data-act="scenarios"]').click();
+  await page.locator('[data-scenario="2"]').click();
+  await expect.poll(picture).toBe('winter-night');
+  await page.locator('[data-scene="stop"]').click();
+  await page.locator('[data-scene="restart"]').click();
+  await expect.poll(picture).toBe('summer-day');
+});
+
 test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes it', async ({ page }) => {
   await page.goto('/index.html#maja-3d');
   const c = card(page);

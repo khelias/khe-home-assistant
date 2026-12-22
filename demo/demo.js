@@ -14,6 +14,7 @@ import { createRecorder } from './recorder.js?v=__DEMO_VERSION__';
 import { svg, entityIcon } from './icons.js?v=__DEMO_VERSION__';
 import { createSim } from './sim.js?v=__DEMO_VERSION__';
 import { play } from './scenario.js?v=__DEMO_VERSION__';
+import { stillUrl } from './stills.js?v=__DEMO_VERSION__';
 import { renderSections, renderPanel, runAction, formatState, stateColor, ago } from './cards.js?v=__DEMO_VERSION__';
 import { lang, locale, t } from './strings.js?v=__DEMO_VERSION__';
 
@@ -68,7 +69,21 @@ for (const [target, m] of Object.entries(data.mirrors || {})) {
   const from = dated[m.from];
   if (from && !dated[target] && from.state in m.map && data.states[target]) data.states[target] = { ...data.states[target], state: m.map[from.state] };
 }
+// the made-up house stands in the middle of Estonia
+const place = { latitude: 58.6, longitude: 25.0 };
 const sim = createSim(data);
+// each camera's picture at the hour the 3D view shows: the clock's, or a scenario's own
+let sceneTime = null;
+function syncStills() {
+  const at = sceneTime ? new Date(sceneTime) : new Date();
+  for (const [e, s] of Object.entries(sim.states)) {
+    if (domainOf(e) !== 'camera') continue;
+    const url = stillUrl(e, at, place);
+    if (s.attributes.entity_picture !== url) sim.set(e, s.state, { entity_picture: url });
+  }
+}
+syncStills();
+setInterval(syncStills, 60e3);
 const byEntity = new Map((model.devices || []).map(d => [d.entity, d]));
 const roomName = id => (id === 'oues' ? t.outdoors : ((model.rooms || []).find(r => r.id === id) || {}).name || '');
 const nameOf = e => (sim.states[e] && sim.states[e].attributes.friendly_name) || (byEntity.get(e) || {}).name || e;
@@ -77,7 +92,7 @@ const carEntity = model.car && model.car.entity;
 // HA's hass as the cards use it: the recorder over WebSocket, a service call as a Promise
 const hass = () => ({
   states: sim.states,
-  config: { latitude: 58.6, longitude: 25.0, time_zone: recorderSpec.zone },
+  config: { ...place, time_zone: recorderSpec.zone },
   themes: { darkMode: !light },
   formatEntityState: formatState,
   callWS: msg => recorder.callWS(msg),
@@ -333,7 +348,7 @@ function controls(e, st) {
       return `<p class="note">${esc(t.installed(a.installed_version, a.latest_version))}</p>${on ? `<div class="row">${btn('install', t.install)}</div>` : ''}`;
     case 'button': return `<div class="row">${btn('press', t.press)}</div>`;
     case 'camera':
-      return `<div class="cam" role="img" aria-label="${t.camPlaceholder}">${svg('cctv')}</div><p class="note">${t.camNote}</p>`;
+      return `<img class="cam" src="${esc(a.entity_picture)}" alt="${esc(t.camImage(nameOf(e)))}"><p class="note">${t.camNote}</p>`;
     case 'device_tracker':
       return `<div class="row">${btn('arrive', t.arrive, s === 'home' ? 'disabled' : '')}${btn('leave', t.leave, s === 'home' ? '' : 'disabled')}</div>`;
     default: return '';
@@ -518,11 +533,16 @@ function startScenario(s) {
   stopScene = play(s, sim, {
     car: carEntity,
     onStep: st => { if (st.caption) beat(s.title, st.automation, st.caption); },
-    onTime: at => { for (const el of sky) el.setScene({ time: at }); },
+    onTime: at => {
+      for (const el of sky) el.setScene({ time: at });
+      if (sky.length) { sceneTime = at; syncStills(); }
+    },
     onEnd: () => sceneDone(true)
   });
   for (const el of cards3d) if (!sky.includes(el)) el.clearScene();
   for (const el of sky) el.setScene({ style: 'photo', time: s.time });
+  sceneTime = sky.length ? s.time : null;
+  syncStills();
 
   sceneBar.style.minHeight = '';
   beat(s.title, null, s.summary);
@@ -540,6 +560,8 @@ function endScenario(restart) {
   sceneBar.hidden = true;
   if (!restart) return;
   sim.reset();
+  sceneTime = null;
+  syncStills();
   for (const el of cards3d) el.clearScene();
 }
 

@@ -487,24 +487,29 @@ function pictureGlance(conf, ctx) {
   };
 }
 
-// the camera viewer: no stream in the demo, the camera's name in the status bar, and the
+// the camera viewer: the camera's still for a stream, its name in the status bar, and the
 // arrows the card's swipe moves on with
 function cameraCard(conf) {
   const cams = conf.cameras || [];
   let i = 0;
   const el = document.createElement('div');
   el.className = 'camera-card';
-  el.innerHTML = `<div class="cam-stage" role="img" aria-label="${t.camPlaceholder}">${svg('cctv')}<p>${t.camLive}</p></div>
+  el.innerHTML = `<div class="cam-stage"><img alt=""><p>${t.camLive}</p></div>
     <div class="cam-bar"><button type="button" data-d="-1" aria-label="${t.prevCam}">${svg('arrow-left')}</button><span class="cam-name"></span><button type="button" data-d="1" aria-label="${t.nextCam}">${svg('chevron-right')}</button></div>`;
-  const show = () => { el.querySelector('.cam-name').textContent = (cams[i] || {}).title || ''; };
+  let states = {};
+  const show = () => {
+    const cam = cams[i] || {}, img = el.querySelector('.cam-stage img'), pic = states[cam.camera_entity]?.attributes.entity_picture;
+    el.querySelector('.cam-name').textContent = cam.title || '';
+    if (pic && img.getAttribute('src') !== pic) img.src = pic;
+    img.alt = t.camImage(cam.title || '');
+  };
   el.querySelector('.cam-bar').addEventListener('click', ev => {
     const b = ev.target.closest('button');
     if (!b || !cams.length) return;
     i = (i + Number(b.dataset.d) + cams.length) % cams.length;
     show();
   });
-  show();
-  return { el, update() {} };
+  return { el, update(hass) { states = hass.states; show(); } };
 }
 
 function unknownCard(conf) {

@@ -119,6 +119,15 @@ class Demo(unittest.TestCase):
                 self.assertNotIn("__KHE_CARDS_VERSION__", text, name)
             self.assertFalse(any(p.name.startswith(".") for p in out.iterdir()))
 
+    def test_every_demo_camera_has_its_pictures(self):
+        cams = [d["entity"].removeprefix("camera.") for d in hb.demo_model()["devices"] if d["type"] == "camera"]
+        self.assertTrue(cams)
+        want = sorted(f"{c}-{s}-{t}.webp" for c in cams for s in ("summer", "winter") for t in ("day", "night"))
+        self.assertEqual([f.name for f in hb.demo_stills()], want)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp)
+            self.assertEqual(sorted(f.name for f in (out / "stills").iterdir()), want)
+
     def test_demo_version_follows_the_demo_files_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "demo"
@@ -129,9 +138,10 @@ class Demo(unittest.TestCase):
             (copy / "notes.txt").write_text("not shipped", encoding="utf-8")
             self.assertEqual(hb.demo_version("18", copy), base)
             self.assertNotEqual(hb.demo_version("19", copy), base)
-            f = copy / "demo.js"
-            f.write_bytes(f.read_bytes() + b"\n")
-            self.assertNotEqual(hb.demo_version("18", copy), base)
+            for f in (copy / "demo.js", hb.demo_stills(copy)[0]):
+                before = hb.demo_version("18", copy)
+                f.write_bytes(f.read_bytes() + b"\n")
+                self.assertNotEqual(hb.demo_version("18", copy), before, f.name)
 
     def test_demo_ignores_house3d_model(self):
         with tempfile.TemporaryDirectory() as tmp:

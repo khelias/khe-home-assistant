@@ -78,7 +78,8 @@ demo/              the public demo: the house's Overview on made-up data,
                    sections view and its cards in cards.js, charts.js,
                    icons.js, the page in demo.js and index.html, its UI
                    strings in both languages in strings.js, its scenarios'
-                   player in scenario.js; not deployed to HA
+                   player in scenario.js, its cameras' drawn pictures in
+                   stills/ (picked in stills.js); not deployed to HA
 docs/              operational notes and the README screenshot
   decisions/       ADRs: NNN-slug.md, numbered from 001
 card/              the 3D house card in TypeScript (src/) on the engine
@@ -102,6 +103,7 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    privacy scan through the engine's CLI), house3d_cli.py
                    (runs that CLI with Node 26 or later: the model, its hash,
                    validation),
+                   demo-stills.mjs (draws demo/stills/ with the engine),
                    pv-sim.py (rooftop PV, battery and EV simulation against
                    the Estfeed hourly load), check.sh, install-hooks.sh
 tests/house3d/     3D card and demo tests: the demo build (Python unittest);
@@ -135,6 +137,9 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 - `npm run test:browser` builds the demo and drives it in Chromium and WebKit
   on a software GPU (`npx playwright install chromium webkit` once). Not part
   of the check or CI: run it after a card or engine change.
+- `node scripts/demo-stills.mjs` redraws the demo cameras' pictures, on a
+  machine with a GPU: run it after a change to the demo house or to Foto's
+  look.
 - `ruff check --fix scripts && ruff format scripts` before committing Python.
 - `python3 -I scripts/house3d-build.py --demo OUTDIR` builds the demo from the
   made-up demo house only (the committed `demo/model.json`): the built card

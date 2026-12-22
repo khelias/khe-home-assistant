@@ -1,6 +1,6 @@
 # ADR-016: A3 cards draw camera stills from camera_proxy
 
-- **Status:** Accepted (2026-11-13), amended 2026-12-02 (the 3D card's camera panel, a tap on its still)
+- **Status:** Accepted (2026-11-13), amended 2026-12-02 (the 3D card's camera panel, a tap on its still) and 2026-12-22 (the demo's drawn pictures)
 - **Related:** extends [ADR-002](002-own-dashboard-cards.md) (the repo's own cards) and [ADR-005](005-a3-glass-cards-history-sheet.md) (A3's glass look); [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo carries no house data)
 
 ## Context
@@ -35,8 +35,10 @@ flash it.
    the texts, the order and the classes. Each still loads into its own
    `Image` and replaces the shown one only after it loaded, so a failed load
    keeps the last good still, dimmed with when it was loaded.
-4. **No camera image reaches the repo or the demo.** The demo's cameras have
-   no `entity_picture` and draw a placeholder.
+4. **No camera image reaches the repo or the demo.** The demo's cameras show
+   pictures the 3D engine drew of the made-up demo house from each camera's
+   place (2026-12-22, `scripts/demo-stills.mjs`), by day and night, summer
+   and winter; the page picks the one for its hour (`demo/stills.js`).
 5. **The 3D card draws a still the same way** in the panel a camera's marker
    opens (2026-11-27): the substream its config's `stills` names, read from
    the current state at each load, one still every 10 s while the panel
