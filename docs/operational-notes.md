@@ -345,15 +345,11 @@ and the viewer API are in
 - **Loading house:** while the engine starts, a house icon fills from the bottom up as the engine reports its progress (`onProgress`, engine 0.2.1): centred on the dark ground, or small in the bottom left corner over a stored poster, where it holds full until the poster goes. Without a poster it leaves at the first frame.
 - **Load failure:** the card retries the engine once after 2 s with `&r=<n>`,
   then shows "Proovi uuesti" and logs `house3d: loading <engine URL> failed:`.
-- **When the tablet's picture gives way:** the card decides it (`showsLive`
-  in `card/src/markers.ts`: an open door or the pergola light, and a poll
-  while the car drives). The engine's `busy()` could take this over since
-  0.1.1.
 - **Browser state and CSP:** per-browser choices live in `localStorage`:
-  `house3d-style` (defaults to Foto, [ADR-019](decisions/019-the-hero-and-first-visit-show-foto.md)),
   `house3d-layers` (Talv defaults on 1 Nov to 31 Mar and a manual flip holds
   only for that season window), `house3d-poster:*` (cached JPEG shown while
-  loading) and `house3d-car-seen:<entity>`. Foto's KTX2 decoder requires a
+  loading) and `house3d-car-seen:<entity>`; the baked set's files are in
+  IndexedDB (`house3d-baked`), another set's dropped as it opens. Foto's KTX2 decoder requires a
   `blob:` worker, WebAssembly and `eval` (its Basis transcoder builds its
   bindings with `new Function`) in khe.ee/ha's CSP. Card options
   `lights: glow` and `tufts: false` disable Foto's real lights and lawn tufts
@@ -391,31 +387,22 @@ and the viewer API are in
   (`arrived_at`), not the Volvo `device_tracker`, whose `last_changed` moves on
   cloud outages and HA restarts and would replay the drive-in animation.
 
-### Tablet hero Cycles pictures (ADR-019)
+### The house in baked light (ADR-022)
 
-By day in winter, the living-room tablet hero (`MIDDLE` layout) shows Blender
-Cycles stills from HA's `media/house3d/` (`media_dirs` in
-`config/configuration.yaml`, signed URLs only, never in git or `www/`) under
-the live markers. Any interaction, a non-default layer, an open door, the
-pergola light, a car drive or night falls back to live 3D (returning to home
-2 min after the last touch). `ha-dashboard.py` reads the index from
-`~/.config/khe/house3d-stills.json` and omits it when its model hash no longer
-matches the model.
+In winter the 3D cards draw the house from a set of files baked in Blender. The set holds the real
+house: it lies in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
+signed-in users only), never in git or `www/`.
+`ha-dashboard.py` names it in the cards' config from `~/.config/khe/house3d-baked.json` and leaves it
+out when the model has changed since; the cards then show Foto. A card that could not load its set
+shows Foto too, says why in the browser's console and tries once more an hour later.
 
-Regenerate after a change to the house model, the hero's size or `home_margin`,
-or an engine bump that affects Foto, winter, lights, building or ground:
+After a change to the house model:
 
-1. Read `data-hero-size` on the tablet layout (1480x924 window, HA sidebar
-   hidden).
-2. In `khe-house3d` at the release this repo pins, 0.1.1 or later (Node 26,
-   `npm ci`), run outside the sandbox:
-   `bash scripts/house3d-stills.sh <khe-meta house-model.md> <out> --size <WxH> --place <lat,lon>`
-   (hours: about 25 s a frame at 64 samples, some 7 h for the winter's frames,
-   and longer at the default 128; re-running renders only missing frames).
-3. Copy `<out>/index.json` to `~/.config/khe/house3d-stills.json`, copy `<out>`
-   into the HA config volume as `media/house3d.new` via a throwaway container
-   of the running HA image, then `mv` it over `media/house3d`.
-4. Rerun `ha-dashboard.py`.
+1. In `khe-house3d` at the release this repo pins (Node 26, `npm ci`, Blender, `basisu`), outside the
+   sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256` (about
+   ten minutes).
+2. `python3 scripts/house3d-media.py <set>` uploads it and writes the config file.
+3. Run `ha-dashboard.py`. The old set can then be deleted in HA's media browser.
 
 ## HVAC integrations
 

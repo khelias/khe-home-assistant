@@ -118,7 +118,7 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 /* the engine's overlay: v1's colours, and the dark ground under a house still loading its look */
 .view.h3d { --h3d-line: #6fe3ff; --h3d-ink: #fff; --h3d-muted: #8a9bc2; --h3d-amber: #ffd682; --h3d-alert: #ff5a4c;
   --h3d-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --h3d-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --h3d-fill: rgba(22, 26, 38, 0.78);
+  --h3d-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --h3d-fill: rgba(13, 21, 48, 0.68);
   background: radial-gradient(ellipse at 50% 55%, #0c1631 0%, #060c1b 70%) #060c1b; }
-@media (prefers-reduced-transparency: reduce) { .view.h3d { --h3d-fill: rgba(22, 26, 38, 0.95); } }
+@media (prefers-reduced-transparency: reduce) { .view.h3d { --h3d-fill: rgba(13, 21, 48, 0.95); } }
 `;

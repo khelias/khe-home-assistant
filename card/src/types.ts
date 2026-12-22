@@ -61,19 +61,11 @@ export interface CardModel {
   roofs?: Record<string, unknown>;
 }
 
-export interface Pictures {
-  dir?: unknown;
-  size?: unknown;
-  camera?: unknown;
-  files?: unknown;
-}
-
 export interface CardConfig {
   model: CardModel;
   language?: string;
   height?: number;
   stretch?: boolean | 'beside';
-  style?: string;
   home_margin?: number;
   full_view?: string;
   lights?: string;
@@ -82,10 +74,11 @@ export interface CardConfig {
   overlay?: { type?: unknown };
   views?: Record<string, string>;
   stills?: Record<string, string>;
-  pictures?: Pictures;
+  baked?: { dir?: unknown; model?: unknown };
 }
 
-export type Style = 'simple' | 'real' | 'photo';
+/** What the card shows: the house in baked light, or Foto where there is no set for it (ADR-022). */
+export type Style = 'photo' | 'baked';
 export type MarkerState = 'idle' | 'on' | 'alert' | 'off';
 
 export interface Marker {

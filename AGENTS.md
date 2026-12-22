@@ -39,8 +39,8 @@ This file holds rules and pointers; the reference lives in:
   ([ADR-017](docs/decisions/017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)),
   the hero covering the left half on four-column screens, two of three
   columns on three and the middle on the living-room tablet ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
-  Foto in the hero and on a first visit, and the tablet hero's winter
-  Cycles pictures ([ADR-019](docs/decisions/019-the-hero-and-first-visit-show-foto.md))
+  the house in baked light in winter, Foto otherwise
+  ([ADR-022](docs/decisions/022-the-house-in-baked-light.md)),
   one period and one unit for Energia, Soojuspump and Ventilatsioon
   ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
   and the 3D card built from the engine's package and committed
@@ -98,6 +98,7 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    dashboard_demo_en.py (its
                    English, ADR-003), dashboard_scenarios.py (the demo's
                    scenarios),
+                   house3d-media.py (puts a baked house into HA's media folder, ADR-022),
                    ha-ws.py (HA WebSocket commands from the CLI),
                    house3d-build.py (the demo build, and the viewer build and
                    privacy scan through the engine's CLI), house3d_cli.py

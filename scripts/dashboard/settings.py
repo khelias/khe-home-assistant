@@ -528,7 +528,7 @@ soojuspump_seaded = {
 }
 
 
-def house3d_view(h, model):
+def house3d_view(h, model, baked=None):
     return {
         "title": "3D",
         "path": E.HOUSE3D_PATH,
@@ -543,6 +543,7 @@ def house3d_view(h, model):
                 "weather": E.WEATHER,
                 # grass tufts stay off on the full 3D view to reduce GPU load
                 "tufts": False,
+                **(baked or {}),
             }
         ],
     }

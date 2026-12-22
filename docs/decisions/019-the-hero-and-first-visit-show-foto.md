@@ -1,6 +1,6 @@
 # ADR-019: The hero and a first visit show Foto
 
-- **Status:** Accepted (2026-12-02)
+- **Status:** Superseded by [ADR-022](022-the-house-in-baked-light.md) (2026-12-22); accepted 2026-12-02
 - **Supersedes:** [ADR-006](006-a3-front-page-live-hero.md) decision 2's style (the real style)
 - **Related:** [ADR-009](009-hero-shows-the-surroundings.md), [ADR-001](001-own-3d-engine.md), [ADR-021](021-the-card-is-a-committed-bundle.md) (how the card is built now)
 

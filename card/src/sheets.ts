@@ -1,8 +1,7 @@
 // The sheets over the view: a room's devices, a future item's facts and the Kihid (layers) sheet
 // with its time sliders. These are the markup; the card places it and handles the taps.
-import { STYLES } from './storage.js';
 import { esc, formatsFor, pad, textFor, type Text } from './text.js';
-import type { FutureItem, Room, Style } from './types.js';
+import type { FutureItem, Room } from './types.js';
 
 // The Kihid sheet's switches, in this order.
 const LAYER_ORDER = ['markers', 'fans', 'trees', 'car', 'surroundings', 'future', 'winter'];
@@ -11,7 +10,7 @@ export const sortLayers = <L extends { id: string }>(layers: readonly L[]): L[] 
   return [...layers].sort((a, b) => rank(a.id) - rank(b.id));
 };
 
-// The lit styles' sliders: the time of day in quarter hours (96 is 24:00) and the day of this year.
+// The sliders: the time of day in quarter hours (96 is 24:00) and the day of this year.
 const yearStart = (): Date => new Date(new Date().getFullYear(), 0, 1);
 export const dayOfYear = (d: Date): number => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - yearStart().getTime()) / 86400000);
 export const hourText = (q: number): string => `${pad(Math.floor(q / 4))}:${pad((q % 4) * 15)}`;
@@ -85,21 +84,17 @@ export interface LayersSheet {
   t: Text;
   hero: boolean;
   mode: string;
-  style: Style;
-  lit: boolean;
-  picked: boolean;
 }
 
 /** The Kihid sheet, its switches filled in by switchRows(). */
-export function layersSheet({ t, hero, mode, style, lit, picked }: LayersSheet, icon: (name: string) => string): string {
+export function layersSheet({ t, hero, mode }: LayersSheet, icon: (name: string) => string): string {
   const top = hero
     ? `<div class="row">${modeSeg(t, mode)}<button type="button" class="now" data-act="reset">${t.resetView}</button></div>`
-    : `<div class="row"><span>${t.style}</span><div class="seg" role="group" aria-label="${t.style}">
-        ${STYLES.map((s) => `<button type="button" data-style="${s}" aria-pressed="${style === s}">${t[s]}</button>`).join('')}</div></div>`;
+    : '';
   return `<div class="head"><div><h2>${hero ? t.view : t.layersTitle}</h2></div>
       ${closeButton(t, icon)}</div>
       ${top}
-      ${lit ? timeRows(t) : picked ? `<button type="button" class="now" data-act="now" aria-pressed="false">${t.now}</button>` : ''}
+      ${timeRows(t)}
       <div class="list switches"></div>`;
 }
 

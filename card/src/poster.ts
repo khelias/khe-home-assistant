@@ -1,6 +1,6 @@
-// A picture of the view, per hero or full view and style, shown at once on the next load until the
+// A picture of the view, per hero or full view, shown at once on the next load until the
 // first live frame covers it; a first visit shows the loading house instead. It is taken when a fresh
-// mount (home view, live time, no scene) first settles, in Foto once its textures are in (ADR-019),
+// mount (home view, live time, no scene) first settles, in Foto once its textures are in,
 // since a next load starts from just that; a picture taken on leaving would show the last orbit and
 // time, and jump. Only a failed write keeps it in memory, since it is an image; that newer copy then
 // wins over the stored one.
@@ -8,7 +8,9 @@ import { memory } from './storage.js';
 
 export const POSTER_W = 640;
 
-export const posterKey = (hero: boolean, style: string): string => `house3d-poster:${hero ? 'hero' : 'full'}:${style}`;
+export const posterKey = (hero: boolean): string => `house3d-poster:${hero ? 'hero' : 'full'}`;
+// one per style was kept while the card had a style picker
+const OLD_KEYS = ['simple', 'real', 'photo'];
 
 export function readPoster(key: string): string | null {
   if (memory.has(key)) return memory.get(key) as string;
@@ -19,7 +21,10 @@ export function readPoster(key: string): string | null {
   return null;
 }
 export function writePoster(key: string, url: string): void {
-  try { localStorage.setItem(key, url); } catch { memory.set(key, url); }
+  try {
+    for (const k of OLD_KEYS) localStorage.removeItem(`${key}:${k}`);
+    localStorage.setItem(key, url);
+  } catch { memory.set(key, url); }
 }
 
 /**
