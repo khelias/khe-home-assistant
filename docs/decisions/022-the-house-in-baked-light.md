@@ -17,8 +17,8 @@ against Foto's 5, on the tablet in under 1 s against 4 to 6, and turned at 60 fr
 1. **Every 3D card shows the baked house when it can.** That is in winter, with a set in Home Assistant
    made from the card's own model. It shows Foto when there is no set, the set is of another model or
    does not load, the day shown is outside the winter season, or Talv is off.
-2. **What a set does not hold is a switch away.** The neighbours, the street and Tulevik are not in it:
-   Ümbrus and Tulevik start off, and switching either on takes Foto until it is off again or the season ends.
+2. **What a set does not hold is a switch away.** The neighbours, the street, the cameras' view fans and Tulevik are not in it:
+   Ümbrus and Tulevik start off, and switching either on takes Foto until it is off again or the season ends. The fans have no switch of their own there and show whenever Foto does.
 3. **The look picker goes**, and a look stored by a browser is ignored. Lihtne and Päris stay in the engine.
 4. **The set never leaves the house's login.** It holds the real house, so it lies in HA's media folder,
    which answers a signed-in user only, never in `www/` or a repo. HA serves media only under an
