@@ -111,5 +111,5 @@ export function closeCamera(card: CameraHost): void {
   sec.hidden = true;
   sec.innerHTML = '';
   if (card._view) card._view.setSelection(null);
-  if (focused) card.shadowRoot.querySelector<HTMLElement>('[data-act="layers"]')!.focus();
+  if (focused) card.shadowRoot.querySelector<HTMLElement>('[data-act="layers"]')?.focus();
 }

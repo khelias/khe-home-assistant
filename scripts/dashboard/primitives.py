@@ -223,7 +223,7 @@ def vent_tile(state_text, view=None):
     )
 
 
-def _dhw_action(mode, text):
+def dhw_action(mode, text):
     return {
         "action": "perform-action",
         "perform_action": "water_heater.set_operation_mode",
@@ -244,13 +244,13 @@ def boost_tiles():
         (
             "Kiirsoojendus sees",
             ["performance"],
-            _dhw_action("on", DHW_STOP_TEXT),
+            dhw_action("on", DHW_STOP_TEXT),
             [{"condition": "state", "entity": E.DHW, "state": "performance"}],
         ),
         (
             "Kiirsoojendus",
             [],
-            _dhw_action("performance", DHW_START_TEXT),
+            dhw_action("performance", DHW_START_TEXT),
             [{"condition": "state", "entity": E.DHW, "state_not": "performance"}],
         ),
     ]

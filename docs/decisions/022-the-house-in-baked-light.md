@@ -1,6 +1,6 @@
 # ADR-022: The house is drawn in baked light, Foto where that is missing
 
-- **Status:** Accepted (2026-12-22)
+- **Status:** Accepted (2026-12-22); decision 2 narrowed by [ADR-023](023-the-house-is-the-page.md): the trial dashboard has no layer switches
 - **Supersedes:** [ADR-019](019-the-hero-and-first-visit-show-foto.md)
 - **Amends:** [ADR-006](006-a3-front-page-live-hero.md) decision 2 (the live sun), [ADR-009](009-hero-shows-the-surroundings.md) (the neighbours)
 - **Related:** khe-house3d [ADR-003](https://github.com/khelias/khe-house3d/blob/main/docs/decisions/003-a-theme-drawn-from-baked-light.md) (the engine's `baked` theme), [ADR-021](021-the-card-is-a-committed-bundle.md)

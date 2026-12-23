@@ -96,6 +96,8 @@ export function viewerOptions(config: CardConfig, { start, baked, assets, sun, c
     ...yardLook(config),
     homeMargin: Number.isFinite(config.home_margin) ? (config.home_margin as number) : HOME_MARGIN,
     assets,
+    // a page's card goes without the rooms' names at any width: the house is one's own, and they lay over it
+    ...(config.bare && { narrowBelow: Infinity }),
     ...(sun !== undefined && { sun }),
     car,
     reduceMotion,

@@ -80,6 +80,8 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
   }
   const dayOf = t => { const p = zoneParts(t, zone); return dayStart(p.y, p.m, p.d, zone); };
   const nextDay = t => { const p = zoneParts(t, zone); return dayStart(p.y, p.m, p.d + 1, zone); };
+  // HA's weeks start on Monday
+  const weekOf = (t, k = 0) => { const p = zoneParts(t, zone); return dayStart(p.y, p.m, p.d - ((new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7) + 7 * k, zone); };
   const monthOf = (t, k = 0) => { const p = zoneParts(t, zone); return dayStart(p.y, p.m + k, 1, zone); };
 
   // Daikin's month counter at b: the whole kWh of its last two-hour tick since the month's start, or
@@ -93,6 +95,7 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
   function periods(period, start, end) {
     const out = [];
     if (period === 'day') for (let a = dayOf(start); a < end; a = nextDay(a)) out.push([a, nextDay(a)]);
+    else if (period === 'week') for (let a = weekOf(start); a < end; a = weekOf(a, 1)) out.push([a, weekOf(a, 1)]);
     else if (period === 'month') for (let a = monthOf(start); a < end; a = monthOf(a, 1)) out.push([a, monthOf(a, 1)]);
     else {
       const len = period === 'hour' ? HOUR : FIVE;
@@ -119,7 +122,7 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
           if (p.state === 'month' && p.last === 'month' && (msg.types || []).includes('state')) r.state = monthState(id, Math.min(b, hourStart(now)));
         } else {
           // a day's or a month's mean is over its hours, and a price is one for the hour
-          const step = msg.period === 'day' || msg.period === 'month' || (msg.period === 'hour' && p.kind === 'price') ? HOUR : FIVE;
+          const step = msg.period === 'day' || msg.period === 'week' || msg.period === 'month' || (msg.period === 'hour' && p.kind === 'price') ? HOUR : FIVE;
           const vals = [];
           for (let t = a; t < Math.min(b, known); t += step) vals.push(at(id, t));
           if (!vals.length) continue;

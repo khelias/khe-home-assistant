@@ -1,23 +1,24 @@
 {
- "version": "1747d025fa",
+ "version": "f1c2d92ed2",
  "inputs": {
   "sources": {
    "card/src/baked.ts": "49d214df4555713ef0d878ba57707857ca506badf10e289532003ba3e717d006",
-   "card/src/camera-panel.ts": "bc1930955cf91fc0f97478b1d5766fc2dbb9f45c47bc46df2c3bad3cf40707c1",
+   "card/src/camera-panel.ts": "7bbd44c0ef3b1bcbe695fa8739035d6d43df1db958b8d3fea3e2f174245bb20a",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
-   "card/src/card.ts": "fbc3b117a4b77315ca33b82cad257ac512476275fa9601401452dd88b516b0a1",
-   "card/src/config.ts": "83aaea07ec24b095f747f6040a15765b9a10d7ec1c16a348888224d931639c70",
-   "card/src/engine.ts": "0ab853da62721c21ca242bb6f5db3ac7fdce1820a29578ee2e6846b8885d1540",
+   "card/src/card.ts": "696d7590756f75842dbb28b0813bab2f823fcea8f9111d5966a97821bce0bbdd",
+   "card/src/config.ts": "182463e4dfd4e985e11521a32401785c30e903737b4ace825fa79f8481d794a0",
+   "card/src/engine.ts": "e9398b30adaa55b17b87ba401035dcb2bcf853272d041da7ae0f7e340d02296c",
    "card/src/house3d-card.ts": "d86ee9a1f172614a26314645e0108d46d700cb075bfe310415debc7f62d3dd29",
    "card/src/layout.ts": "7050932b77cf897f639d5606754f7c87f454d093245c01e41f263e5dfb6aed4e",
    "card/src/load.ts": "c1e15f20b7b97ad71318a8971a6705b60ac13772a88989b80c9b59f64fd37bde",
    "card/src/markers.ts": "805dc1f13b82a53a810784d4c1eabe6773f854d681f2ae5385caa03ac932815d",
-   "card/src/poster.ts": "f5c63f99b60665a14bf87da6054e4d43979a7114d3a179771c551a0d16c8c525",
+   "card/src/poster.ts": "808ac91e99f49e5e9a9bf97450b59ab5b209b6c2beaef0321b4eb302b7252aef",
    "card/src/sheets.ts": "5ae38b70cf6797706308d46075aac9bdceb63bac262c013240afecf22d9305bc",
+   "card/src/stage.ts": "6402f5717a2ec84ce2266c6554c78968a8fdf011c377ba7d562542fe1c4b55a3",
    "card/src/storage.ts": "4f860d0d866d47ed1c2067c4407304327469df1f34afea625175afc9f3ff2fee",
-   "card/src/style.ts": "66ca0fbc227b9f1415bb06694f04959b663ba9839c75f16bc7fb7a4da79f276f",
+   "card/src/style.ts": "7e99fae6b228b835325e7a692f4d6da9916ba2dacaa4909050408e2dcd5a8f7c",
    "card/src/text.ts": "bbd3d1d92b18452923c6d2683453797a18a7a2c1604622a0e91405359df2fba1",
-   "card/src/types.ts": "7c97e4431bde902035a23e4c4e495d0054a54a8caaf16a597bdfef458836442d",
+   "card/src/types.ts": "6f937e5b481061b63ccd442e02b782b8cbd64138949d8f006c7d2805f8d5f6a6",
    "card/src/unveil.ts": "db53960bc9909bd7930cfb37e575b23407ffe47a14edd3bbe65f813a83ba81bf",
    "card/src/version.ts": "5ff7ae9cda711d6288045e73aa9d2b4dceeae0bec5bcc6e3201bcb595ddfbf95",
    "card/build.mjs": "aef63f486f2ddb04f9c5d7269870f13555c54ae577cad4e55d7db7f454fde05c",
@@ -26,8 +27,8 @@
   },
   "packages": {
    "@khelias/house3d": {
-    "version": "0.3.0",
-    "integrity": "sha512-rGuFwFTsmGJiWnzyROw1bw2Ym7t+eIO5BjA1QIkQwxX8e0a3m0uKLGnQYXN5QNpXufs5a9RHLGAtw416fa69MQ=="
+    "version": "0.4.0",
+    "integrity": "sha512-eft1HMGln07BdZKUpRuJzLgxhJ8d7JYRSWNJAqrPjPmU4dj0rV8/wc0O5ajC2psUcMj3hTN4aq+XKNO8upcxIQ=="
    },
    "three": {
     "version": "0.187.0",
@@ -95,8 +96,8 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "e7616fdd1fe4652b63ddec3ba5507197b5e23011357c3d720ed4927adc4a29e5",
-  "house3d/house3d.js": "bc4d1817682a74a78361cdb0f2a331ce54e68be2351fb14cedb5c2ce904a7d22",
+  "house3d/house3d-card.js": "be1c600cbe3ff7d2a522d37126f49f1e9781bf894df146c80ee31e53b8daca92",
+  "house3d/house3d.js": "b58f49a3d6fca8c288b345878a29d9c89d159a63f23fe86ac71770bd49704b3c",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
 }

@@ -71,6 +71,18 @@ class CarEntity(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.ha.with_car_entity(model_without_car_entity(), "test_stand_in")
 
+    def test_the_trial_is_saved_to_its_own_dashboard_and_the_overview_to_its_own(self):
+        page = {"views": [{"cards": [{"house": {"model": {"rooms": []}}}]}]}
+        self.ha.local_config = lambda build=None: page if build else "overview"
+        self.assertEqual(self.ha.job(["--trial"])[:2], (page, "maja-proov"))
+        self.assertEqual(self.ha.job([]), ("overview", "lovelace"))
+        with self.assertRaises(SystemExit):
+            self.ha.job(["--other"])
+        # without the house there is no page to save over the one that stands
+        page["views"][0]["cards"][0]["house"]["model"] = None
+        with self.assertRaises(SystemExit):
+            self.ha.job(["--trial"])
+
     def test_local_config_gives_the_3d_cars_entity_from_the_house_file(self):
         files = {"ha-house.json": {"car_entity": "switch.test_stand_in"}, "ha-people.json": []}
         self.ha._local = lambda name, default: files.get(name, default)

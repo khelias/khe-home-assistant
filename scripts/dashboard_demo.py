@@ -452,6 +452,7 @@ entry(
     reziim="tavaline",
     **TEMP,
 )
+entry(dc.BIN_OUT, "input_boolean.demo_bin_out", "off", "Prügikast väljas")
 entry(dc.SHADOW_NOTIFY, "input_boolean.demo_shadow_notify", "off", "Kütteplaani teavitused")
 entry(dc.HEAT_AUTO, "input_boolean.demo_heat_auto", "off", "Küte hinna järgi")
 entry(
@@ -920,6 +921,15 @@ def _real_ids(model):
 def demo_config(model):
     """The house's Overview for the demo house, every id and private label replaced."""
     return _walk(dc.overview(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model)))
+
+
+def demo_trial(model):
+    """The house page (ADR-023) for the demo house, as the browser tests open it; not in the demo."""
+    config = dc.trial(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model))
+    del config["views"][0]["cards"][0]["house"]["model"]
+    out = _walk(config)
+    out["views"][0]["cards"][0]["house"]["model"] = model
+    return out
 
 
 # A starting state per fixture device the catalogue does not cover, varied by position in the

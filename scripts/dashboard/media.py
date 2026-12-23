@@ -24,9 +24,8 @@ def _profile_action(i, name):
     }
 
 
-def teler(h):
-    """Teler: what is on now with the TV's controls, the TV-wall light, today's watch time by app,
-    today's sessions and the week stacked by app."""
+def tv_card(h):
+    """What is on now, the TV's controls and its profiles; every action asks as HA's own would."""
     remote = {"action": "more-info", "entity": E.TV}
     off = {
         "action": "perform-action",
@@ -34,6 +33,32 @@ def teler(h):
         "target": {"entity_id": E.TV},
         "confirmation": {"text": "Lülitad teleri välja?"},
     }
+    return card(
+        "tv-card",
+        entity=E.TV,
+        app=E.TV_APP,
+        sessions=E.TV_SESSIONS,
+        apps=[{"name": n, "color": c} for n, _, _, c in E.TV_APPS],
+        buttons={
+            "power_off": off,
+            "power_on": {
+                "action": "perform-action",
+                "perform_action": "media_player.turn_on",
+                "target": {"entity_id": E.TV},
+            },
+            "remote": remote,
+        },
+        profiles=[
+            {"name": n, "tap_action": _profile_action(i, n), "lock": i == 1}
+            for i, n in h.tv_profiles
+        ],
+        grid_options={"columns": "full"},
+    )
+
+
+def teler(h):
+    """Teler: what is on now with the TV's controls, the TV-wall light, today's watch time by app,
+    today's sessions and the week stacked by app."""
     entities = [{"entity": e, "name": n, "color": c} for n, e, _, c in E.TV_APPS]
     stack = [
         {"statistic": w["entity"], "name": n, "color": c, "today": {"entity": e}}
@@ -60,27 +85,7 @@ def teler(h):
             section(
                 [
                     heading("Juhtimine"),
-                    card(
-                        "tv-card",
-                        entity=E.TV,
-                        app=E.TV_APP,
-                        sessions=E.TV_SESSIONS,
-                        apps=[{"name": x["name"], "color": x["color"]} for x in entities],
-                        buttons={
-                            "power_off": off,
-                            "power_on": {
-                                "action": "perform-action",
-                                "perform_action": "media_player.turn_on",
-                                "target": {"entity_id": E.TV},
-                            },
-                            "remote": remote,
-                        },
-                        profiles=[
-                            {"name": n, "tap_action": _profile_action(i, n), "lock": i == 1}
-                            for i, n in h.tv_profiles
-                        ],
-                        grid_options={"columns": "full"},
-                    ),
+                    tv_card(h),
                     tv_light_tile(),
                     settings_row(
                         E.TV_RULES[0][0],

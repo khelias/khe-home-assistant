@@ -87,10 +87,11 @@ def system(h):
     )
 
 
+FAULTS = [{"entity": e, "name": n} for e, n in E.FAULTS]
+LATE = [{"entity": E.STALE, "name": "Estfeedi andmed hilinevad", "bad": "off"}]
+
+
 def chips(h):
-    faults = [{"entity": e, "name": n} for e, n in E.FAULTS] + [
-        {"entity": E.STALE, "name": "Estfeedi andmed hilinevad", "bad": "off"}
-    ]
     return card(
         "chips-card",
         style="a3",
@@ -98,7 +99,7 @@ def chips(h):
         outdoor={"entity": E.OUTDOOR, "name": "Õues", "decimals": 1, "history": MEAN},
         people=[{"entity": e, "name": n.removesuffix(" on")} for e, n in h.people],
         alarms=[{"entity": e, "name": n} for e, n in E.ALARMS],
-        faults=faults,
+        faults=FAULTS + LATE,
         grid_options={"columns": "full"},
     )
 

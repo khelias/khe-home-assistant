@@ -76,6 +76,8 @@ TV_NOT_WATCHING = "input_number.telerisein_vaatamise_paus_min"
 TV_REMOTE_HOLDOFF = "input_number.telerisein_pult_paus_min"
 TV_SETTINGS_PATH = "teleri-valgus-seaded"
 WEATHER = "weather.forecast_kodu"
+# on once someone says the bin is out (waste.yaml), off again on Friday noon
+BIN_OUT = "input_boolean.prugi_valjas"
 RAIN_RULE = "automation.pergola_vihm_sulgeb_katuse"
 SUNSET_RULE = "automation.pergola_valgustus_loojangul"
 LIGHT_OFF = "input_datetime.pergola_valgus_kustub"

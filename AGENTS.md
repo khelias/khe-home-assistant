@@ -42,7 +42,9 @@ This file holds rules and pointers; the reference lives in:
   the house in baked light in winter, Foto otherwise
   ([ADR-022](docs/decisions/022-the-house-in-baked-light.md)),
   one period and one unit for Energia, Soojuspump and Ventilatsioon
-  ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md))
+  ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md)),
+  a trial dashboard where the 3D house is the page
+  ([ADR-023](docs/decisions/023-the-house-is-the-page.md))
   and the 3D card built from the engine's package and committed
   ([ADR-021](docs/decisions/021-the-card-is-a-committed-bundle.md))
 - [ROADMAP.md](ROADMAP.md) - house automation, near-term and the long form
@@ -65,7 +67,8 @@ cards/             the dashboard's own Lovelace cards (khe-cards.js entry point
                    Ventilatsioon's reading, Pergola's forecast
                    (ADR-014), Valve's motion with the house plan (ADR-015),
                    Kaamerad's stills (ADR-016) and Teler's now and watch time
-                   (ADR-017), with the history sheet, their words in Estonian and
+                   (ADR-017), the house page and its five places (ADR-023),
+                   with the history sheet, their words in Estonian and
                    English by their `language` config (ADR-012); A3 draws with
                    them; deploy copies cards/ recursively to www/khe-cards/
 config/            what deploy copies into HA's /config
@@ -90,9 +93,10 @@ house3d/           the card's committed build, never edited by hand: the entry
                    assets/ and build.json (version and hashes)
 scripts/           dashboard/ package (entities.py as the single source of house
                    entity ids, primitives.py, view modules kodu/energia/climate/
-                   security/media/settings and overview.py, no I/O; ADR-005 to
-                   ADR-020),
-                   ha-dashboard.py (reads the private inputs, saves overview()),
+                   security/media/settings, overview.py and trial.py, no I/O;
+                   ADR-005 to ADR-020, ADR-023),
+                   ha-dashboard.py (reads the private inputs, saves overview(), with
+                   --trial the house page alone),
                    dashboard_demo.py (the demo's made-up entities, texts,
                    series and recorder profiles for the same config),
                    dashboard_demo_en.py (its
@@ -111,7 +115,8 @@ tests/house3d/     3D card and demo tests: the demo build (Python unittest);
                    the card, the demo dashboard, its recorder and scenario
                    player (Vitest) on the package's made-up houses
                    (fixture-model.md, fixture-demo.md)
-tests/browser/     the built demo in Chromium and WebKit (Playwright)
+tests/browser/     the built demo, and the house page on its data, in Chromium
+                   and WebKit (Playwright)
 tests/dashboard/   dashboard generator, demo catalogue and scenario tests
                    (Python unittest, split by view area over helpers.py)
 tests/cards/       the dashboard cards' pure helpers and module invariants

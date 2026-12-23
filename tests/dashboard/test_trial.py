@@ -1,0 +1,134 @@
+"""Tests of the trial dashboard (ADR-023): nothing of today's pages is lost in it, and it is saved alone."""
+
+import json
+import unittest
+
+from helpers import ENTITY_ID, HOUSE, PEOPLE, fixture_model, walk
+
+import dashboard as D
+from dashboard import entities as E
+
+MODEL = fixture_model()
+OVERVIEW = D.overview(HOUSE, PEOPLE, MODEL)
+TRIAL = D.trial(HOUSE, PEOPLE, MODEL)
+PAGE = TRIAL["views"][0]["cards"][0]
+
+# the pages the trial replaces; the settings, the camera pages, Süsteem and the 3D view stay, linked
+PAGES = {
+    "kodu",
+    "energia",
+    "soojuspump",
+    "ventilatsioon",
+    "pergola",
+    "valve",
+    "kaamerad",
+    "teler",
+}
+
+# what today's pages name and the trial does not, each with why
+DROPPED = {
+    E.LEAVING: "Kodu's heating water, which Kliima shows from Soojuspump's sensor of the same water",
+    E.TV_RULES[0][0]: "the row that led to the TV light's settings; the settings panel links there",
+}
+
+
+def ids(node):
+    """Every entity id and statistic the node names, as a value, in a list or as a key."""
+    out = set()
+    for n in walk(node):
+        out |= set(n)
+        for v in n.values():
+            out |= {x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str)}
+    return {i for i in out if ENTITY_ID.match(i) and not i.startswith("mdi:")}
+
+
+def actions(node):
+    """{(service, target, data, confirmation)} of every service an action of the node calls."""
+    return {
+        (
+            n["perform_action"],
+            json.dumps(n.get("target"), sort_keys=True),
+            json.dumps(n.get("data") or {}, sort_keys=True),
+            (n.get("confirmation") or {}).get("text"),
+        )
+        for n in walk(node)
+        if n.get("perform_action")
+    }
+
+
+def confirmed(node):
+    """{(option, confirmation)} of every choice the node asks about."""
+    return {(n["option"], n["confirm"]) for n in walk(node) if n.get("confirm")}
+
+
+def attributes(node):
+    """{(entity, attribute)} the node reads by name."""
+    return {
+        (n["entity"], n["attribute"]) for n in walk(node) if n.get("attribute") and "entity" in n
+    }
+
+
+def linked(node):
+    keys = ("navigation_path", "url_path", "path")
+    return {n[k] for n in walk(node) for k in keys if str(n.get(k, "")).startswith("/")}
+
+
+OLD = [v for v in OVERVIEW["views"] if v["path"] in PAGES]
+
+
+class Trial(unittest.TestCase):
+    def test_every_page_it_replaces_is_there(self):
+        self.assertEqual({v["path"] for v in OLD}, PAGES)
+
+    def test_every_entity_and_statistic_of_todays_pages_is_in_it(self):
+        self.assertEqual(ids(OLD) - ids(TRIAL), set(DROPPED))
+
+    def test_every_action_is_in_it_with_its_confirmation(self):
+        self.assertEqual(actions(OLD) - actions(TRIAL), set())
+        self.assertTrue(confirmed(OLD))
+        self.assertEqual(confirmed(OLD) - confirmed(TRIAL), set())
+
+    def test_every_switch_is_in_it(self):
+        switches = {
+            n["entity"] for n in walk(OLD) if n.get("switch") and isinstance(n.get("entity"), str)
+        }
+        self.assertTrue(switches)
+        own = {
+            PAGE["kliima"]["heating"]["auto"]["entity"],
+            PAGE["kliima"]["water"]["auto"]["entity"],
+        }
+        self.assertEqual(switches, own | {r["entity"] for r in PAGE["ou"]["rules"]})
+
+    def test_the_attributes_todays_pages_read_are_read_by_its_places(self):
+        # read in the cards' code: kliima.js the advice, the target and the rule, ou.js the rules
+        read = {
+            (E.SHADOW_OFFSET, "pohjus"),
+            (E.SHADOW_DHW, "reziim"),
+            (E.DHW, "temperature"),
+            (E.DHW_RULE, "last_triggered"),
+            (E.RAIN_RULE, "last_triggered"),
+            (E.SUNSET_RULE, "last_triggered"),
+        }
+        self.assertEqual(attributes(OLD), read)
+
+    def test_every_page_that_stays_is_linked(self):
+        stays = {f"/lovelace/{v['path']}" for v in OVERVIEW["views"] if v["path"] not in PAGES}
+        self.assertEqual(stays - linked(TRIAL), set())
+
+    def test_it_is_one_panel_of_its_own(self):
+        (view,) = TRIAL["views"]
+        self.assertEqual((view["type"], len(view["cards"])), ("panel", 1))
+        self.assertEqual(PAGE["type"], "custom:khe-house-page")
+
+    def test_a_fresh_copy_every_call(self):
+        D.trial(HOUSE, PEOPLE, MODEL)["views"][0]["cards"][0]["kliima"].clear()
+        self.assertEqual(D.trial(HOUSE, PEOPLE, MODEL), TRIAL)
+
+    def test_the_baked_set_goes_to_the_house(self):
+        baked = {"baked": {"dir": "d", "model": "m"}}
+        page = D.trial(HOUSE, PEOPLE, MODEL, baked)["views"][0]["cards"][0]
+        self.assertEqual(page["house"]["baked"], baked["baked"])
+
+
+if __name__ == "__main__":
+    unittest.main()

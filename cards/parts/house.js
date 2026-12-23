@@ -1,0 +1,690 @@
+// The house page (ADR-023): the 3D house fills the screen, five places are flights round it, and what a place says and
+// does lies over it, on a phone in a sheet that scrolls up, on a wide screen in a panel beside the house.
+// Loaded by cards/khe-cards.js with ?v=; zero imports. The places' contents are maja.js, toad.js, kliima.js, energia.js
+// and ou.js, each a function of the page's `x` (see _x) that returns markup, drawn again when a state or its data changes.
+
+export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet, cssVars, a3Palette, fetchShared, hourKeyOf, minuteKeyOf, tzOf, pointFrac, valueText, actionDetail, stateHistoryRequest, onTimes, mergeTimes, liveOn, FRESH, stepWrite, DAY, lookDark, lookVars, LOOK_CSS, tight, look, contents = {} } = {}) {
+  const PLACES = ['maja', 'toad', 'kliima', 'energia', 'ou'];
+
+  // Where the camera stands in each place: degrees round from the street and up, what it frames and how close, whether the
+  // roof is off, and how much of a phone's height the sheet leaves to the house. `views` in the config changes any of them.
+  const VIEWS = {
+    // the whole plot, or where the part of the screen left to it is upright and would leave the house small, the buildings
+    maja: { home: true, azimuth: 27, elevation: 37, frame: 'buildings', margin: 0 },
+    toad: { azimuth: 0, elevation: 86, frame: 'rooms', margin: 0.02, open: true, markers: true, sheet: 0.6 },
+    kliima: { azimuth: 25, elevation: 46, frame: 'rooms', margin: 0, open: true, sheet: 0.557 },
+    energia: { azimuth: 33, elevation: 21, frame: 'street', margin: 0, sheet: 0.535 },
+    ou: { azimuth: 150, elevation: 34, frame: 'pergola', margin: 0.22, sheet: 0.535 }
+  };
+
+  // the part of the house a view frames, [x0, z0, x1, z1, top, bottom] in the model's metres; undefined frames the plot
+  function frameOf(frame, model = {}) {
+    const rects = (model.rooms || []).filter(r => r.floor !== 'paving').flatMap(r => r.rects || []);
+    // the house is its first room and all that touch it; the outbuildings are not
+    const near = (a, b) => a[0] <= b[2] + 0.6 && b[0] <= a[2] + 0.6 && a[1] <= b[3] + 0.6 && b[1] <= a[3] + 0.6;
+    const house = rects.slice(0, 1);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const r of rects) if (!house.includes(r) && house.some(h => near(h, r))) { house.push(r); grew = true; }
+    }
+    if (!house.length) return undefined;
+    // more of the street side than of the yard behind, which lifts the house clear of the words at the screen's foot
+    if (frame === 'buildings') return [Math.min(...rects.map(r => r[0])) + 1, Math.min(...rects.map(r => r[1])) - 9, Math.max(...rects.map(r => r[2])) - 1, Math.max(...rects.map(r => r[3])) - 6, 3, 0];
+    const [x0, z0, x1, z1] = [Math.min(...house.map(r => r[0])), Math.min(...house.map(r => r[1])), Math.max(...house.map(r => r[2])), Math.max(...house.map(r => r[3]))];
+    const top = (model.ceiling || 2.6) + 0.2;
+    if (frame === 'rooms') return [x0, z0, x1, z1, top, 0];
+    if (frame === 'street') return [x0, z0, x1, z0 + (z1 - z0) * 0.3, top + 0.6, 0];
+    if (frame === 'pergola') {
+      const at = (model.devices || []).filter(d => d.pos && (d.role === 'pergola-light' || d.type === 'cover')).map(d => d.pos);
+      if (!at.length) return undefined;
+      const xs = at.map(p => p[0]), zs = at.map(p => p[2]);
+      return [Math.min(...xs) - 1.5, Math.min(...zs) - 2, Math.max(...xs) + 2.5, Math.max(...zs) + 5, 3, 0];
+    }
+    return undefined;
+  }
+
+  // what a view hands the 3D card as the place its camera flies to
+  function placeOf(view, model, upright = true) {
+    if (view.home && !upright) return 'home';
+    const box = frameOf(view.frame, model);
+    return { azimuth: view.azimuth, elevation: view.elevation, margin: view.margin, ...(box && { box }) };
+  }
+
+  // a phone puts the contents under the house, a screen as wide as it is high beside it
+  const isWide = (w, h) => w >= 760 && w > h * 0.9;
+
+  // the panel's width, less on a phone on its side
+  const EDGE = 20, panelOf = width => Math.min(432, Math.round(width * 0.42));
+
+  // what covers the house's edges, CSS pixels; `front` the height of what lies over its foot in Maja
+  function insetOf({ place, wide, width, height, sheet, front, safe = 0, side = false }) {
+    if (wide) return place === 'maja' && !side ? { top: EDGE, left: 150, right: 300, bottom: 84 } : { right: panelOf(width) + EDGE, bottom: place === 'toad' ? 84 : 0 };
+    return place === 'maja' ? { top: 76 + safe, bottom: front } : { top: place === 'toad' ? 64 + safe : 0, bottom: Math.max(0, height - Math.round(height * sheet) - 24) };
+  }
+
+  // the place an address names after its #
+  const placeIn = hash => { const p = String(hash || '').replace(/^#/, ''); return PLACES.includes(p) ? p : null; };
+
+  const PAGE_CSS = `
+  :host{display:block;height:0}
+  .page{position:fixed;inset:0 0 0 var(--left,0px);z-index:5;overflow:hidden;background:var(--ground);color:var(--ink);--st:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sb:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));
+    font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;overscroll-behavior:none;transition:background-color 600ms ease}
+  .house,.house > *{position:absolute;inset:0;display:block;height:100%;--house3d-height:100%}
+  .house > *{--h3d-trail:var(--trail)}
+  .dim{position:absolute;left:0;right:0;top:0;height:calc(var(--st) + 150px);background:linear-gradient(var(--scrim),var(--scrim0));opacity:0;pointer-events:none;transition:opacity 400ms ease}
+  .page:not([data-place="maja"]) .dim{opacity:1}
+  .scroll{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:none}
+  .scroll::-webkit-scrollbar,.sheet::-webkit-scrollbar,.set::-webkit-scrollbar{display:none}
+  .page[data-place="maja"] .scroll{overflow:hidden}
+  .scroll button,.scroll [role="slider"],.sheet{pointer-events:auto}
+  .air{position:relative;height:var(--top);display:flex;justify-content:space-between;align-items:flex-start;box-sizing:border-box;padding:calc(var(--st) + 22px) 16px 0 20px;text-shadow:var(--halo)}
+  .wx{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .wx .t{display:block;font-size:34px;line-height:38px;font-weight:600;letter-spacing:-.02em}
+  .wx .r{font-size:14px;line-height:18px;font-weight:500}
+  .who{display:flex;gap:6px}
+  .who button{position:relative;width:36px;height:36px;border-radius:18px;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+  .who button::before{content:"";position:absolute;inset:-4px -3px}
+  .who button.away{opacity:.45}
+  .sheet{position:relative;box-sizing:border-box;min-height:calc(100% - var(--top));padding:12px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:40px}
+  .sheet::before{content:"";align-self:center;width:38px;height:4px;border-radius:2px;background:var(--bar);margin-bottom:-26px;flex:none}
+  .page[data-place="maja"] .sheet{display:none}
+  .slot{display:contents}
+  .slot:empty{display:none}
+  .in{animation:in 420ms cubic-bezier(.2,.8,.2,1)}
+  @keyframes in{from{transform:translateY(56px);opacity:0}to{transform:none;opacity:1}}
+  .front{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;padding:0 20px calc(74px + max(16px,var(--sb)));display:flex;flex-direction:column;gap:12px;text-shadow:var(--halo);pointer-events:none;transition:opacity 260ms ease}
+  .front button{pointer-events:auto}
+  .page:not([data-place="maja"]) .front{opacity:0;visibility:hidden}
+  .set{position:absolute;left:0;right:0;bottom:0;top:calc(var(--st) + 104px);box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:36px}
+  .set[hidden]{display:none}
+  .set .x{position:absolute;right:16px;top:14px;z-index:1;width:44px;height:44px;border-radius:22px;background:var(--fill);display:flex;align-items:center;justify-content:center}
+  nav{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;padding:10px 10px max(16px,var(--sb));display:flex;transition:background-color 300ms ease}
+  .page:not([data-place="maja"]) nav,.page.side nav{background:var(--nav)}
+  nav button{flex:1;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:14px;font-weight:600;color:var(--ink2)}
+  nav button::after{content:"";width:18px;height:3px;border-radius:2px;background:transparent}
+  nav button[aria-current]{color:var(--ink)}
+  nav button[aria-current]::after{background:currentColor}
+  .wide .scroll{overflow:visible}
+  .wide .air{position:static;height:auto;padding:0}
+  .wide .wx{position:absolute;left:36px;top:calc(var(--st) + 30px);gap:4px}
+  .wide .wx .t{font-size:60px;line-height:62px;letter-spacing:-.025em}
+  .wide .wx .r{font-size:17px;line-height:22px}
+  .wide .who{position:absolute;left:36px;bottom:calc(var(--sb) + 28px)}
+  .wide .who button{width:44px;height:44px;border-radius:22px}
+  .wide .dim{right:auto;width:520px;height:260px;background:radial-gradient(ellipse at 0 0,var(--scrim) 0,var(--scrim0) 70%)}
+  .wide .sheet,.wide .set{position:absolute;left:auto;right:${EDGE}px;top:calc(var(--st) + ${EDGE}px);bottom:calc(var(--sb) + ${EDGE}px);width:var(--panel);min-height:0;padding:28px 26px 40px;border-radius:30px;gap:42px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
+  .wide .sheet::before{display:none}
+  .page.wide.side .sheet{visibility:hidden}
+  .wide .front{left:36px;right:36px;top:calc(var(--st) + 30px);bottom:auto;padding:0;display:block}
+  .wide nav{left:50%;right:auto;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);gap:4px;padding:5px;border-radius:30px;background:var(--sheet) !important}
+  .wide:not([data-place="maja"]) nav,.wide.side nav{left:calc((100% - var(--panel) - ${EDGE}px) / 2)}
+  .wide nav button{flex:none;height:50px;padding:0 24px;border-radius:25px;font-size:17px;color:var(--ink);transition:background-color 200ms ease}
+  .wide nav button::after{display:none}
+  .wide nav button[aria-current]{background:var(--fill2)}
+  /* where the places' buttons would lie on the people's, those go up beside the panel */
+  @media (max-height:520px),(max-width:1250px){.wide:not([data-place="maja"]) .who,.wide.side .who{left:auto;right:calc(var(--panel) + ${2 * EDGE}px);top:calc(var(--st) + ${EDGE}px);bottom:auto}}
+  @media (max-height:520px){
+    .wide nav{bottom:calc(var(--sb) + 12px)}
+    .wide nav button{height:44px;padding:0 12px;font-size:15px}
+  }
+  .frames{position:absolute;left:12px;top:calc(var(--st) + 100px);z-index:3;padding:12px 14px;border-radius:14px;background:var(--solid);font:13px/18px ui-monospace,Menlo,monospace;white-space:pre;pointer-events:none}
+  @media (prefers-reduced-transparency:reduce){.sheet,.set,.wide nav{background:var(--solid) !important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  @media (prefers-reduced-motion:reduce){.in{animation:none}}
+  `;
+
+  const STEP_SETTLE = 1500, STEP_WAIT = 60e3, SLIDE_WAIT = 5e3, LOADS = 40;
+
+  const percentile = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0;
+
+  class HousePage extends KheCard {
+    static a3only = true;
+    constructor() {
+      super();
+      this._place = 'maja';
+      this._turn = 0;
+      this._room = null;
+      this._side = false;
+      this._covered = false;
+      this._look = { look: 'baked', night: true };
+      this._ui = {};
+      this._loads = new Map();
+      this._memos = new Map();
+      this._acts = new Map();
+      this._sliders = new Map();
+      this._points = new Map();
+      this._steps = new Map();
+      this._stills = new Map();
+      this._live = {};
+      this._liveIds = [];
+    }
+    _check(c) {
+      if (!c.house || !c.house.model) throw new Error('khe-house-page: house.model is required');
+    }
+    // every entity the config names for the place open now, with what lies over every place
+    _watched() {
+      const ids = new Set();
+      const walk = v => {
+        if (typeof v === 'string') { if (/^[a-z_]+\.[a-z0-9_]+$/.test(v)) ids.add(v); }
+        else if (v && typeof v === 'object') for (const [k, y] of Object.entries(v)) { if (/^[a-z_]+\.[a-z0-9_]+$/.test(k)) ids.add(k); walk(y); }
+      };
+      const { front, settings, [this._place]: own } = this._config;
+      walk([front, settings, own]);
+      return [...ids];
+    }
+    _watch() { this._ids = this._watched(); this._seen = null; }
+    setConfig(config) {
+      super.setConfig(config);
+      this._memos.clear();
+      this._views = Object.fromEntries(PLACES.map(p => [p, { ...VIEWS[p], ...(config.views || {})[p] }]));
+      if (this._house) this._house.setConfig(this._houseConfig());
+    }
+    // a wide screen has room round the house, so it stands closer there; a new margin would mount the house again, so it
+    // is the one of the size the page opened at
+    _houseConfig() {
+      this._margin ??= isWide(innerWidth, innerHeight) ? 0.05 : 0.15;
+      return { home_margin: this._margin, ...this._config.house, type: 'custom:house3d-card', bare: true, language: this._config.language };
+    }
+    getCardSize() { return 12; }
+    connectedCallback() {
+      this._onSize ||= () => this._measure();
+      this._onHash ||= () => { const p = placeIn(location.hash); if (p && p !== this._place) this._go(p); };
+      // Escape is the page's own only where nothing lies over it: HA's dialogs and the history sheet close themselves
+      this._onKey ||= ev => {
+        if (ev.key !== 'Escape' || !(this._side || this._room) || (this._sheet && this._sheet.el.open)) return;
+        const path = ev.composedPath();
+        if (path.includes(this) || path[0] === document.body || path[0] === document.documentElement) this._back();
+      };
+      // a phone back in the hand has missed what went on, so what was read is read again; its last answer stays meanwhile
+      this._onSeen ||= () => {
+        if (document.hidden) return;
+        this._reread();
+        this._later();
+      };
+      this._reread();
+      // the clock moves what is said of time while no state changes
+      this._tick = setInterval(() => this._later(), 30e3);
+      window.addEventListener('resize', this._onSize);
+      window.addEventListener('hashchange', this._onHash);
+      window.addEventListener('keydown', this._onKey);
+      document.addEventListener('visibilitychange', this._onSeen);
+      this._unsub ||= explore.subscribe(() => { this._sel = null; this._later(); });
+      this._place = placeIn(location.hash) || this._place;
+      if (this._config) this._watch();
+      this._build();
+      super.connectedCallback();
+      this._measure();
+      if (/[?&]frames\b/.test(location.search) && !this._timed) { this._timed = true; void this._measureFrames(); }
+    }
+    // what was read more than five minutes ago is asked for again (ADR-015)
+    _reread() { for (const d of this._loads.values()) if (Date.now() - d.read > FRESH) d.stamp = null; }
+    disconnectedCallback() {
+      // put back, the sheet starts at its top, and a finger's drag has ended
+      clearTimeout(this._rest);
+      this._covered = false;
+      this._holding = this._down = false;
+      this._hot = null;
+      clearInterval(this._tick);
+      clearInterval(this._stillTick);
+      this._stillTick = null;
+      if (this._unsub) { this._unsub(); this._unsub = null; }
+      // a step taken just before the page was left is still written
+      for (const k of this._steps.keys()) this._flush(k);
+      window.removeEventListener('resize', this._onSize);
+      window.removeEventListener('hashchange', this._onHash);
+      window.removeEventListener('keydown', this._onKey);
+      document.removeEventListener('visibilitychange', this._onSeen);
+      if (this._ro) { this._ro.disconnect(); this._ro = null; }
+    }
+    // the page's own frame, once: what is drawn again goes into its parts, so a scroll and the house stay
+    _build() {
+      if (this._page || !this._config) { if (this._page) this._observe(); return; }
+      const w = this._w;
+      this._root.innerHTML = `<div class="page" data-place="${this._place}"><div class="house"></div><div class="dim"></div>
+        <div class="front"></div>
+        <div class="scroll"><div class="air"><div class="wx"></div><div class="who"></div></div><div class="sheet in"></div></div>
+        <aside class="set" hidden aria-label="${esc(w.settings)}"></aside>
+        <nav aria-label="${esc(w.places)}">${PLACES.map(p => `<button type="button" data-k="go-${p}">${esc(w.house.place[p])}</button>`).join('')}</nav></div>`;
+      const q = s => this._root.querySelector(s);
+      this._page = q('.page');
+      this._el = { house: q('.house'), front: q('.front'), scroll: q('.scroll'), wx: q('.wx'), who: q('.who'), sheet: q('.sheet'), set: q('.set'), nav: q('nav') };
+      for (const p of PLACES) this._acts.set(`go-${p}`, () => this._go(p));
+      this._el.scroll.addEventListener('scroll', () => this._scrolled(), { passive: true });
+      this._page.addEventListener('pointerdown', ev => this._slide(ev));
+      this._page.addEventListener('keydown', ev => { this._slideKey(ev); this._pointKey(ev); });
+      this._page.addEventListener('pointerdown', ev => this._press(ev));
+      this._page.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' && !this._down) this._over(ev); });
+      this._page.addEventListener('pointerleave', () => this._hover(null));
+      this._observe();
+      this._addHouse();
+    }
+    _observe() {
+      if (this._ro || typeof ResizeObserver !== 'function') return;
+      this._ro = new ResizeObserver(() => this._measure());
+      this._ro.observe(this._el.front);
+      this._ro.observe(this);
+    }
+    // the 3D card is a resource of its own: the page is there without it, on its ground
+    _addHouse() {
+      customElements.whenDefined('house3d-card').then(() => {
+        if (this._house) return;
+        const h = document.createElement('house3d-card');
+        h.addEventListener('house3d-look', ev => { ev.stopPropagation(); this._look = ev.detail; this._later(); });
+        h.addEventListener('house3d-room', ev => { ev.stopPropagation(); this._tapRoom(ev.detail.room); });
+        h.setConfig(this._houseConfig());
+        this._house = h;
+        this._stage();
+        this._el.house.appendChild(h);
+        if (this._hass) h.hass = this._hass;
+      });
+    }
+    // where the page's part of the screen begins and how it is laid out; the house's stage follows
+    _measure() {
+      if (!this._page || !this.isConnected) return;
+      const left = Math.max(0, Math.round(this.getBoundingClientRect().left));
+      this._page.style.setProperty('--left', `${left}px`);
+      const width = this._page.clientWidth, height = this._page.clientHeight;
+      if (!width || !height) return;
+      const wide = isWide(width, height);
+      this._page.classList.toggle('wide', wide);
+      this._page.style.setProperty('--top', `${Math.round(height * (this._views[this._place].sheet || 0))}px`);
+      this._page.style.setProperty('--panel', `${panelOf(width)}px`);
+      this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.scroll.firstElementChild).paddingTop) - 22) || 0 };
+      this._stage();
+    }
+    _stage() {
+      const h = this._house, size = this._size;
+      if (!h || !size) return;
+      const view = this._views[this._place], model = this._config.house.model;
+      const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, ...size });
+      const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
+      h.stage = {
+        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
+        inset,
+        trail: this._place === 'toad' && !this._room ? this._trail || null : null
+      };
+    }
+    _go(place) {
+      this._turn += 1;
+      this._room = null;
+      const same = place === this._place && !this._side;
+      this._side = false;
+      this._place = place;
+      this._watch();
+      this._covered = false;
+      const { sheet, scroll } = this._el;
+      if (same) (this._size?.wide ? sheet : scroll).scrollTo({ top: 0, behavior: 'smooth' });
+      else {
+        scroll.scrollTop = 0;
+        sheet.scrollTop = 0;
+        // the contents come up with the flight
+        sheet.classList.remove('in');
+        void sheet.offsetWidth;
+        sheet.classList.add('in');
+        history.replaceState(history.state, '', `${location.pathname}${location.search}${place === 'maja' ? '' : `#${place}`}`);
+      }
+      this._drawNow();
+      this._measure();
+    }
+    _openSide(on) {
+      this._side = on;
+      this._drawNow();
+      this._stage();
+      if (on) this._el.set.scrollTop = 0;
+    }
+    _back() {
+      if (this._side) this._openSide(false); else this._tapRoom(null);
+    }
+    // in Toad a room's tap goes into it, and one on nothing back out
+    _tapRoom(room) {
+      if (this._place !== 'toad' || (room || null) === this._room) return;
+      this._room = room || null;
+      if (!room) this._turn += 1;
+      this._stage();
+    }
+    // a sheet over the whole house: the house stops drawing once the finger rests, and goes on as soon as it shows again
+    _scrolled() {
+      clearTimeout(this._rest);
+      const full = () => !this._size?.wide && this._el.scroll.scrollTop >= Math.round((this._size?.height || 0) * (this._views[this._place].sheet || 1)) - 4;
+      const set = on => { if (on !== this._covered) { this._covered = on; this._stage(); } };
+      if (this._covered && !full()) set(false);
+      else this._rest = setTimeout(() => set(full()), 250);
+    }
+    set hass(hass) {
+      // what goes on between two states is not in the history that was read
+      const day = Date.now() - DAY;
+      for (const [id, t] of Object.entries(liveOn(this._prev, hass.states, this._liveIds))) this._live[id] = [...(this._live[id] || []).filter(x => x > day), t];
+      this._prev = Object.fromEntries(this._liveIds.map(id => [id, hass.states[id]]));
+      super.hass = hass;
+      if (this._house) this._house.hass = hass;
+    }
+    get hass() { return this._hass; }
+    // many states change in one moment: one drawing for them
+    _draw() { this._later(); }
+    _later() {
+      if (this._queued) return;
+      this._queued = true;
+      requestAnimationFrame(() => { this._queued = false; this._drawNow(); });
+    }
+    _dark() { return lookDark(this._look); }
+    _drawNow() {
+      if (!this._page || !this._hass || !this.isConnected) return;
+      if (this._holding) { this._stale = true; return; }
+      const dark = this._dark();
+      if (this._cssDark !== dark) {
+        this._styleEl.textContent = `:host{${lookVars(dark)}}${LOOK_CSS}${PAGE_CSS}${Object.values(contents).map(c => c.css || '').join('')}`;
+        this._cssDark = dark;
+        if (this._sheet) this._sheet.el.style.cssText = this._sheetVars();
+      }
+      const x = this._x(), el = this._el, side = contents.maja;
+      this._page.dataset.place = this._place;
+      this._page.classList.toggle('side', this._side);
+      for (const b of el.nav.children) b.toggleAttribute('aria-current', !this._side && b.dataset.k === `go-${this._place}`);
+      this._patch(el.wx, side.weather(x));
+      this._patch(el.who, side.people(x));
+      if (this._place === 'maja') this._patch(el.front, side.front(x));
+      else if (contents[this._place]) this._slots(el.sheet, contents[this._place].sections(x));
+      el.set.hidden = !this._side;
+      if (this._side) this._slots(el.set, side.settings(x));
+      const trail = this._place === 'toad' && contents.toad?.trail ? contents.toad.trail(x) : null, key = JSON.stringify(trail);
+      if (key !== this._trailKey) { this._trailKey = key; this._trail = trail; this._stage(); }
+      if (this._sheet) this._sheet.live();
+      this._stillsOn();
+    }
+    // one part of the page, written only when it says something else, with the focus kept in it
+    _patch(el, html) {
+      if (el._html === html) return;
+      const k = this.shadowRoot.activeElement && el.contains(this.shadowRoot.activeElement) && this.shadowRoot.activeElement.dataset.k;
+      el.innerHTML = html;
+      el._html = html;
+      for (const at of el.querySelectorAll('[data-still]')) { const s = this._stills.get(at.dataset.still); if (s && s.img) at.prepend(s.img); }
+      if (k) { const at = el.querySelector(`[data-k="${CSS.escape(k)}"]`); if (at) at.focus({ preventScroll: true }); }
+    }
+    _slots(host, list) {
+      while (host.children.length > list.length) host.lastElementChild.remove();
+      list.forEach((html, i) => {
+        let el = host.children[i];
+        if (!el) { el = document.createElement('div'); el.className = 'slot'; host.appendChild(el); }
+        this._patch(el, html || '');
+      });
+    }
+    // what a place's contents are made with: the states, the clock, the words and the look; `on(k, a)` gives a control its
+    // action (a function, or a hass-action detail), `act` one of HA's actions, `history` a value's history sheet, `slide` a
+    // slider's, `load` data that comes later (see _load), `memo` what is worked out again only when one of its deps changes,
+    // `ui` and `set` what the place itself remembers
+    _x() {
+      const hass = this._hass, now = Date.now(), tz = tzOf(hass), times = new Map();
+      return {
+        now, tz, minute: minuteKeyOf(now), s: hass.states, conf: this._config, w: this._w, lang: this._lang, wide: !!this._size?.wide, look, ui: this._ui,
+        set: patch => { Object.assign(this._ui, patch); this._drawNow(); },
+        on: (k, a) => { this._acts.set(k, a); return `data-k="${esc(k)}"`; },
+        act: (k, entity, a) => { const d = actionDetail(entity, a); this._acts.set(k, d); return d ? `data-k="${esc(k)}"` : ''; },
+        history: (k, spec) => { this._acts.set(k, () => this._openSheet(spec)); return `data-k="${esc(k)}"`; },
+        slide: (k, f) => { this._sliders.set(k, f); return k; },
+        // a state as the page writes it, and a switch for one
+        read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
+        toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
+        go: p => this._go(p), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
+        more: entity => this._fire(actionDetail(entity, { action: 'more-info' })),
+        credit: (this._house && this._house.credit) || '',
+        at: k => (this._hot && this._hot.k === k ? this._hot.j : this._sel && this._sel.k === k ? this._sel.j : null),
+        // `has` says which of a chart's n slots have something to say: the arrow keys pass over the rest
+        point: (k, n, j, label, text, has = () => true) => {
+          this._points.set(k, { n, has });
+          return `data-plot="${esc(k)}" data-k="plot-${esc(k)}" tabindex="0" role="slider" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${j === null ? 0 : j + 1}" aria-valuetext="${esc(text)}"`;
+        },
+        pending: (k, v) => this._pending(k, v), settle: (k, v, make) => this._settle(k, v, make), failed: k => !!this._steps.get(k)?.failed,
+        still: entity => this._still(entity),
+        top: () => (this._size?.wide ? this._el.sheet : this._el.scroll).scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+        load: (k, make, opts) => this._load(k, make, { hour: hourKeyOf(now, tz), ...opts }),
+        memo: (k, deps, f) => {
+          const m = this._memos.get(k);
+          if (m && m.deps.length === deps.length && m.deps.every((d, i) => d === deps[i])) return m.v;
+          const v = f();
+          this._memos.set(k, { deps, v });
+          return v;
+        },
+        times: ids => { const k = ids.join(); if (!times.has(k)) times.set(k, this._times(ids, now)); return times.get(k); }
+      };
+    }
+    // each entity's moments of going on in the last 24 hours, { id: [ms] }: null until its history is in, false when it failed
+    _times(ids, now) {
+      this._liveIds = ids;
+      const d = this._load('times', () => stateHistoryRequest(ids, now), { hour: hourKeyOf(now, tzOf(this._hass)), reduce: res => onTimes(res, ids), direct: true });
+      if (!d || d.error) return d ? false : null;
+      return Object.fromEntries(ids.map(id => [id, mergeTimes(d.res[id] || [], this._live[id] || []).filter(t => t > now - DAY)]));
+    }
+    // data by its key: null until it is in, then { res }, or { error } when it never came. `make` gives one message, or
+    // several as { name: message }, and `reduce` what is kept of the answer; `direct` answers are too many rows to stay in
+    // the page's shared fetches. It is asked for again when its stamp changes (the hour, by default) and a minute after a
+    // failure, the last answer standing meanwhile. One not looked at for long is let go.
+    _load(k, make, { hour, stamp = hour, reduce = res => res, direct = false }) {
+      const d = this._loads.get(k) || {};
+      this._loads.delete(k);
+      this._loads.set(k, d);
+      if (this._loads.size > LOADS) this._loads.delete(this._loads.keys().next().value);
+      if (d.stamp !== stamp && !(Date.now() < d.again)) {
+        const token = (d.token = {}), asked = make(), get = m => (direct ? this._hass.callWS(m) : fetchShared(this._hass, m, hour));
+        d.stamp = stamp;
+        const done = p => { if (d.token !== token) return; Object.assign(d, p); this._later(); };
+        const all = typeof asked.type === 'string' ? get(asked) : Promise.all(Object.entries(asked).map(async ([n, m]) => [n, await get(m)])).then(Object.fromEntries);
+        all.then(res => done({ res: reduce(res), in: true, error: false, again: 0, read: Date.now() })).catch(() => done({ error: !d.in, stamp: null, again: Date.now() + 60e3 }));
+      }
+      return d.in || d.error ? d : null;
+    }
+    _click(ev) {
+      const b = ev.target.closest('button[data-k]');
+      if (!b || b.disabled || b.closest('dialog')) return;
+      const a = this._acts.get(b.dataset.k);
+      if (typeof a === 'function') a(); else this._fire(a);
+    }
+    _sheetVars() { return cssVars(a3Palette(this._dark())).replace(/^:host\{|\}$/g, ''); }
+    _openSheet(spec) {
+      if (!this._sheet) { this._sheet = new Sheet(this); this._sheet.el.style.cssText = this._sheetVars(); }
+      this._sheet.open(spec);
+    }
+    // a slider follows the finger from where it is and writes when it lets go; a finger that scrolls the page passes over it
+    _slide(ev) {
+      const el = ev.target.closest('.sl');
+      if (!el || ev.button) return;
+      const x0 = ev.clientX, y0 = ev.clientY, was = Number(el.getAttribute('aria-valuenow')), box = el.getBoundingClientRect();
+      let pct = was, on = ev.pointerType === 'mouse';
+      const show = v => { pct = Math.max(1, Math.min(100, Math.round(v))); el.style.setProperty('--p', pct / 100); el.lastElementChild.textContent = `${pct}%`; };
+      const at = e => ((e.clientX - box.left) / box.width) * 100;
+      if (on) el.setPointerCapture?.(ev.pointerId);
+      const move = e => {
+        if (!on) {
+          if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+          on = true;
+        }
+        if (!this._holding) { this._hold(true); el.setPointerCapture?.(ev.pointerId); }
+        show(at(e));
+      };
+      const end = (e, save) => {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', cancel);
+        if (save) {
+          show(at(e));
+          el.setAttribute('aria-valuenow', pct);
+          const f = this._sliders.get(el.dataset.sl), slot = el.closest('.slot');
+          if (f) this._fire(f(pct));
+          // a light that did not take it says its own again
+          setTimeout(() => { if (slot) slot._html = null; this._later(); }, SLIDE_WAIT);
+        } else {
+          el.style.setProperty('--p', was / 100);
+          el.lastElementChild.textContent = `${was}%`;
+        }
+        this._hold(false);
+      };
+      const up = e => end(e, true), cancel = e => end(e, false);
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', cancel);
+    }
+    _slideKey(ev) {
+      const el = ev.target.closest('.sl'), d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[ev.key];
+      if (!el || !d) return;
+      ev.preventDefault();
+      const f = this._sliders.get(el.dataset.sl);
+      if (f) this._fire(f(Math.max(1, Math.min(100, Number(el.getAttribute('aria-valuenow')) + d))));
+    }
+    // a chart is pointed at by a mouse over it or a finger along it, and a tap keeps a slot until the next on the same one
+    _slotOf(k, el, ev) {
+      const p = this._points.get(k);
+      return p && p.n ? Math.min(p.n - 1, Math.floor(pointFrac(el, ev) * p.n)) : null;
+    }
+    _hover(hot) {
+      const was = this._hot || null;
+      if (was === hot || (was && hot && was.k === hot.k && was.j === hot.j)) return;
+      this._hot = hot;
+      this._later();
+    }
+    _over(ev) {
+      const el = ev.target.closest('.plot'), k = el && el.dataset.plot;
+      this._hover(k ? { k, j: this._slotOf(k, el, ev) } : null);
+    }
+    _pick(k, j) { this._sel = j === null || (this._sel && this._sel.k === k && this._sel.j === j) ? null : { k, j }; this._later(); }
+    _press(ev) {
+      const el = ev.target.closest('.plot');
+      if (!el || ev.button) return;
+      const k = el.dataset.plot, x0 = ev.clientX, y0 = ev.clientY, page = this._page;
+      // the chart is drawn anew under the finger, so what is measured is where it was when the finger came
+      const box = el.getBoundingClientRect(), slot = e => this._slotOf(k, { getBoundingClientRect: () => box }, e);
+      let along = false;
+      this._down = true;
+      const mine = e => e.pointerId === ev.pointerId;
+      const move = e => {
+        if (!mine(e)) return;
+        along ||= Math.abs(e.clientX - x0) > 6 && Math.abs(e.clientX - x0) > Math.abs(e.clientY - y0);
+        if (along) this._hover({ k, j: slot(e) });
+      };
+      const end = e => {
+        if (!mine(e)) return;
+        for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) page.removeEventListener(t, f);
+        this._down = false;
+        const j = slot(e);
+        this._hover(null);
+        if (e.type === 'pointercancel') return;
+        if (along) { this._sel = { k, j }; this._later(); } else if (Math.hypot(e.clientX - x0, e.clientY - y0) < 10) this._pick(k, j);
+      };
+      // and the page follows it
+      page.setPointerCapture?.(ev.pointerId);
+      for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) page.addEventListener(t, f);
+    }
+    _pointKey(ev) {
+      const el = ev.target.closest('.plot'), dir = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key];
+      if (!el || (!dir && ev.key !== 'Escape')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const k = el.dataset.plot, { n, has } = this._points.get(k), from = this._sel && this._sel.k === k ? this._sel.j : null;
+      if (!dir) this._sel = null;
+      else {
+        let j = from === null ? (dir > 0 ? 0 : n - 1) : from + dir;
+        while (j >= 0 && j < n && !has(j)) j += dir;
+        if (j >= 0 && j < n) this._sel = { k, j };
+      }
+      this._later();
+    }
+    // A stepper's value moves at once and is written when the taps have settled; it stands until HA reports it, or for a
+    // minute (ADR-011)
+    _pending(k, v) {
+      const p = this._steps.get(k);
+      if (!p) return v;
+      p.now = v;
+      if (p.sent && v === p.v) { clearTimeout(p.drop); this._steps.delete(k); return v; }
+      return p.failed ? v : p.v;
+    }
+    _settle(k, v, make) {
+      const p = this._steps.get(k) || {};
+      clearTimeout(p.timer);
+      clearTimeout(p.drop);
+      this._steps.set(k, { v, make, now: p.now, timer: setTimeout(() => this._flush(k), STEP_SETTLE) });
+      this._drawNow();
+    }
+    _flush(k) {
+      const p = this._steps.get(k);
+      if (!p || p.sent || p.failed) return;
+      clearTimeout(p.timer);
+      if (stepWrite(p.v, p.now) === null) { this._steps.delete(k); this._later(); return; }
+      p.sent = true;
+      const drop = failed => { if (this._steps.get(k) !== p) return; if (failed) { p.failed = true; p.sent = false; } else this._steps.delete(k); this._later(); };
+      // a direct call, since it can run after the page is left
+      Promise.resolve(this._hass.callService(...p.make(p.v))).catch(() => drop(true));
+      p.drop = setTimeout(() => drop(false), STEP_WAIT);
+    }
+    // The cameras' stills: each loads into a picture of its own and takes the shown one's place once it is in, so a failure
+    // keeps the last good one. Only those on the page load, the large one oftener.
+    _still(entity) {
+      let s = this._stills.get(entity);
+      if (!s) this._stills.set(entity, (s = { img: null, next: null, at: 0, last: 0, failed: false }));
+      return s;
+    }
+    _stillsOn() {
+      const on = this._place === 'ou' && !!this._page.querySelector('[data-still]');
+      if (on && !this._stillTick) { this._stillTick = setInterval(() => this._loadStills(), 1000); this._loadStills(); }
+      else if (!on && this._stillTick) { clearInterval(this._stillTick); this._stillTick = null; }
+    }
+    _loadStills() {
+      if (document.hidden) return;
+      const now = Date.now();
+      for (const el of this._page.querySelectorAll('[data-still]')) {
+        const id = el.dataset.still, s = this._still(id), url = cameraUrl(this._hass.states[id], now);
+        // a slow picture is waited for, not asked for again, unless it hangs
+        if (!url || now - s.at < Math.max(Number(el.dataset.every), s.next ? 60e3 : 0)) continue;
+        s.at = now;
+        const img = (s.next = new Image());
+        img.alt = '';
+        img.onload = () => {
+          if (s.next !== img) return;
+          s.next = null;
+          const changed = s.failed || !s.last;
+          if (s.img) s.img.replaceWith(img);
+          else { const at = this._page.querySelector(`[data-still="${CSS.escape(id)}"]`); if (at) at.prepend(img); }
+          Object.assign(s, { img, last: Date.now(), failed: false });
+          if (changed) this._later();
+        };
+        img.onerror = () => { if (s.next === img) { s.next = null; s.failed = true; this._later(); } };
+        img.src = url;
+      }
+    }
+    _hold(on) {
+      this._holding = on;
+      if (!on && this._stale) { this._stale = false; this._later(); }
+    }
+    // ?frames in the address: every flight and a scroll of each sheet, timed on the device itself, shown on the page and
+    // left in window.kheFrames, since neither HA's app nor the tablet's browser lends its own tools
+    async _measureFrames() {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const t0 = performance.now(), out = [];
+      const view = () => this._house && this._house._view;
+      while (!(view() && !this._house._veil)) { if (performance.now() - t0 > 60e3) break; await wait(50); }
+      const opened = Math.round(performance.now());
+      const time = async (name, ms, go) => {
+        const gaps = [];
+        let last = 0, on = true;
+        const step = t => { if (last) gaps.push(t - last); last = t; if (on) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+        go();
+        await wait(ms);
+        on = false;
+        out.push({ name, p50: +percentile(gaps, 0.5).toFixed(1), p95: +percentile(gaps, 0.95).toFixed(1), max: +percentile(gaps, 1).toFixed(1), frames: gaps.length });
+      };
+      await wait(800);
+      for (const p of ['toad', 'kliima', 'energia', 'ou', 'maja']) {
+        await time(p, 1500, () => this._go(p));
+        if (p === 'maja') continue;
+        const el = this._size?.wide ? this._el.sheet : this._el.scroll, from = performance.now(), far = el.scrollHeight - el.clientHeight;
+        await time(`${p}, scroll`, 1500, () => { const go = t => { const f = Math.min(1, (t - from) / 1500); el.scrollTop = far * Math.sin(f * Math.PI); if (f < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); });
+        await wait(300);
+      }
+      const v = view(), box = document.createElement('div');
+      window.kheFrames = { opened, runs: out, size: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, backend: v && v.backend, level: v && v.quality().level?.index };
+      box.className = 'frames';
+      box.textContent = [`open ${opened} ms, ${window.kheFrames.backend}, level ${window.kheFrames.level}`, ...out.map(r => `${r.name.padEnd(16)} p95 ${r.p95}  max ${r.max}`)].join('\n');
+      this._page.appendChild(box);
+      window.dispatchEvent(new CustomEvent('khe-frames', { detail: window.kheFrames }));
+    }
+  }
+
+  return { exports: { PLACES, VIEWS, frameOf, placeOf, isWide, insetOf, placeIn, HousePage }, elements: [['khe-house-page', HousePage, 'KHE House page', 'The 3D house as the page: five places round it, with their values and controls.']] };
+}

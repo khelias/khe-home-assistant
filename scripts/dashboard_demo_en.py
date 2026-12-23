@@ -85,6 +85,7 @@ EN = {
     "Hinnasammu suurus": "Price step size",
     "Boiler hinna järgi": "Boiler by price",
     "Boileri soovitatav siht": "Recommended boiler target",
+    "Prügikast väljas": "Bin is out",
     "Kütteplaani teavitused": "Heating plan notifications",
     "Boiler: hinnajuhtimine": "Water heater: price control",
     "Küte väljas": "Heating off",

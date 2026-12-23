@@ -857,7 +857,7 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
   }
 
   return {
-    exports: { MEASURES, slotName, ExploreCard, PeriodCard, SplitCard, SpanCard, TrendCard, PaybackCard, spanView, spanMarkup, partRequests, partSlots, payRequests, paySlots, payView, trendRequests, trendSlots, trendView, trendMarkup, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote },
+    exports: { statsRequest, periodAxis, trendPoint, MEASURES, slotName, ExploreCard, PeriodCard, SplitCard, SpanCard, TrendCard, PaybackCard, spanView, spanMarkup, partRequests, partSlots, payRequests, paySlots, payView, trendRequests, trendSlots, trendView, trendMarkup, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote },
     elements: [
       ['khe-period-card', PeriodCard, 'KHE period', 'A day, week, month or year in euros, kWh or cents (A3).'],
       ['khe-split-card', SplitCard, 'KHE split', "Who used the period's energy (A3)."],

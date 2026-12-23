@@ -113,6 +113,8 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 .narrow .campanel { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 :host([hero]) .campanel { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: 600px; }
 :host([hero]) .campanel .pic { --pic-max: calc(var(--house3d-height, 480px) - 150px); min-height: min(236px, var(--pic-max)); max-height: var(--pic-max); }
+:host([bare]) .wrap { border-radius: 0; }
+:host([bare]) .campanel { left: 12px; right: calc(12px + var(--house3d-right, 0px)); bottom: calc(12px + var(--house3d-bottom, 0px)); width: auto; max-width: 520px; }
 @media (prefers-reduced-transparency: reduce) {
   .bar, .sheet, .campanel, .credit span { background: rgba(26, 30, 42, 0.97); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 /* the engine's overlay: v1's colours, and the dark ground under a house still loading its look */
