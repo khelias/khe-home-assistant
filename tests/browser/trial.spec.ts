@@ -7,7 +7,10 @@ const page_ = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import json, sys
 sys.path.insert(0, 'scripts')
 import dashboard_demo
-print(json.dumps(dashboard_demo.demo_trial(json.load(open('demo/model.json')))['views'][0]['cards'][0]))
+model = json.load(open('demo/model.json'))
+page = dashboard_demo.demo_config(model, old=True)['views'][0]['cards'][0]
+page['house']['model'] = model
+print(json.dumps(page))
 `], { encoding: 'utf8', maxBuffer: 1 << 26 }));
 
 const HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style><script type="module">
@@ -397,4 +400,12 @@ test('the address opens a place and each history sheet closes back to it', async
   await expect(page.locator('khe-house-page dialog[open]')).toHaveCount(0);
   await press(page, 'go-energia');
   expect(new URL(page.url()).hash).toBe('#energia');
+});
+
+test('what is wrong or armed pushes the front page\'s values down instead of covering them', async ({ page }) => {
+  await page.setViewportSize(SIZES[2]);
+  await open(page);
+  const gap = () => page.locator('khe-house-page').evaluate((el) => { const q = (s: string) => el.shadowRoot!.querySelector(s)!.getBoundingClientRect(); return q('.vals').top - q('.wx').bottom; });
+  await expect(page.locator('khe-house-page .pills button').first()).toBeVisible();
+  await expect.poll(gap).toBeGreaterThanOrEqual(8);
 });

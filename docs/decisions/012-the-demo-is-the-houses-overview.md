@@ -1,6 +1,6 @@
 # ADR-012: The demo is the house's Overview, and the cards carry their own English
 
-- **Status:** Accepted (2026-11-12); amended 2026-12-01; decision 3 extended to the month period by [ADR-013](013-days-cards-open-a-long-range-sheet.md), to the price's known hours ahead by [ADR-020](020-energia-one-period-and-one-unit.md) and to the TV's watch time by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md); amended (2026-11-23) to point decision 1 at `dashboard.overview()` after the legacy Kodu stock views were retired (ADR-007). Narrowed by [ADR-023](023-the-house-is-the-page.md): the trial dashboard is not in the demo.
+- **Status:** Accepted (2026-11-12); amended 2026-12-01; decision 3 extended to the month period by [ADR-013](013-days-cards-open-a-long-range-sheet.md), to the price's known hours ahead by [ADR-020](020-energia-one-period-and-one-unit.md) and to the TV's watch time by [ADR-017](017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md); amended (2026-11-23) to point decision 1 at `dashboard.overview()` after the legacy Kodu stock views were retired (ADR-007). Decision 1 amended (2026-12-23) by [ADR-023](023-the-house-is-the-page.md) point 9: the demo is the house page and what it links to, without the pages it replaced.
 - **Related:** [ADR-002](002-own-dashboard-cards.md), [ADR-003](003-demo-in-english.md), [ADR-005](005-a3-glass-cards-history-sheet.md), [ADR-007](007-a3-in-the-overview.md), [ADR-008](008-a3-page-cards-read-statistics.md)
 
 ## Context
@@ -22,11 +22,11 @@ words. A translation of the config cannot reach those.
 
 ## Decision
 
-1. **The demo is the house's Overview on made-up data.**
-   `dashboard_demo.demo_config()` walks
-   `dashboard.overview(DEMO_HOUSE, DEMO_PEOPLE, model)`, so the demo
-   opens on A3 and shows 3D last in the house's order, and every later A3
-   view reaches the demo by itself. This supersedes ADR-005 decision 6 and
+1. **The demo is the house's own dashboard on made-up data.**
+   `dashboard_demo.demo_config()` walks `dashboard.live()` without the pages
+   the house page replaced (until 2026-12-23 `dashboard.overview()`), so the
+   demo opens on the house page and shows 3D last, and every later change to
+   either reaches the demo by itself. This supersedes ADR-005 decision 6 and
    ADR-007 decision 2's demo half (the retired Kodu stock views were later
    removed from code on 2026-11-23; git history is the fallback).
 2. **The cards carry both languages and take theirs from config.** Every
@@ -77,9 +77,8 @@ words. A translation of the config cannot reach those.
 - A new entity on the Overview needs a demo catalogue entry, a statistic
   it reads needs a recorder profile, and a sentence the house's templates
   write (`tekst`, `hinnang`) needs its English in `dashboard_demo_en.ATTRS`.
-- The demo's renderer imitates more of HA's sections view (row spans,
-  screen conditions, view backgrounds, window scrolling, a service call as
-  a Promise), so the hero's stretch and A3's two layouts are exercised in
-  the demo as in HA.
+- The demo's renderer imitates what the views it still draws need of HA's
+  sections view (window scrolling, a service call as a Promise); A3's row
+  spans, screen conditions and view backgrounds left it with A3's pages.
 - `khe-cards.js` grows by the English table; HA loads it whatever the
   language.

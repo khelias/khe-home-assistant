@@ -191,3 +191,9 @@ def layout(view):
         )
         for s in view["sections"]
     ]
+
+
+def linked(node):
+    """Every address the node leads to, a view's or HA's own page's."""
+    keys = ("navigation_path", "url_path", "path")
+    return {n[k] for n in walk(node) for k in keys if str(n.get(k, "")).startswith("/")}

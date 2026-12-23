@@ -17,7 +17,7 @@ import dashboard as dc
 a3 = dc
 import dashboard_demo as dd
 import dashboard_demo_en as en
-from helpers import demo_model
+from helpers import demo_model, linked
 
 # the A3 hero without its inline model, which the demo loads from model.json
 HERO = {
@@ -42,12 +42,17 @@ HEROES = [
 ]
 
 
+def view(config, path):
+    (v,) = [v for v in config["views"] if v["path"] == path]
+    return v
+
+
 def heroes(config):
     """The 3D cards without the overlay and the home margin, after checking the overlay is the
     chips card of the narrow first section drawn compact."""
     house3d = [c for c in cards(config) if c["type"] == "custom:house3d-card"]
     (overlay,) = [c["overlay"] for c in house3d if "overlay" in c]
-    narrow = config["views"][0]["sections"][0]["cards"][-1]
+    narrow = view(config, "kodu")["sections"][0]["cards"][-1]
     plain = {k: v for k, v in narrow.items() if k != "visibility"}
     assert overlay == {**plain, "part": "compact"}, overlay
     return [{k: v for k, v in c.items() if k not in ("overlay", "home_margin")} for c in house3d]
@@ -83,7 +88,9 @@ def is_id(s):
 
 
 MODEL = demo_model()
-CONFIG = dd.demo_config(MODEL)
+# with the pages the house page replaced, which the house still has; DEMO is what khe.ee shows
+CONFIG = dd.demo_config(MODEL, old=True)
+DEMO = dd.demo_config(MODEL)
 DEMO_CAMERAS = dc.camera_views(dc.House(dd.DEMO_HOUSE, dd.DEMO_PEOPLE))
 # the demo has one entity per camera, so a still comes from the camera itself
 DEMO_STILLS = {
@@ -93,7 +100,8 @@ DEMO_STILLS = {
 STATES = dd.demo_states(MODEL)["states"]
 SERIES = dd.demo_series()
 DEMO_IDS = {d["entity"] for d in MODEL["devices"]} | {MODEL["car"]["entity"]}
-CONFIG_EN = dd.demo_config_en(MODEL)
+CONFIG_EN = dd.demo_config_en(MODEL, old=True)
+DEMO_EN = dd.demo_config_en(MODEL)
 STATES_EN = dd.demo_states_en(MODEL)
 SERIES_EN = dd.demo_series_en()
 MODEL_EN = dd.demo_model_en(MODEL)
@@ -157,13 +165,38 @@ class DemoConfig(unittest.TestCase):
     def test_the_houses_views_in_its_order_a3_first_3d_last(self):
         real = [v["path"] for v in a3.overview(dd.DEMO_HOUSE, dd.DEMO_PEOPLE, MODEL)["views"]]
         demo = [v["path"] for v in CONFIG["views"]]
-        self.assertEqual(demo, real)
-        self.assertEqual((demo[0], demo[-1]), ("kodu", "maja-3d"))
-        self.assertEqual(CONFIG["views"][0]["sections"][0]["row_span"], 2)
+        self.assertEqual(demo, ["maja", *real])
+        self.assertEqual((demo[1], demo[-1]), ("kodu", "maja-3d"))
+        self.assertEqual(view(CONFIG, "kodu")["sections"][0]["row_span"], 2)
         for path in ("energia", "soojuspump", "ventilatsioon", "pergola", "valve", "kaamerad"):
             self.assertIn(path, demo)
         self.assertIn("teler", demo)
         self.assertTrue([p for p in demo if p.startswith("kaamera-")])
+
+    def test_the_demo_is_the_house_page_and_what_it_leads_to(self):
+        paths = [v["path"] for v in DEMO["views"]]
+        self.assertEqual(paths, [v["path"] for v in DEMO_EN["views"]])
+        self.assertEqual((paths[0], paths[-1]), ("maja", "maja-3d"))
+        self.assertEqual(set(paths) & set(dc.OLD_PAGES), set())
+        self.assertEqual(
+            [v for v in DEMO["views"] if v["path"] != "maja"],
+            [v for v in CONFIG["views"] if v["path"] in paths and v["path"] != "maja"],
+        )
+        # every link leads to a view of the demo, but HA's own energy page, which it says it has not
+        self.assertEqual(linked(DEMO) - {f"/lovelace/{p}" for p in paths}, {"/energy"})
+        self.assertNotIn("Vanad lehed", json.dumps(DEMO, ensure_ascii=False))
+        # and an address of a page it replaced still leads somewhere: to its place, or one of its name
+        moved = re.search(r"const MOVED = \{(.*?)\}", (ROOT / "demo/demo.js").read_text()).group(1)
+        self.assertEqual(set(re.findall(r"(\w+):", moved)) | {"energia"}, set(dc.OLD_PAGES))
+        # the page brings the model, once for all its 3D cards
+        self.assertNotIn("model", DEMO["views"][0]["cards"][0]["house"])
+
+    def test_the_baked_set_goes_to_every_3d_card(self):
+        baked = {"url": "./baked/{file}?v=1", "model": "hash"}
+        for build in (dd.demo_config, dd.demo_config_en):
+            demo = build(MODEL, baked)
+            self.assertEqual(demo["views"][0]["cards"][0]["house"]["baked"], baked)
+            self.assertEqual(demo["views"][-1]["cards"][0]["baked"], baked)
 
     def test_selects_and_numbers_hold_valid_states(self):
         for e, st in STATES.items():
@@ -243,7 +276,7 @@ class DemoEnglish(unittest.TestCase):
         visible = [(k, a, b) for k, a, b in found if k in dd.VISIBLE or k == "content"]
         self.assertTrue(visible)
         for k, a, b in visible:
-            if a == b:
+            if a == b and not is_id(a):
                 self.assertIn(a, en.SAME, k)
         for e, st in STATES.items():
             a, b = st["attributes"]["friendly_name"], STATES_EN["states"][e]["attributes"]

@@ -23,6 +23,19 @@ from .security import (
     system_cells,
 )
 
+# the Overview's pages the house page replaces; the settings, the cameras' pages, Süsteem and the 3D
+# view stay, linked from it
+OLD_PAGES = (
+    "kodu",
+    "energia",
+    "soojuspump",
+    "ventilatsioon",
+    "pergola",
+    "valve",
+    "kaamerad",
+    "teler",
+)
+
 SETTINGS = [
     ("Soojuspump", "režiim, boileri siht, teavitused", "soojuspump-seaded"),
     ("Ventilatsioon", "ajakava, ECO, kamin, eemal", "komfovent-seaded"),
@@ -357,7 +370,7 @@ def ou(h):
     }
 
 
-def settings(h):
+def settings(h, old):
     items = system(h)
     return {
         "system": items["items"],
@@ -367,12 +380,14 @@ def settings(h):
         "links": [
             {"name": n, "sub": s, "path": path(p), **({"leaves": True} if p == "kodu" else {})}
             for n, s, p in SETTINGS
+            if old or p not in OLD_PAGES
         ],
     }
 
 
-def trial(house, people, model, baked=None):
-    """One panel view holding the house page. A fresh copy every call."""
+def trial(house, people, model, baked=None, old=True):
+    """One panel view holding the house page, its settings linking the pages it replaces while `old`.
+    A fresh copy every call."""
     h = E.House(house, people)
     page = {
         "type": "custom:khe-house-page",
@@ -389,7 +404,7 @@ def trial(house, people, model, baked=None):
         "kliima": kliima(),
         "energia": energia(),
         "ou": ou(h),
-        "settings": settings(h),
+        "settings": settings(h, old),
     }
     view = {
         "title": "Maja",
@@ -401,10 +416,15 @@ def trial(house, people, model, baked=None):
     return copy.deepcopy({"title": "Maja", "views": [view]})
 
 
-def live(house, people, model, baked=None):
-    """The house's own dashboard: the house page first, then the Overview's views. Without a model
-    there is no page to show, so the Overview stands alone. A fresh copy every call."""
+def live(house, people, model, baked=None, old=True):
+    """The house's own dashboard: the house page first, then the Overview's views, with `old` off
+    only those the page does not replace. Without a model there is no page to show, so the Overview
+    stands alone. A fresh copy every call."""
     config = overview(house, people, model, baked)
-    if model is not None:
-        config["views"][:0] = trial(house, people, model, baked)["views"]
+    if model is None:
+        return config
+    page = trial(house, people, model, baked, old)["views"]
+    if not old:
+        config["views"] = [v for v in config["views"] if v["path"] not in OLD_PAGES]
+    config["views"][:0] = page
     return config

@@ -25,7 +25,7 @@ This file holds rules and pointers; the reference lives in:
   the hero with its surroundings ([ADR-009](docs/decisions/009-hero-shows-the-surroundings.md)),
   the hero beside the cards on wide screens ([ADR-010](docs/decisions/010-a3-landscape-hero-beside-the-cards.md)),
   a stepper that writes the heating shift ([ADR-011](docs/decisions/011-a3-hourly-lines-and-a-written-setpoint.md)),
-  the demo as the house's Overview, the cards in both languages
+  the demo as the house's own dashboard, the cards in both languages
   ([ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)),
   a days card's sheet over 30 days, 90 days and 12 months, which no card
   opens now ([ADR-013](docs/decisions/013-days-cards-open-a-long-range-sheet.md)),
@@ -75,14 +75,15 @@ config/            what deploy copies into HA's /config
   configuration.yaml
   packages/        one package per device or concern
   tuya_local_devices/  device definitions copied into tuya-local at HA start
-demo/              the public demo: the house's Overview on made-up data,
-                   A3 first and 3D last (ADR-012), on a simulated hass
+demo/              the public demo: the house page and what it links to on
+                   made-up data (ADR-012, ADR-023), on a simulated hass
                    (sim.js) with a simulated recorder (recorder.js); the
                    sections view and its cards in cards.js, charts.js,
                    icons.js, the page in demo.js and index.html, its UI
                    strings in both languages in strings.js, its scenarios'
                    player in scenario.js, its cameras' drawn pictures in
-                   stills/ (picked in stills.js); not deployed to HA
+                   stills/ (picked in stills.js), its house in baked light in
+                   baked/ (ADR-022); not deployed to HA
 docs/              operational notes and the README screenshot
   decisions/       ADRs: NNN-slug.md, numbered from 001
 card/              the 3D house card in TypeScript (src/) on the engine
@@ -103,6 +104,7 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    English, ADR-003), dashboard_scenarios.py (the demo's
                    scenarios),
                    house3d-media.py (puts a baked house into HA's media folder, ADR-022),
+                   house3d_set.py (a baked house's files and hash, for it and the demo build),
                    ha-ws.py (HA WebSocket commands from the CLI),
                    house3d-build.py (the demo build, and the viewer build and
                    privacy scan through the engine's CLI), house3d_cli.py
@@ -146,6 +148,8 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 - `node scripts/demo-stills.mjs` redraws the demo cameras' pictures, on a
   machine with a GPU: run it after a change to the demo house or to Foto's
   look.
+- The demo house's baked light is remade after a change to it (the demo build stops until then), from khe-house3d
+  ([notes](docs/operational-notes.md#the-house-in-baked-light-adr-022)).
 - `ruff check --fix scripts && ruff format scripts` before committing Python.
 - `python3 -I scripts/house3d-build.py --demo OUTDIR` builds the demo from the
   made-up demo house only (the committed `demo/model.json`): the built card
@@ -277,7 +281,7 @@ approval covers that task only.
   generator's output against the live config: load `ha-dashboard.py` with
   `importlib` (it needs no `websockets` until it saves), dump
   `local_config()`, compare with a WebSocket `lovelace/config` read. The
-  public demo is the same `overview()` on made-up inputs
+  public demo is the same `live()` without the old pages, on made-up inputs
   ([ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)), so a
   new entity id needs an entry in `dashboard_demo.CATALOGUE` (the dashboard
   tests name it), a statistic an A3 card reads a profile in

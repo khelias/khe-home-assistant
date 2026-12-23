@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from helpers import ENTITY_ID, HOUSE, PEOPLE, fixture_model, walk
+from helpers import ENTITY_ID, HOUSE, PEOPLE, fixture_model, linked, walk
 
 import dashboard as D
 from dashboard import entities as E
@@ -15,16 +15,7 @@ TRIAL = D.trial(HOUSE, PEOPLE, MODEL)
 PAGE = TRIAL["views"][0]["cards"][0]
 
 # the pages the trial replaces; the settings, the camera pages, Süsteem and the 3D view stay, linked
-PAGES = {
-    "kodu",
-    "energia",
-    "soojuspump",
-    "ventilatsioon",
-    "pergola",
-    "valve",
-    "kaamerad",
-    "teler",
-}
+PAGES = set(D.OLD_PAGES)
 
 # what today's pages name and the trial does not, each with why
 DROPPED = {
@@ -67,11 +58,6 @@ def attributes(node):
     return {
         (n["entity"], n["attribute"]) for n in walk(node) if n.get("attribute") and "entity" in n
     }
-
-
-def linked(node):
-    keys = ("navigation_path", "url_path", "path")
-    return {n[k] for n in walk(node) for k in keys if str(n.get(k, "")).startswith("/")}
 
 
 OLD = [v for v in OVERVIEW["views"] if v["path"] in PAGES]
@@ -138,8 +124,23 @@ class Trial(unittest.TestCase):
         self.assertEqual(len(paths), len(set(paths)))
         self.assertIn("/lovelace/kodu", linked(TRIAL))
 
+    def test_without_the_old_pages_what_the_page_leads_to_stays(self):
+        live = D.live(HOUSE, PEOPLE, MODEL, old=False)
+        self.assertEqual(
+            live["views"][1:], [v for v in OVERVIEW["views"] if v["path"] not in PAGES]
+        )
+        page = live["views"][0]["cards"][0]
+        links = PAGE["settings"]["links"]
+        self.assertEqual(page["settings"]["links"], [n for n in links if not n.get("leaves")])
+        self.assertEqual({**page, "settings": 0}, {**PAGE, "settings": 0})
+        paths = {f"/lovelace/{v['path']}" for v in live["views"]}
+        self.assertEqual(linked(live) - paths, {"/energy"})
+
     def test_without_a_model_the_overview_stands_alone(self):
-        self.assertEqual(D.live(HOUSE, PEOPLE, None), D.overview(HOUSE, PEOPLE, None))
+        for old in (True, False):
+            self.assertEqual(
+                D.live(HOUSE, PEOPLE, None, old=old), D.overview(HOUSE, PEOPLE, None)
+            )
 
     def test_a_fresh_copy_every_call(self):
         D.trial(HOUSE, PEOPLE, MODEL)["views"][0]["cards"][0]["kliima"].clear()

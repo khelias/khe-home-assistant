@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-globalThis.location = new URL('https://khe.ee/ha/?lang=en#kodu');
+globalThis.location = new URL('https://khe.ee/ha/?lang=en#maja');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const mod = f => import(new URL(`demo/${f}`, `file://${ROOT}`));
 const { lang, locale, t, STRINGS } = await mod('strings.js');
@@ -43,8 +43,8 @@ test('a chart without data says so in English', () => {
   assert.match(CHARTS['history-graph']({ entities: [{ entity: 'sensor.none' }] }, {}, new Date()), /No data/);
 });
 
-// the English build: its charts draw from series.en.json, and Teler's cards (ADR-017) carry English
-test('every English chart draws from series.en.json, and the TV card is in English', () => {
+// the English build: its charts draw from series.en.json, and the house page carries English
+test('every English chart draws from series.en.json, and the house page is in English', () => {
   const out = mkdtempSync(join(tmpdir(), 'house3d-demo-en-'));
   let dashboard, series;
   try {
@@ -59,19 +59,14 @@ test('every English chart draws from series.en.json, and the TV card is in Engli
   // no view draws a stock chart; a new one must draw from the series
   for (const c of charts) assert.doesNotMatch(CHARTS[c.type](c, series, new Date(), 400, e => e), /No data/, c.type);
 
-  const teler = dashboard.views.find(v => v.path === 'teler'), cards = [];
-  const all = o => { if (Array.isArray(o)) o.forEach(all); else if (o && typeof o === 'object') { if (String(o.type).startsWith('custom:khe-')) cards.push(o); Object.values(o).forEach(all); } };
-  all(teler);
-  assert.ok(cards.length && cards.every(c => c.language === 'en'));
-  const tv = cards.find(c => c.type === 'custom:khe-tv-card');
+  const page = dashboard.views[0].cards[0], { tv } = page.toad;
+  assert.deepEqual([page.type, page.language], ['custom:khe-house-page', 'en']);
   assert.deepEqual(tv.profiles.map(p => [p.name, p.lock, p.tap_action.confirmation.text]), [
     ['Main profile', true, 'Switch the TV to the Main profile? The PIN is entered on the TV.'],
     ['Kids', false, 'Switch the TV to the Kids profile?']
   ]);
   assert.equal(tv.buttons.power_off.confirmation.text, 'Turn off the TV?');
   assert.equal(tv.apps.at(-1).name, 'Other');
-  const days = cards.find(c => c.type === 'custom:khe-days-card');
-  assert.deepEqual(days.series[0].stack.map(x => x.name), tv.apps.map(a => a.name));
 });
 
 test('both languages have the same strings', () => {

@@ -95,18 +95,21 @@ class Scenarios(unittest.TestCase):
 
     def test_ids_views_and_order(self):
         self.assertEqual(len({s["id"] for s in self.scenarios}), len(self.scenarios))
-        paths = {v["path"] for v in dd.demo_config(self.model)["views"]}
+        # the house page's places, as cards/parts/house.js names them
+        code = (ROOT / "cards/parts/house.js").read_text(encoding="utf8")
+        places = set(re.findall(r"'(\w+)'", re.search(r"const PLACES = \[(.+?)\]", code).group(1)))
+        self.assertEqual(len(places), 5)
         for s in self.scenarios:
-            self.assertIn(s["view"], paths, s["id"])
+            self.assertIn(s["place"], places, s["id"])
+            for st in s["steps"]:
+                self.assertIn(st.get("place", s["place"]), places, f"{s['id']} {st['at']}")
             self.assertTrue(s["steps"], s["id"])
             ats = [st["at"] for st in s["steps"]]
             self.assertEqual(ats, sorted(set(ats)), f"{s['id']}: at rises")
-        # a story told in the 3D house plays on A3, where the hero shows it (ADR-012)
-        views = {v["path"]: v for v in dd.demo_config(self.model)["views"]}
+        # the car is seen with the roof on, from the street
         for s in self.scenarios:
-            if s["time"] or any("car" in st for st in s["steps"]):
-                self.assertEqual(s["view"], "kodu", s["id"])
-                self.assertIn("custom:house3d-card", json.dumps(views[s["view"]]))
+            if any("car" in st for st in s["steps"]):
+                self.assertEqual(s["place"], "maja", s["id"])
 
     def test_every_entity_and_state_is_the_demos(self):
         for s in self.scenarios:
@@ -166,7 +169,7 @@ class Scenarios(unittest.TestCase):
                 for alias in self.automations:
                     self.assertNotIn(alias, st.get("caption", ""), f"{s['id']} {st['at']}")
 
-    def test_a_3d_scenario_starts_quiet(self):
+    def test_every_scenario_starts_quiet(self):
         rooms = {r["id"] for r in self.model["rooms"] if r.get("floor") != "paving"}
         motion = {d["entity"] for d in self.model["devices"] if d["type"] == "motion" and d["room"] in rooms}
         lights = {
@@ -176,8 +179,6 @@ class Scenarios(unittest.TestCase):
         }
         self.assertTrue(motion and lights)
         for s in self.scenarios:
-            if not s["time"]:
-                continue
             for e in motion:
                 st = {**self.states[e], **s["start"].get(e, {})}
                 self.assertEqual(st["state"], "off", f"{s['id']}: {e}")

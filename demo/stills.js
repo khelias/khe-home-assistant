@@ -17,8 +17,10 @@ export function sunAltitude(date, lat, lon) {
 }
 
 // winter from November to March, as the 3D engine draws it
+export const isWinter = date => date.getMonth() >= 10 || date.getMonth() <= 2;
+
 export function stillName(entity, date, { latitude, longitude }) {
-  const m = date.getMonth(), season = m >= 10 || m <= 2 ? 'winter' : 'summer';
+  const season = isWinter(date) ? 'winter' : 'summer';
   const time = sunAltitude(date, latitude, longitude) > -3 ? 'day' : 'night';
   return `${entity.replace(/^camera\./, '')}-${season}-${time}.webp`;
 }

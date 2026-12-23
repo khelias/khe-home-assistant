@@ -430,6 +430,12 @@ After a change to the house model:
 2. `python3 scripts/house3d-media.py <set>` uploads it and writes the config file.
 3. Run `ha-dashboard.py`. The old set can then be deleted in HA's media browser.
 
+The demo's set (`demo/baked/`, about 12 MB) is the made-up house's, so it is public and committed. It is made
+the same way from khe-house3d's `tests/house3d/fixture-demo.md` straight into `demo/baked/` after a change to
+that house; until then `house3d-build.py --demo` stops with a message, since the page would show Foto.
+From April to October the demo shows Foto: it gives its cards no set then, so a scenario, whose day is in
+November, does not change the look for its length.
+
 ## HVAC integrations
 
 The Komfovent and Daikin integration quirks (Modbus client rules, register

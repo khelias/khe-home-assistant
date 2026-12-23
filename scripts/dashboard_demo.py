@@ -881,8 +881,9 @@ def _walk(o, key=None):
                     f"a templated markdown card without sample text: {o['content'][:60]!r}"
                 )
             o = {**o, "content": TEXTS[o["content"]]}
-        if o.get("type") == "custom:house3d-card":
-            # the demo's weather is fixed, so its sky stays the season's
+        if o.get("type") == "custom:house3d-card" or key == "house":
+            # the page loads the model once, for every 3D card; the demo's weather is fixed, so its
+            # sky stays the season's
             o = {k: v for k, v in o.items() if k not in ("model", "weather")}
         o = {k: v for k, v in o.items() if k != "data_generator"}
         return {k: (v if k == "perform_action" else _walk(v, k)) for k, v in o.items()}
@@ -918,18 +919,25 @@ def _real_ids(model):
     return out
 
 
-def demo_config(model):
-    """The house's Overview for the demo house, every id and private label replaced."""
-    return _walk(dc.overview(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model)))
+# where the page's camera stands for the demo house, which is longer than the house's own and has no
+# outbuilding behind it: the whole of it and its carport in the front page and in Energia, and the
+# markers on its end wall in Toad
+DEMO_VIEWS = {
+    "maja": {"frame": "rooms", "margin": 0.2},
+    "toad": {"margin": 0.14},
+    "energia": {"margin": 0.15},
+}
 
 
-def demo_trial(model):
-    """The house page (ADR-023) for the demo house, as the browser tests open it; not in the demo."""
-    config = dc.trial(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model))
-    del config["views"][0]["cards"][0]["house"]["model"]
-    out = _walk(config)
-    out["views"][0]["cards"][0]["house"]["model"] = model
-    return out
+def demo_config(model, baked=None, old=False):
+    """The house's dashboard for the demo house, every id and private label replaced: the house
+    page and what it links to (ADR-023). `baked` is the made-up house's set, as the 3D cards take
+    it; `old` adds the pages the house page replaced, which the tests read while the house has them."""
+    baked = {"baked": baked} if baked else None
+    config = _walk(dc.live(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model), baked, old=old))
+    if model is not None:
+        config["views"][0]["cards"][0]["views"] = DEMO_VIEWS
+    return config
 
 
 # A starting state per fixture device the catalogue does not cover, varied by position in the
@@ -1142,6 +1150,11 @@ def demo_recorder():
             "price": price,
             "level": ids[dc.PRICE_LEVEL],
             "fees": 0.05,
+            # the cheapest hours in a row, by the house's bands for their start (energy_price.yaml)
+            "windows": [
+                {"entity": ids[dc.WASH], "hours": 4, "from": 6, "to": 21},
+                {"entity": ids[dc.SAUNA], "hours": 2, "from": 18, "to": 20},
+            ],
         },
         # the weather entity's hourly forecast (ADR-014): the rain and outdoor profiles' next hours
         "weather": {
@@ -1229,6 +1242,13 @@ VISIBLE = (
         "below",
         # a count cell's note when none is missing
         "missing",
+        # the house page's own
+        "sub",
+        "word",
+        "running",
+        "notice",
+        "shiftName",
+        "roofName",
     ),
 )
 RAW = re.compile(r"^[a-z0-9_]*$")
@@ -1281,20 +1301,20 @@ def _walk_en(o, key=None):
     if isinstance(o, str):
         if key == "markdown":
             return en.TEXTS_EN[o] if o in en.TEXTS_EN else _en(o)
-        # a tile's state_text list names its parts by attribute or entity
-        if key == "state_text" and (RAW.match(o) or ID.match(o)):
+        # a tile's state_text list names its parts by attribute or entity, the page's label by entity
+        if ID.match(o) or (key == "state_text" and RAW.match(o)):
             return o
         if key in VISIBLE:
             return _en(o)
         # a mode's option is the select's state word
-        if key in ("state", "state_not", "option"):
+        if key in ("state", "state_not", "option", "tones"):
             return _word(o)
     return o
 
 
-def demo_config_en(model):
+def demo_config_en(model, baked=None, old=False):
     """demo_config() in English, its 3D card set to English."""
-    return _walk_en(demo_config(model))
+    return _walk_en(demo_config(model, baked, old))
 
 
 def demo_states_en(model):

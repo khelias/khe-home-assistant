@@ -23,6 +23,8 @@ against Foto's 5, on the tablet in under 1 s against 4 to 6, and turned at 60 fr
 4. **The set never leaves the house's login.** It holds the real house, so it lies in HA's media folder,
    which answers a signed-in user only, never in `www/` or a repo. HA serves media only under an
    image's name, so each file ends in `.png`. The card keeps the files in the browser (IndexedDB).
+   A made-up house's set holds nobody's home (added 2026-12-23): the demo's lies in `demo/baked/` and is read by plain
+   address (`baked: { url, model }`), which khe.ee's content security policy lets through where it stops the blobs above.
 5. **The Cycles pictures go**, with their code.
 
 By day and by night the light is one fixed sun and one fixed moon: the sun does not move with the

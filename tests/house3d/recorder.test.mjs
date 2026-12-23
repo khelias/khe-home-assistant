@@ -17,7 +17,7 @@ const py = `import json, sys; sys.path.insert(0, 'scripts'); import dashboard_de
 fx = house3d_cli.card_model(house3d_cli.FIXTURES / 'fixture-demo.md')
 ids = {k: v['id'] for k, v in d.CATALOGUE.items()}
 print(json.dumps({'spec': d.demo_recorder(), 'en': d.demo_states_en(fx)['levels'], 'et': d.demo_states(fx)['levels'],
-  'ids': {k: ids[getattr(dc, k)] for k in ('MONTH', 'TODAY', 'YESTERDAY', 'BOILER_MONTH', 'VENT_MONTH', 'RECOVERED', 'OUTDOOR', 'HUMIDITY', 'FORECAST', 'PRICE_LEVEL', 'PERGOLA_LIGHT')},
+  'ids': {k: ids[getattr(dc, k)] for k in ('MONTH', 'TODAY', 'YESTERDAY', 'BOILER_MONTH', 'VENT_MONTH', 'RECOVERED', 'OUTDOOR', 'HUMIDITY', 'FORECAST', 'PRICE_LEVEL', 'PERGOLA_LIGHT', 'WASH', 'SAUNA')},
   'stats': {k: d.STATISTICS[getattr(dc, k)] for k in ('CONSUMPTION', 'COST', 'PRICE_STAT')}}))`;
 const { spec, en, et, ids, stats } = JSON.parse(execFileSync('python3', ['-I', '-c', py], { cwd: ROOT, encoding: 'utf8' }));
 const rec = createRecorder(spec, { zoneParts, dayStart, lastMonthName });
@@ -132,6 +132,23 @@ test("the prices cover today and tomorrow, and the level reads the hour's price"
     assert.ok(et.some(([, w]) => w === level.state));
   }
   assert.equal(rec.dated(Date.parse('2026-10-24T12:00:00Z'))[ids.FORECAST].attributes.prices.length, 49);
+});
+
+test("the cheapest window starts in the house's own hours, on the next day that still has a start, and is the cheapest there", () => {
+  // before the band, inside it, and after its last start, across the October change too
+  for (const [at, day] of [['2026-11-12T02:07:00Z', 12], ['2026-11-12T14:07:00Z', 12], ['2026-11-12T20:30:00Z', 13], ['2026-10-24T20:30:00Z', 25]]) {
+    const now = Date.parse(at), s = rec.dated(now), prices = s[ids.FORECAST].attributes.prices;
+    const mean = t => { const i = prices.findIndex(x => x.s * 1000 === t); const run = prices.slice(i, i + 4); return run.length < 4 ? Infinity : (run.reduce((a, x) => a + x.t, 0) / 4) * 100; };
+    const { state, attributes } = s[ids.WASH], start = Date.parse(state), p = zoneParts(start, TZ);
+    assert.equal(p.d, day, at);
+    assert.ok(p.h >= 6 && p.h <= 21 && start >= Math.floor(now / 3600e3) * 3600e3, `${at}: ${state}`);
+    assert.equal(attributes.keskmine, Number(mean(start).toFixed(1)));
+    for (const x of prices) {
+      const q = zoneParts(x.s * 1000, TZ);
+      if (q.d === day && q.h >= 6 && q.h <= 21 && x.s * 1000 >= Math.floor(now / 3600e3) * 3600e3) assert.ok(mean(x.s * 1000) >= mean(start) - 1e-9);
+    }
+    assert.ok(attributes.vahe >= 0 && attributes.vahe < 100);
+  }
 });
 
 test("the level words of each language are the cards' own sensor words", () => {

@@ -1,9 +1,10 @@
 """The demo's scenarios: short stories a visitor plays on the demo house (demo/scenario.js).
 
-A scenario is {id, title, summary, view, time, start, steps}: the view's path (A3's, whose
-hero plays it, for a story told in the 3D house), for the 3D house the instant its sky shows (a fixed November date with the Tallinn offset, so the sun is the same
-for every visitor), the states it starts from as overrides of demo_states(), and its steps. A
-step is {at, caption?, automation?} with one action: set [entity, state], service
+A scenario is {id, title, summary, place, time, start, steps}: the house page's place it opens in
+(ADR-023), the instant the house's sky shows (a fixed November date with the Tallinn offset, so the
+sun is the same for every visitor) or None for the clock's, the states it starts from as overrides
+of demo_states(), and its steps. A step is {at, caption?, automation?, place?}, `place` moving the
+story to another place, with one action: set [entity, state], service
 [domain, service, entity or entities, data], time (an ISO instant for the 3D view's sky) or car
 "arrive". A step that carries `automation` plays what that real automation in config/packages/
 does, under its alias; tests/dashboard/test_dashboard_scenarios.py holds every such step to the
@@ -65,8 +66,8 @@ def step(t, caption=None, automation=None, **action):
     return s
 
 
-def put(t, entity, state, caption=None, automation=None):
-    return step(t, caption, automation, set=[entity, state])
+def put(t, entity, state, caption=None, automation=None, **more):
+    return step(t, caption, automation, set=[entity, state], **more)
 
 
 def call(t, domain, service, entity, data=None, caption=None, automation=None):
@@ -78,12 +79,12 @@ SCENARIOS = [
         "id": "koju",
         "title": "Koju jõudmine",
         "summary": "Auto jõuab õhtul koju ja inimene läheb majja.",
-        "view": "kodu",
+        "place": "maja",
         "time": at("18:30"),
         "start": {ALARM: {"state": "armed_away"}},
         "steps": [
             step(2, "Auto jõuab koju, värav avaneb ja sulgub auto järel.", car="arrive"),
-            put(9, CARPORT, "on", "Varjualuse liikumisandur näeb inimest."),
+            put(9, CARPORT, "on", "Varjualuse liikumisandur näeb inimest.", place="toad"),
             put(12, FRONT_DOOR, "on", "Välisuks avaneb."),
             put(13, CARPORT, "off"),
             put(14, HALL, "on", "Esikus on liikumine."),
@@ -100,14 +101,14 @@ SCENARIOS = [
                 "Elutoa lamp süttib: selle lülitab sisse inimene, mitte automaatika.",
             ),
             put(30, LIVING, "off"),
-            step(31, "Liikumisandurite rada näitab, kust inimene läbi läks."),
+            step(31, "Joon põrandal näitab, kust inimene läbi läks."),
         ],
     },
     {
         "id": "hommik",
         "title": "Hommik",
         "summary": "Inimene ärkab ja liigub magamistoast kööki.",
-        "view": "kodu",
+        "place": "toad",
         "time": at("06:45"),
         "start": {},
         "steps": [
@@ -131,14 +132,14 @@ SCENARIOS = [
             ),
             call(26, "light", "turn_off", BEDROOM_LIGHT, caption="Magamistoa lamp kustutatakse."),
             put(29, LIVING, "off"),
-            step(30, "Rada näitab hommikust teekonda magamistoast kööki."),
+            step(30, "Joon põrandal näitab teekonda magamistoast kööki."),
         ],
     },
     {
         "id": "sissetung",
         "title": "Öine sissetung",
         "summary": "Öösel, kui valve on peal, avaneb terrassi uks.",
-        "view": "kodu",
+        "place": "toad",
         "time": at("02:30"),
         "start": {ALARM: {"state": "armed_away"}},
         "steps": [
@@ -159,7 +160,7 @@ SCENARIOS = [
         "id": "tulekahju",
         "title": "Tulekahju",
         "summary": "Õhtul tunneb esiku suitsuandur suitsu.",
-        "view": "kodu",
+        "place": "toad",
         "time": at("21:00"),
         "start": {},
         "steps": [
@@ -180,7 +181,7 @@ SCENARIOS = [
         "id": "valve-sisenemine",
         "title": "Keegi tuleb, kui kõik on ära",
         "summary": "Maja on valves ja välisuks avaneb.",
-        "view": "valve",
+        "place": "toad",
         "time": None,
         "start": {
             ALARM: {"state": "armed_away"},
@@ -202,14 +203,14 @@ SCENARIOS = [
             put(11, LIVING, "on", "Liikumine jõuab köök-elutuppa."),
             put(14, ALARM, "triggered", "Koodi ei sisestatud ja valvepaneel läheb häiresse."),
             put(15, SIREN, "on", "Välissireen hakkab tööle."),
-            step(18, "Liikumise kaart näitab, kus andur enne häiret viimati käivitus."),
+            step(18, "Joon maja põrandal näitab, kust liikumine enne häiret läbi läks."),
         ],
     },
     {
         "id": "valve-uks",
         "title": "Uks jäi lahti",
         "summary": "Garaaž on valves ja terrassi uks jääb lahti.",
-        "view": "valve",
+        "place": "toad",
         "time": None,
         "start": {ALARM: {"state": "disarmed"}, GARAGE: {"state": "armed_away"}},
         "steps": [
@@ -223,13 +224,20 @@ SCENARIOS = [
         "id": "vihm",
         "title": "Vihm",
         "summary": "Pergola on lahti, kui hakkab sadama.",
-        "view": "pergola",
+        "place": "ou",
         "time": None,
         "start": {ROOF: {"state": "open"}, RAIN: {"state": "0.0"}},
         "steps": [
             step(2, "Pergola on lahti ja katuse automaatika on sees."),
             put(5, RAIN, "1.2", "Hakkab sadama, 1,2 mm tunnis."),
-            call(7, "cover", "close_cover", ROOF, caption="Katus sulgub.", automation=RAIN_CLOSES),
+            call(
+                7,
+                "cover",
+                "close_cover",
+                ROOF,
+                caption="Katus saab käsu sulguda.",
+                automation=RAIN_CLOSES,
+            ),
             step(10, "Telefoni tuleb teavitus, et sajab ja katus suleti.", RAIN_CLOSES),
             call(
                 12,
@@ -246,7 +254,7 @@ SCENARIOS = [
         "id": "loojang",
         "title": "Loojang",
         "summary": "Pool tundi enne loojangut süttivad pergola tuled õhtuse tooniga.",
-        "view": "kodu",
+        "place": "ou",
         "time": at("14:55"),
         "start": {
             TONE: {"state": DAYTIME},
@@ -285,14 +293,14 @@ SCENARIOS = [
             ),
             step(18, "Kell on 15.40.", time=at("15:40")),
             step(22, "Kell on 15.54, päike loojub.", time=at("15:54")),
-            step(26, "Kell on 16.10, taevas tumeneb ja pergola tuled paistavad.", time=at("16:10")),
+            step(26, "Kell on 16.10, läheb pimedaks ja pergola tuled paistavad.", time=at("16:10")),
         ],
     },
 ]
 
 
 def quiet(model):
-    """The start every 3D scenario shares: every motion sensor off for a while, the house's
+    """The start every scenario shares: every motion sensor off for a while, the house's
     lights off."""
     states = dd.demo_states(model)["states"]
     out = {
@@ -305,12 +313,11 @@ def quiet(model):
 
 
 def demo_scenarios(model):
-    """SCENARIOS with the quiet start merged under each 3D scenario's own."""
+    """SCENARIOS with the quiet start merged under each one's own."""
     base = quiet(model)
     out = copy.deepcopy(SCENARIOS)
     for s in out:
-        if s["time"]:
-            s["start"] = {**copy.deepcopy(base), **s["start"]}
+        s["start"] = {**copy.deepcopy(base), **s["start"]}
     return out
 
 
