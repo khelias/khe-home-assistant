@@ -90,6 +90,10 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   .who button.away{opacity:.45}
   .sheet{position:relative;box-sizing:border-box;min-height:calc(100% - var(--top));padding:12px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:40px}
   .sheet::before{content:"";align-self:center;width:38px;height:4px;border-radius:2px;background:var(--bar);margin-bottom:-26px;flex:none}
+  /* WebKit on a phone scrolls no box that lets touches through (pointer-events:none, so the house behind can be tapped) unless
+     what the finger is on scrolls too: the sheet does, by one pixel sideways (bugs.webkit.org/show_bug.cgi?id=183870) */
+  .page:not(.wide) .sheet{overflow:scroll hidden;overscroll-behavior-x:none;scrollbar-width:none}
+  .page:not(.wide) .sheet::after{content:"";position:absolute;left:0;top:0;width:calc(100% + 1px);height:1px;pointer-events:none}
   .page[data-place="maja"] .sheet{display:none}
   .slot{display:contents}
   .slot:empty{display:none}
