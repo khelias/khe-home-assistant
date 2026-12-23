@@ -50,7 +50,6 @@ const STUB = `customElements.define('house3d-card', class extends HTMLElement {
   setConfig(c) { this.config = c; } setScene(s) { (this.scenes ??= []).push(s.time); } clearScene() { (this.scenes ??= []).push(null); }
 });`;
 const stub = (page: Page) => page.route('**/house3d-card.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: STUB }));
-// a winter noon, when the house is in baked light: a software GPU draws Foto's summer too slowly to be tapped
 const WINTER = new Date('2026-12-23T10:00:00Z');
 const SIZES = [{ width: 390, height: 844 }, { width: 1480, height: 924 }];
 const places = (page: Page) => page.locator('khe-house-page nav button');
@@ -253,18 +252,26 @@ test('a baked file that is not there leaves the house in Foto', async ({ page, e
   expect(errors.splice(0).filter((e) => !/404/.test(e))).toEqual([]);
 });
 
-test('outside winter the page gets no baked set, also in a story dated in November', async ({ page }) => {
-  await stub(page);
-  await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
-  await page.goto('/index.html');
-  const config = () => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card')?.config);
-  await expect.poll(async () => !!(await config())?.model).toBe(true);
-  expect((await config()).baked).toBeUndefined();
-  await page.locator('.scene-open').click();
-  await page.locator('[data-scenario="0"]').click();
-  await expect(page.locator('.scene')).toBeVisible();
-  expect((await config()).baked).toBeUndefined();
-});
+for (const [season, day] of [['winter', '2026-12-23'], ['spring', '2026-04-15'], ['summer', '2026-07-01'], ['autumn', '2026-10-01']] as const) {
+  test(`the house stands in the light of its season, also in a story dated in November: ${season}`, async ({ page }) => {
+    const fetched: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/baked/')) fetched.push(r.url()); });
+    await page.clock.setFixedTime(new Date(`${day}T10:00:00Z`));
+    await page.goto('/index.html');
+    const c = card(page);
+    await drawn(c);
+    const look = () => c.evaluate((el: any) => ({ style: el._style, shown: el._shown }));
+    expect(await look()).toEqual({ style: 'baked', shown: season });
+    const url = await c.evaluate((el: any, name) => (el._config.baked.seasons[name] ?? el._config.baked).url, season);
+    expect(fetched.length).toBeGreaterThan(5);
+    expect(fetched.filter((n) => !n.includes(url.slice(1, url.indexOf('{file}'))))).toEqual([]);
+    await page.locator('.scene-open').dispatchEvent('click');
+    await page.locator('[data-scenario="0"]').dispatchEvent('click');
+    await expect(page.locator('.scene')).toBeVisible();
+    await still(page);
+    expect(await look()).toEqual({ style: 'baked', shown: season });
+  });
+}
 
 test('the demo cameras show their pictures, in Õu and in a camera of its own', async ({ page }) => {
   const loaded = (sel: string) => expect.poll(() => page.locator(sel).evaluateAll((els) => els.map((el) => (el as HTMLImageElement).naturalWidth)));
@@ -283,7 +290,7 @@ test("a demo camera's picture follows the clock, and a night scenario's own hour
   await expect.poll(picture).toBe('summer-day');
   // dispatched: a pointer click waits for the button to rest, frame by frame, on a software GPU
   await page.locator('[data-scenario="2"]').dispatchEvent('click');
-  await expect.poll(picture).toBe('winter-night');
+  await expect.poll(picture).toBe('summer-night');
   await page.locator('[data-scene="stop"]').dispatchEvent('click');
   await page.locator('[data-scene="restart"]').dispatchEvent('click');
   await expect.poll(picture).toBe('summer-day');
@@ -309,9 +316,9 @@ test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes
   await expect(c.locator('.sheet')).toBeHidden();
 });
 
-test('Kihid switches a layer off and the browser keeps it', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+test('Kihid switches a layer off and the browser keeps it', async ({ page, errors }) => {
   // Foto, which has every layer; dispatched, since a pointer click waits for the button to rest, frame by frame
+  await page.route('**/baked/*/geo.bin', (r) => r.fulfill({ status: 404 }));
   await page.goto('/index.html#maja-3d');
   const c = card(page);
   await drawn(c);
@@ -323,6 +330,8 @@ test('Kihid switches a layer off and the browser keeps it', async ({ page }) => 
   await expect(trees).toHaveAttribute('aria-checked', 'false');
   expect(await c.evaluate((el: any) => el._view.layers().find((l: any) => l.id === 'trees').on)).toBe(false);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('house3d-layers')!))).toMatchObject({ trees: false });
+  // the browser's own line about the missing file
+  expect(errors.splice(0).filter((e) => !/404/.test(e))).toEqual([]);
 });
 
 test('the picture for the next load lands in storage as a JPEG', async ({ page }) => {

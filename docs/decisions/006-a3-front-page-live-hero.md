@@ -1,6 +1,6 @@
 # ADR-006: A3 is the house's front page, with the 3D hero in the real style and the live sun
 
-- **Status:** Accepted (2026-11-12); decision 1 superseded by [ADR-007](007-a3-in-the-overview.md); decision 2 narrowed by [ADR-009](009-hero-shows-the-surroundings.md): the hero draws the surroundings and their credit; decision 2's style superseded by [ADR-019](019-the-hero-and-first-visit-show-foto.md) (2026-11-27): the hero is Foto at its light tier; by [ADR-022](022-the-house-in-baked-light.md) (2026-12-22) a winter hero has one fixed daylight. Since [ADR-012](012-the-demo-is-the-houses-overview.md) the public demo builds the Overview with A3, not Kodu.
+- **Status:** Accepted (2026-11-12); decision 1 superseded by [ADR-007](007-a3-in-the-overview.md); decision 2 narrowed by [ADR-009](009-hero-shows-the-surroundings.md): the hero draws the surroundings and their credit; decision 2's style superseded by [ADR-019](019-the-hero-and-first-visit-show-foto.md) (2026-11-27): the hero is Foto at its light tier; by [ADR-022](022-the-house-in-baked-light.md) (2026-12-22, for every season since 2026-12-23) a hero in baked light has one fixed daylight, and the live sun is Foto's. Since [ADR-012](012-the-demo-is-the-houses-overview.md) the public demo builds the Overview with A3, not Kodu.
 - **Related:** [ADR-001](001-own-3d-engine.md), [ADR-005](005-a3-glass-cards-history-sheet.md)
 
 ## Context

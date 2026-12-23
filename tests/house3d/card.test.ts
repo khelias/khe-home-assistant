@@ -6,12 +6,13 @@
 // The v1 card tests (tests/house3d/engine-card.test.mjs, 46) are all here, by the same names, with
 // the viewer's getters now methods. One is narrower: "a finger on the house is the house's" also
 // read the v1 engine's canvas CSS; the engine's touch-action is khe-house3d's to test.
-import { isLit, seasonOn, seasonWindow, sunAt } from '@khelias/house3d/runtime';
+import { isLit, seasonOn, seasonWindow as engineWindow, sunAt } from '@khelias/house3d/runtime';
+import { seasonName, seasonWindow, type SeasonName } from '../../card/src/season.js';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { NotGiven, bakedFiles, bakedSet, bakedSource, mediaId, sameSet, type Store } from '../../card/src/baked.js';
+import { NotGiven, askBaked, bakedFiles, bakedSets, bakedSource, mediaDirs, mediaId, sameSets, setStore, type Store } from '../../card/src/baked.js';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
-import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, lookOf, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
+import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, bakedSeason, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
 import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight } from '../../card/src/layout.js';
 import { importRetry } from '../../card/src/load.js';
 import { cameraRing, cameraStillUrl, houseCentre, motionGlow, roomChips, showsLive, toMarker } from '../../card/src/markers.js';
@@ -344,6 +345,17 @@ describe('layers, style and season', () => {
     expect(heroMount(true, 'photo', { winter: false }, { winter: true }).layers['winter']).toBe(false);
   });
 
+  test('winter\'s months and window are the engine\'s, and the other three share its gap', () => {
+    for (let d = 0; d < 730; d++) {
+      const at = new Date(2026, 0, 1 + d, 12), winter = seasonName(at) === 'winter';
+      expect(winter).toBe(seasonOn(at));
+      if (winter) expect(seasonWindow(at)).toBe(engineWindow(at));
+    }
+    const firsts = [[3, 31], [4, 1], [5, 31], [6, 1], [8, 31], [9, 1], [10, 31], [11, 1]].map(([m, d]) => seasonName(new Date(2027, m! - 1, d!, 12)));
+    expect(firsts).toEqual(['winter', 'spring', 'spring', 'summer', 'summer', 'autumn', 'autumn', 'winter']);
+    expect([seasonWindow(new Date(2027, 4, 31)), seasonWindow(new Date(2027, 5, 1)), seasonWindow(new Date(2028, 5, 1))]).toEqual(['spring-2027', 'summer-2027', 'summer-2028']);
+  });
+
   test('a winter switch holds for its season window only, the other switches as they were', () => {
     const d = (y: number, m: number, day: number) => seasonWindow(new Date(y, m - 1, day, 12));
     const stored = storeLayer({ trees: false }, 'winter', false, d(2026, 11, 5));
@@ -357,6 +369,7 @@ describe('layers, style and season', () => {
     // a layer the baked house has not got, switched on, holds for its season too; switched off it stays
     const summer = storeLayer({ future: true }, 'surroundings', true, d(2026, 6, 5));
     expect(resolveLayers(summer, d(2026, 7, 5))).toEqual({ surroundings: true });
+    expect(resolveLayers(summer, d(2026, 9, 1))).toEqual({});
     expect(resolveLayers(summer, d(2026, 11, 5))).toEqual({});
     expect(resolveLayers(storeLayer({}, 'surroundings', false, d(2026, 6, 5)), d(2026, 11, 5))).toEqual({ surroundings: false });
   });
@@ -364,8 +377,8 @@ describe('layers, style and season', () => {
   test('the minute check turns winter on from 31 October to 1 November, unless a switch holds it', () => {
     storage();
     const calls: unknown[] = [];
-    const el = bare({ _heroLayers: {}, _isHero: false, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]) } });
-    el._season = seasonOn(new Date(2026, 9, 31, 23, 59));
+    const el = bare({ _heroLayers: {}, _isHero: false, _shown: null, _lost: {}, _config: { model }, _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]) } });
+    el._season = seasonName(new Date(2026, 9, 31, 23, 59));
     el._window = seasonWindow(new Date(2026, 9, 31, 23, 59));
     el._checkSeason(new Date(2026, 9, 31, 23, 59));
     expect(calls).toEqual([]);
@@ -375,7 +388,7 @@ describe('layers, style and season', () => {
     expect(calls).toHaveLength(1);
     // a switch flipped in the new window holds
     calls.length = 0;
-    el._season = false;
+    el._season = 'autumn';
     el._writeLayers(storeLayer({}, 'winter', false, seasonWindow(new Date(2026, 10, 1, 0, 1))));
     el._checkSeason(new Date(2026, 10, 1, 0, 2));
     expect(calls).toEqual([]);
@@ -383,9 +396,9 @@ describe('layers, style and season', () => {
 
   test('the time sliders\' day sets the winter layer, Praegu brings today\'s back, a switch holds', () => {
     storage();
-    const calls: unknown[] = [], today = seasonOn(new Date());
+    const calls: unknown[] = [], today = seasonName(new Date()) === 'winter';
     const otherSeason = new Date(new Date().getFullYear(), today ? 6 : 0, 15, 12);
-    const el = bare({ _heroLayers: {}, _isHero: false, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _season: today, _window: seasonWindow(new Date()), _syncTime() {},
+    const el = bare({ _heroLayers: {}, _isHero: false, _shown: null, _lost: {}, _config: { model }, _season: seasonName(new Date()), _window: seasonWindow(new Date()), _syncTime() {},
       _view: { setLayer: (id: string, on: boolean) => calls.push([id, on]), setTime() {} } });
     // the in-memory copy behind localStorage keeps an earlier test's switch
     el._writeLayers({});
@@ -399,7 +412,7 @@ describe('layers, style and season', () => {
     el._setTime(otherSeason);
     expect(calls).toEqual([]);
     // a kept January slider over 31 March to 1 April: today's window ends and its switch with it
-    Object.assign(el, { _time: new Date(2026, 0, 15, 12), _season: true, _window: seasonWindow(new Date(2026, 2, 31, 12)) });
+    Object.assign(el, { _time: new Date(2026, 0, 15, 12), _season: 'winter', _window: seasonWindow(new Date(2026, 2, 31, 12)) });
     el._writeLayers(storeLayer({}, 'winter', false, el._window));
     el._checkSeason(new Date(2026, 2, 31, 23, 59));
     expect(calls).toEqual([]);
@@ -409,8 +422,8 @@ describe('layers, style and season', () => {
 
   test('the hero mounts with the season\'s default and no snowfall, keeping its switch to itself', () => {
     const now = new Date(2026, 11, 15, 12);
-    const el = bare({ _heroLayers: {}, _isHero: true, _style: 'photo', _config: { model }, _mod: { seasonOn, seasonWindow }, _view: { setLayer() {} }, _renderLayers() {} });
-    const start = heroMount(true, 'photo', resolveLayers(el._readLayers(), seasonWindow(now)), { winter: seasonOn(now) });
+    const el = bare({ _heroLayers: {}, _isHero: true, _shown: null, _lost: {}, _season: 'winter', _window: seasonWindow(now), _config: { model }, _view: { setLayer() {} }, _renderLayers() {} });
+    const start = heroMount(true, 'photo', resolveLayers(el._readLayers(), seasonWindow(now)), { winter: seasonName(now) === 'winter' });
     expect(start).toEqual({ style: 'photo', quality: 'low', layers: { future: false, winter: true }, snowfall: false });
     el._switchLayer('winter', false);
     expect(resolveLayers(el._heroLayers, seasonWindow(new Date()))).toEqual({ winter: false });
@@ -535,6 +548,19 @@ describe('weather and the overlay card', () => {
     expect(el._overlay).toBeNull();
   });
 });
+
+// as much of IndexedDB as the store uses; a range is its two ends
+function database(keys: string[]): Map<string, unknown> {
+  const kept = new Map<string, unknown>(keys.map((k) => [k, 1]));
+  const answer = <T>(result: T) => { const q: any = { result }; queueMicrotask(() => { q.onupgradeneeded?.(); q.onsuccess(); }); return q; };
+  const files = {
+    getAllKeys: () => answer([...kept.keys()]), get: (k: string) => answer(kept.get(k)), put: (v: unknown, k: string) => answer(void kept.set(k, v)),
+    delete: (k: string | [string, string]) => { for (const x of [...kept.keys()]) if (typeof k === 'string' ? x === k : x >= k[0] && x <= k[1]) kept.delete(x); return answer(undefined); },
+  };
+  vi.stubGlobal('indexedDB', { open: () => answer({ createObjectStore() {}, transaction: () => ({ objectStore: () => files }) }) });
+  vi.stubGlobal('IDBKeyRange', { bound: (a: string, b: string) => [a, b] });
+  return kept;
+}
 
 /** An Image and a canvas that re-encode like a browser's, saying what they were asked for. */
 function fakeCanvas() {
@@ -667,31 +693,50 @@ describe('the loading picture', () => {
   });
 });
 
-const SET = { dir: 'house3d/a1b2', model: 'hash' };
+const SET = { dir: 'house3d/a1b2', model: 'hash' }, SUMMER = { dir: 'house3d/c3d4', model: 'hash' }, BOTH = { ...SET, seasons: { summer: SUMMER } };
 const OPEN = { url: './baked/{file}?v=1', model: 'hash' };
 
 describe('the house in baked light', () => {
-  test('it shows in winter with a set, and Foto for whatever the set does not hold', () => {
-    const look = (over: { baked?: boolean; switches?: Record<string, boolean>; winter?: boolean } = {}) => lookOf({ baked: true, switches: {}, winter: true, ...over });
-    expect(look()).toBe('baked');
-    expect(look({ baked: false })).toBe('photo');
-    expect(look({ winter: false })).toBe('photo');
-    expect(look({ switches: { winter: false } })).toBe('photo');
-    expect(look({ winter: false, switches: { winter: true } })).toBe('baked');
-    expect(look({ switches: { future: true } })).toBe('photo');
-    expect(look({ switches: { surroundings: true } })).toBe('photo');
-    expect(look({ switches: { surroundings: false, future: false, trees: false } })).toBe('baked');
+  test('each season shows its own set, Talv winter\'s, and Foto whatever no set holds', () => {
+    const look = (season: SeasonName, switches: Record<string, boolean> = {}, sets: SeasonName[] = ['winter', 'spring', 'summer', 'autumn']) => bakedSeason({ has: (s) => sets.includes(s), switches, season });
+    for (const s of ['winter', 'spring', 'summer', 'autumn'] as const) {
+      expect(look(s)).toBe(s);
+      expect(look(s, { winter: true })).toBe('winter');
+      expect(look(s, { future: true })).toBeNull();
+      expect(look(s, { surroundings: true })).toBeNull();
+      expect(look(s, { surroundings: false, future: false, trees: false })).toBe(s);
+      expect(look(s, {}, [])).toBeNull();
+    }
+    expect(look('winter', { winter: false })).toBeNull();
+    expect(look('summer', { winter: false })).toBe('summer');
+    // winter's set alone, as before the others
+    expect([look('winter', {}, ['winter']), look('summer', {}, ['winter']), look('summer', { winter: true }, ['winter'])]).toEqual(['winter', null, 'winter']);
   });
 
-  test('config.baked is a set only with its folder or its address, and its model', () => {
-    expect(bakedSet({ baked: SET })).toEqual(SET);
-    expect(bakedSet({ baked: OPEN })).toEqual(OPEN);
-    for (const baked of [{ url: OPEN.url }, { url: './baked/', model: 'h' }, { url: 1, model: 'h' }]) expect(bakedSet({ baked } as never)).toBeNull();
-    // the same address of another model is another set, and so is another address
-    expect(sameSet(OPEN, { ...OPEN })).toBe(true);
-    expect([sameSet(OPEN, { ...OPEN, model: 'x' }), sameSet(OPEN, { ...OPEN, url: './b/{file}' }), sameSet(OPEN, SET), sameSet(OPEN, null)]).toEqual([false, false, false, false]);
-    for (const baked of [undefined, {}, { dir: 'x' }, { dir: '', model: 'h' }, { dir: 1, model: 'h' }]) expect(bakedSet({ baked } as never)).toBeNull();
-    expect(bakedSet(undefined)).toBeNull();
+  test('config.baked is winter\'s set, seasons the others\', each only with its folder or its address, and its model', () => {
+    const other = { dir: 'house3d/c3d4', model: 'hash' };
+    expect(bakedSets({ baked: SET })).toEqual({ winter: SET });
+    expect(bakedSets({ baked: OPEN })).toEqual({ winter: OPEN });
+    expect(bakedSets({ baked: { ...SET, seasons: { summer: other, spring: OPEN, autumn: { dir: 'x' }, monsoon: other } } })).toEqual({ winter: SET, summer: other, spring: OPEN });
+    expect(bakedSets({ baked: { seasons: { summer: other } } })).toEqual({ summer: other });
+    for (const baked of [undefined, {}, { dir: 'x' }, { dir: '', model: 'h' }, { dir: 1, model: 'h' }, { url: OPEN.url }, { url: './baked/', model: 'h' }, { url: 1, model: 'h' }]) expect(bakedSets({ baked })).toEqual({});
+    expect(bakedSets(undefined)).toEqual({});
+    expect(mediaDirs(bakedSets({ baked: { ...SET, seasons: { summer: other, spring: OPEN } } }))).toEqual([SET.dir, other.dir]);
+    // the same address of another model is another set, and so are another address and another season's
+    const one = { winter: OPEN };
+    expect(sameSets(one, { winter: { ...OPEN } })).toBe(true);
+    for (const b of [{ winter: { ...OPEN, model: 'x' } }, { winter: { ...OPEN, url: './b/{file}' } }, { winter: SET }, {}, { winter: OPEN, summer: SET }, { summer: OPEN }]) expect(sameSets(one, b)).toBe(false);
+  });
+
+  test('the store keeps every set the config names, drops the others\' files, and forgets one alone', async () => {
+    const kept = database(['house3d/a1b2/geo.json', 'house3d/c3d4/geo.json', 'house3d/old/geo.json']);
+    const store = (await setStore(['house3d/a1b2', 'house3d/c3d4']))!;
+    expect([...kept.keys()]).toEqual(['house3d/a1b2/geo.json', 'house3d/c3d4/geo.json']);
+    await store.put('house3d/c3d4/geo.bin', new Blob());
+    await store.drop('house3d/c3d4');
+    expect([...kept.keys()]).toEqual(['house3d/a1b2/geo.json']);
+    expect(await store.get('house3d/c3d4/geo.bin')).toBeNull();
+    expect(await setStore([])).toBeNull();
   });
 
   // HA's side: resolve_media signs an address, fetch answers it
@@ -700,7 +745,7 @@ describe('the house in baked light', () => {
     const hass: any = { states: {}, callWS: async (m: { media_content_id: string }) => ({ url: `/media/${m.media_content_id.split('/').pop()}?authSig=${asked.length}` }) };
     vi.stubGlobal('fetch', async (url: string) => { asked.push(url); return new Response(JSON.stringify({ model: over.model ?? 'hash' }), { status: over.status ?? 200 }); });
     const files = new Map<string, Blob>();
-    const store: Store = { get: async (k) => files.get(k) ?? null, put: async (k, f) => void files.set(k, f), clear: async () => files.clear() };
+    const store: Store = { get: async (k) => files.get(k) ?? null, put: async (k, f) => void files.set(k, f), drop: async (dir) => { for (const k of files.keys()) if (k.startsWith(`${dir}/`)) files.delete(k); } };
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     return { asked, hass, files, store };
   }
@@ -775,14 +820,15 @@ describe('the house in baked light', () => {
 
   test('an open set is read at its own address, without HA and without a store', async () => {
     const { asked } = served(), hass = { callWS: () => { throw new Error('HA was asked'); } };
-    const source = bakedFiles(OPEN, () => hass as never);
+    const source = bakedFiles(OPEN, () => hass as never, Promise.resolve(null));
     expect(await source('geo.json')).toBe('./baked/geo.json?v=1');
     expect(await source('house-day.ktx2')).toBe('./baked/house-day.ktx2?v=1');
     // the engine fetches each address itself; only another try asks first whether the set is there
     expect(asked).toEqual([]);
-    expect(await bakedFiles(OPEN, () => undefined, true)('geo.json')).toBe('./baked/geo.json?v=1');
+    await askBaked(OPEN, () => undefined);
+    expect(asked).toEqual(['./baked/geo.json?v=1']);
     served({ status: 404 });
-    await expect(bakedFiles(OPEN, () => undefined, true)('geo.json')).rejects.toThrow('not there');
+    await expect(askBaked(OPEN, () => undefined)).rejects.toThrow('not there');
   });
 
   test('a set of another model and a file HA does not give are refused', async () => {
@@ -793,59 +839,121 @@ describe('the house in baked light', () => {
     await expect(bakedSource(SET, () => gone.hass, Promise.resolve(null))('geo.bin')).rejects.toThrow(NotGiven);
   });
 
-  test('Kihid keeps the rows of what the baked look has not got, and switching one takes Foto', () => {
-    storage();
+  test('Kihid keeps the rows of what the baked look has not got: switching one takes Foto, Talv winter\'s house', () => {
     let remounts = 0;
-    const el = bare({ _heroLayers: {}, _isHero: true, _bakedLost: 0, _config: { model: { ...model, surroundings: {} }, baked: SET }, _style: 'baked', _season: true, _window: seasonWindow(new Date()),
-      _mod: { seasonOn, seasonWindow }, _view: { layers: () => [{ id: 'trees', on: true }], setLayer() {} }, _renderLayers() {}, _remount() { remounts++; el._style = el._look(); } });
-    expect(el._layers()).toEqual([{ id: 'trees', on: true }, { id: 'surroundings', on: false }, { id: 'future', on: false }, { id: 'winter', on: true }]);
-    el._switchLayer('trees', false);
-    expect(remounts).toBe(0);
-    for (const id of ['surroundings', 'future']) {
-      el._switchLayer(id, true);
-      expect(el._style).toBe('photo');
-      el._switchLayer(id, false);
-      expect(el._style).toBe('baked');
+    const card = (season: SeasonName) => {
+      storage();
+      remounts = 0;
+      const el = bare({ _heroLayers: {}, _isHero: true, _lost: {}, _config: { model: { ...model, surroundings: {} }, baked: BOTH }, _style: 'baked', _shown: season, _season: season, _window: seasonWindow(new Date()),
+        _view: { layers: () => [{ id: 'trees', on: true }], setLayer() {} }, _renderLayers() {}, _remount() { remounts++; el._shown = el._look(); } });
+      return el;
+    };
+    for (const season of ['winter', 'summer'] as const) {
+      const el = card(season), talv = season === 'winter';
+      expect(el._layers()).toEqual([{ id: 'trees', on: true }, { id: 'surroundings', on: false }, { id: 'future', on: false }, { id: 'winter', on: talv }]);
+      el._switchLayer('trees', false);
+      expect(remounts).toBe(0);
+      for (const id of ['surroundings', 'future']) {
+        el._switchLayer(id, true);
+        expect(el._shown).toBeNull();
+        el._switchLayer(id, false);
+        expect(el._shown).toBe(season);
+      }
+      // winter's house in summer, its own Foto in winter
+      el._switchLayer('winter', !talv);
+      expect(el._shown).toBe(talv ? null : 'winter');
+      expect(el._layers().at(-1)).toEqual({ id: 'winter', on: !talv });
+      el._switchLayer('winter', talv);
+      expect(el._shown).toBe(season);
+      expect(remounts).toBe(6);
     }
-    el._switchLayer('winter', false);
-    expect(el._style).toBe('photo');
-    el._switchLayer('winter', true);
-    expect(el._style).toBe('baked');
-    expect(remounts).toBe(6);
   });
 
-  test('a summer day on the slider takes Foto once it is let go, not under the finger', () => {
+  test('a day of another season on the slider takes its house once it is let go, not under the finger', () => {
     storage();
     let remounts = 0;
     const winter = new Date(2026, 11, 15, 12), summer = new Date(2026, 6, 15, 12);
-    const el = bare({ _heroLayers: {}, _isHero: true, _bakedLost: 0, _config: { model, baked: SET }, _style: 'baked', _season: true, _window: seasonWindow(winter), _time: summer,
-      _mod: { seasonOn, seasonWindow }, _view: { setLayer() {} }, _remount() { remounts++; } });
-    el._sliding = true;
-    el._checkSeason(winter);
-    expect([remounts, el._season]).toEqual([0, true]);
-    el._sliding = false;
-    el._checkSeason(winter);
-    expect([remounts, el._season]).toEqual([1, false]);
+    for (const [baked, shown] of [[SET, null], [BOTH, 'summer']] as const) {
+      remounts = 0;
+      const el = bare({ _heroLayers: {}, _isHero: true, _lost: {}, _config: { model, baked }, _shown: 'winter', _season: 'winter', _window: seasonWindow(winter), _time: summer,
+        _view: { setLayer() {} }, _remount() { remounts++; } });
+      el._sliding = true;
+      el._checkSeason(winter);
+      expect([remounts, el._season]).toEqual([0, 'winter']);
+      el._sliding = false;
+      el._checkSeason(winter);
+      expect([remounts, el._season, el._look()]).toEqual([1, 'summer', shown]);
+    }
+  });
+
+  test('an open tablet takes the next house on 1 June and 1 September, and drops the last season\'s switch', () => {
+    storage();
+    const shown: unknown[] = [], baked = { ...SET, seasons: { spring: { dir: 's', model: 'hash' }, summer: SUMMER, autumn: { dir: 'a', model: 'hash' } } }, may = new Date(2027, 4, 31, 23, 59);
+    const el = bare({ _heroLayers: {}, _isHero: true, _lost: {}, _config: { model, baked }, _time: null, _shown: 'spring', _season: 'spring', _window: seasonWindow(may), _view: { setLayer() {} }, _remount() { shown.push(el._shown = el._look()); } });
+    el._checkSeason(may);
+    expect(shown).toEqual([]);
+    el._checkSeason(new Date(2027, 5, 1, 0, 0));
+    el._checkSeason(new Date(2027, 5, 1, 0, 1));
+    expect(shown).toEqual(['summer']);
+    // Tulevik left on in summer is Foto until autumn
+    el._writeLayers(storeLayer({}, 'future', true, 'summer-2027'));
+    el._shown = null;
+    el._checkSeason(new Date(2027, 7, 31, 23, 59));
+    expect(shown).toEqual(['summer']);
+    el._checkSeason(new Date(2027, 8, 1, 0, 0));
+    expect(shown).toEqual(['summer', 'autumn']);
+  });
+
+  test('a story\'s day moves the clock and not the season; the visitor\'s own moves both', () => {
+    storage();
+    let remounts = 0;
+    const now = new Date(), other = new Date(now.getFullYear(), seasonName(now) === 'summer' ? 0 : 6, 15, 12), times: unknown[] = [];
+    const el = bare({ _heroLayers: {}, _isHero: true, _lost: {}, _config: { model }, _time: null, _sceneTime: undefined, _shown: null, _season: seasonName(now), _window: seasonWindow(now),
+      _view: { setLayer() { remounts++; }, setTime: (t: unknown) => times.push(t) }, _syncTime() {} });
+    el.setScene({ time: other });
+    expect([times, el._season, remounts]).toEqual([[other], seasonName(now), 0]);
+    el.clearScene();
+    expect([times.length, el._season, remounts]).toEqual([2, seasonName(now), 0]);
+    el._setTime(other);
+    expect([el._season, remounts]).toEqual([seasonName(other), 1]);
+  });
+
+  test('a changed seasons starts the card again, the same one does not', () => {
+    let unmounts = 0;
+    const el = bare({ _lost: { summer: 1 }, _retried: new Set(['summer']), _states: new Map(), style: { setProperty() {}, removeProperty() {} }, toggleAttribute() {}, _unmount() { unmounts++; }, _render() {}, _queueStretch() {}, _fit() {} });
+    const conf = (baked: unknown) => el.setConfig({ type: 'custom:house3d-card', model, baked });
+    conf(SET);
+    conf({ ...SET });
+    expect(unmounts).toBe(0);
+    conf(BOTH);
+    expect([unmounts, el._lost, el._retried.size]).toEqual([1, {}, 0]);
+    conf({ ...SET, seasons: { summer: { ...SUMMER } } });
+    expect(unmounts).toBe(1);
   });
 
   test('a set that failed is tried again an hour later, and Foto stays until it answers', async () => {
     storage();
     const gone = served({ status: 404 });
     let remounts = 0;
-    const el = bare({ _heroLayers: {}, _isHero: true, _config: { model, baked: SET }, _style: 'photo', _season: true, _window: '', _sheet: null, _hass: gone.hass, _view: { mode: () => 'roof' }, _checkSeason() {}, _remount() { remounts++; } });
-    el._bakedLost = Date.now() - 1800e3;
+    const el = bare({ _heroLayers: {}, _isHero: true, _retried: new Set(), _config: { model, baked: SET }, _shown: null, _season: 'winter', _window: '', _sheet: null, _hass: gone.hass, _view: { mode: () => 'roof' }, _checkSeason() {}, _remount() { remounts++; } });
+    el._lost = { winter: Date.now() - 1800e3 };
     el._everyMinute();
     expect(gone.asked).toHaveLength(0);
-    el._bakedLost = Date.now() - 3601e3;
+    el._lost = { winter: Date.now() - 3601e3 };
     el._everyMinute();
     await settle();
     expect(gone.asked).toHaveLength(1);
     expect(remounts).toBe(0);
-    expect(el._bakedLost).toBeGreaterThan(Date.now() - 60e3);
+    expect(el._lost.winter).toBeGreaterThan(Date.now() - 60e3);
     el._hass = served().hass;
-    el._bakedLost = Date.now() - 3601e3;
+    el._lost = { winter: Date.now() - 3601e3 };
     el._everyMinute();
-    await vi.waitFor(() => expect([remounts, el._bakedLost]).toEqual([1, 0]));
+    await vi.waitFor(() => expect([remounts, el._lost]).toEqual([1, {}]));
+    // another season's loss is not this one's
+    el._shown = 'winter';
+    el._lost = { summer: Date.now() - 3601e3 };
+    el._everyMinute();
+    expect(el._lost.summer).toBeLessThan(Date.now() - 3600e3);
   });
 
   test('an open door\'s glow and the pergola light keep the poster waiting; a lamp and a closed door do not', () => {
@@ -951,17 +1059,16 @@ describe('what changed with the engine', () => {
   });
 
   // a card at the start of a mount, with an engine whose createViewer the test resolves
-  function mounting(viewer: Record<string, unknown>, coarse = false, config: Record<string, unknown> = {}) {
+  function mounting(viewer: Record<string, unknown>, coarse = false, config: Record<string, unknown> = {}, day = new Date(new Date().getFullYear(), 0, 15, 12)) {
     let resolve!: () => void, reject!: () => void, options: any;
     const classes = new Set<string>(), disposed: boolean[] = [], unveiled: boolean[] = [];
     const element = () => ({ classList: { add: (c: string) => classes.add(c), toggle: (c: string, on: boolean) => on && classes.add(c), remove() {} }, addEventListener() {}, innerHTML: '', clientWidth: 900 });
     const view = { failed: false, layers: () => [], setLayer() {}, setTime() {}, setSun() {}, setSky() {}, dispose: () => disposed.push(true), ...viewer };
     let starts = 0;
-    const mod = { seasonOn, seasonWindow, sunAt, isLit, icon: () => '', createViewer: (_el: unknown, _model: unknown, o: unknown) => { options = o; starts++; return new Promise((r, no) => { resolve = () => r(view); reject = () => no(new Error('404')); }); } };
-    // a winter day, whenever the tests run
-    mod.seasonOn = () => true;
+    const mod = { sunAt, isLit, icon: () => '', createViewer: (_el: unknown, _model: unknown, o: unknown) => { options = o; starts++; return new Promise((r, no) => { resolve = () => r(view); reject = () => no(new Error('404')); }); } };
     const token = {};
-    const el = bare({ _config: { model, ...config }, _bakedLost: 0, _isHero: false, _style: 'photo', _time: null, _sceneTime: undefined, _keep: null, _car: null, _t: TEXT.et, _heroLayers: {}, _states: new Map(),
+    // a winter day, whenever the tests run, unless the test names another
+    const el = bare({ _config: { model, ...config }, _lost: {}, _retried: new Set(), _isHero: false, _style: 'photo', _shown: null, _time: day, _sceneTime: undefined, _keep: null, _car: null, _t: TEXT.et, _heroLayers: {}, _states: new Map(),
       _token: token, _hass: undefined, shadowRoot: { querySelector: element, querySelectorAll: () => [] }, _unveil: () => unveiled.push(true) });
     Object.defineProperty(el, 'isConnected', { value: true, configurable: true });
     storage();
@@ -1002,25 +1109,54 @@ describe('what changed with the engine', () => {
     m.resolve();
     await m.done;
     expect(m.el._style).toBe('photo');
-    expect(m.el._bakedLost).toBeGreaterThan(0);
+    expect([m.el._shown, Object.keys(m.el._lost)]).toEqual([null, ['winter']]);
     clearInterval(m.el._seasonTimer);
+  });
+
+  test('another season\'s set takes the camera over, and its failing leaves the others and their files', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // folders no other test names: the page keeps one store for each list of them
+    const baked = { ...SET, dir: 'house3d/w1', seasons: { summer: { ...SUMMER, dir: 'house3d/s1' } } }, kept = database(['house3d/w1/geo.json', 'house3d/s1/geo.json']);
+    const view = { position: [1, 2, 3], target: [0, 0, 0] };
+    const m = mounting({ mode: () => 'open', view: () => view }, false, { baked });
+    m.resolve();
+    await m.done;
+    clearInterval(m.el._seasonTimer);
+    expect([m.el._shown, m.options().season]).toEqual(['winter', 'winter']);
+    m.el._render = () => {};
+    m.el._time = new Date(new Date().getFullYear(), 6, 15, 12);
+    m.el._checkSeason();
+    expect(m.disposed).toEqual([true]);
+    const next = m.again();
+    expect(m.options()).toMatchObject({ theme: 'baked', season: 'summer', mode: 'open', view });
+    m.reject();
+    await settle();
+    // Foto has another lens, so its own home view
+    expect(m.options()).toMatchObject({ theme: 'photo', season: 'summer', mode: 'open' });
+    expect(m.options()).not.toHaveProperty('view');
+    m.resolve();
+    await next;
+    clearInterval(m.el._seasonTimer);
+    expect([m.el._shown, Object.keys(m.el._lost), m.el._has('winter')]).toEqual([null, ['summer'], true]);
+    await vi.waitFor(() => expect([...kept.keys()]).toEqual(['house3d/w1/geo.json']));
   });
 
   test('a set that fails after its second try is left alone', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const m = mounting({}, false, { baked: SET });
-    m.el._bakedRetried = true;
+    m.el._retried.add('winter');
     m.reject();
     await settle();
     m.resolve();
     await m.done;
-    expect(m.el._bakedLost).toBe(Infinity);
+    expect(m.el._lost).toEqual({ winter: Infinity });
     clearInterval(m.el._seasonTimer);
   });
 
   test('Tulevik switched on beside the baked house brings no neighbours along', async () => {
-    for (const [config, off] of [[{ baked: SET }, true], [{}, false]] as const) {
-      const m = mounting({}, false, config);
+    const july = new Date(new Date().getFullYear(), 6, 15, 12);
+    for (const [config, off, day] of [[{ baked: SET }, true], [{}, false], [{ baked: BOTH }, true, july], [{ baked: SET }, false, july]] as const) {
+      const m = mounting({}, false, config, day);
       m.resolve();
       await m.done;
       clearInterval(m.el._seasonTimer);

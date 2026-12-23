@@ -2,9 +2,11 @@
 // model (khe-house3d scripts/house3d-bake-light.sh), in HA's media folder, which answers a signed-in
 // user only, and only for an image's name: every file ends in .png whatever it holds
 // (scripts/house3d-media.py). config.baked, written by ha-dashboard.py while the set matches the
-// model, names its folder and the model's hash. A made-up house's set may lie in the open instead: the
-// demo's config.baked gives its files' address (scripts/house3d-build.py).
-import type { CardConfig, Hass } from './types.js';
+// model, names winter's folder and the model's hash, and its `seasons` the other seasons' sets. A made-up
+// house's sets may lie in the open instead: the demo's config.baked gives their files' addresses
+// (scripts/house3d-build.py).
+import { SEASONS, type SeasonName } from './season.js';
+import type { BakedEntry, CardConfig, Hass } from './types.js';
 
 export interface MediaSet {
   /** The set's folder under HA's media, one per set, so a new set never mixes with an old one. */
@@ -19,14 +21,26 @@ export interface OpenSet {
 }
 export type BakedSet = MediaSet | OpenSet;
 
-/** config.baked, or null when it is not a set. */
-export function bakedSet(c: Pick<CardConfig, 'baked'> | undefined): BakedSet | null {
-  const { dir, url, model } = c?.baked ?? {};
+export type BakedSets = Partial<Record<SeasonName, BakedSet>>;
+
+function setOf(entry: BakedEntry | undefined): BakedSet | null {
+  const { dir, url, model } = entry ?? {};
   if (typeof model !== 'string' || !model) return null;
   if (typeof dir === 'string' && dir) return { dir, model };
   return typeof url === 'string' && url.includes('{file}') ? { url, model } : null;
 }
-export const sameSet = (a: BakedSet | null, b: BakedSet | null): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** config.baked by season, without what is no set. */
+export function bakedSets(c: Pick<CardConfig, 'baked'> | undefined): BakedSets {
+  const { seasons, ...winter } = c?.baked ?? {}, out: BakedSets = {};
+  for (const s of SEASONS) {
+    const set = setOf(s === 'winter' ? winter : seasons?.[s]);
+    if (set) out[s] = set;
+  }
+  return out;
+}
+export const sameSets = (a: BakedSets, b: BakedSets): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The folders of the sets that lie in HA's media. */
+export const mediaDirs = (sets: BakedSets): string[] => Object.values(sets).flatMap((s) => ('dir' in s ? [s.dir] : []));
 
 export const mediaId = (dir: string, file: string): string => `media-source://media_source/local/${dir}/${file}.png`;
 
@@ -34,7 +48,8 @@ export const mediaId = (dir: string, file: string): string => `media-source://me
 export interface Store {
   get(key: string): Promise<Blob | null>;
   put(key: string, file: Blob): Promise<void>;
-  clear(): Promise<void>;
+  /** Forgets one set. */
+  drop(dir: string): Promise<void>;
 }
 
 const DB = 'house3d-baked', FILES = 'files';
@@ -80,25 +95,27 @@ async function download(url: string, pulse: Pulse): Promise<Blob> {
 }
 const done = <T>(r: IDBRequest<T>): Promise<T> => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error ?? new Error('storage')); });
 
-/** The files in IndexedDB, which plain http has too (Cache Storage does not); other sets' files are dropped as it opens. */
-async function open(dir: string): Promise<Store> {
+/** The files in IndexedDB, which plain http has too (Cache Storage does not); files of sets other than `dirs` are dropped as it opens. */
+async function open(dirs: readonly string[]): Promise<Store> {
   const asked = indexedDB.open(DB, 1);
   asked.onupgradeneeded = () => asked.result.createObjectStore(FILES);
   const db = await done(asked);
   const files = (mode: IDBTransactionMode): IDBObjectStore => db.transaction(FILES, mode).objectStore(FILES);
-  for (const k of await done(files('readonly').getAllKeys())) if (!String(k).startsWith(`${dir}/`)) await done(files('readwrite').delete(k));
+  for (const k of await done(files('readonly').getAllKeys())) if (!dirs.some((d) => String(k).startsWith(`${d}/`))) await done(files('readwrite').delete(k));
   return {
     get: async (key) => ((await done(files('readonly').get(key))) as Blob | undefined) ?? null,
     put: async (key, file) => { await done(files('readwrite').put(file, key)); },
-    clear: async () => { await done(files('readwrite').clear()); },
+    drop: async (dir) => { await done(files('readwrite').delete(IDBKeyRange.bound(`${dir}/`, `${dir}/\uffff`))); },
   };
 }
 
 const stores = new Map<string, Promise<Store | null>>();
-/** The page's one store for a set, or null in a browser that gives none. */
-export function setStore(dir: string): Promise<Store | null> {
-  let s = stores.get(dir);
-  if (!s) stores.set(dir, (s = within(open(dir), STORE_MS).catch(() => null)));
+/** The page's one store for the folders a config names, or null without any and in a browser that gives none. */
+export function setStore(dirs: readonly string[]): Promise<Store | null> {
+  if (!dirs.length) return Promise.resolve(null);
+  const key = dirs.join(' ');
+  let s = stores.get(key);
+  if (!s) stores.set(key, (s = within(open(dirs), STORE_MS).catch(() => null)));
   return s;
 }
 
@@ -110,22 +127,22 @@ export class NotGiven extends Error {
 
 const KEPT_MS = 60_000;
 
-/** The engine's `baked` option for either kind of set; `fresh` leaves the browser's stored files out of it. */
-export function bakedFiles(set: BakedSet, hass: () => Hass | undefined, fresh = false): (file: string) => Promise<string> {
-  return 'url' in set ? openSource(set, fresh) : bakedSource(set, hass, fresh ? Promise.resolve(null) : setStore(set.dir));
+/** The engine's `baked` option for either kind of set. */
+export function bakedFiles(set: BakedSet, hass: () => Hass | undefined, store: Promise<Store | null>): (file: string) => Promise<string> {
+  return 'url' in set ? openSource(set) : bakedSource(set, hass, store);
+}
+
+/** Whether the set is there and of its model, asked anew: throws when not. */
+export async function askBaked(set: BakedSet, hass: () => Hass | undefined): Promise<void> {
+  if (!('url' in set)) return void (await bakedSource(set, hass, Promise.resolve(null))('geo.json'));
+  if (!(await within(fetch(await openSource(set)('geo.json')), RESOLVE_MS)).ok) throw new Error('geo.json: not there');
 }
 
 /**
  * An open set's files at their own addresses, which a page's content security policy lets through. Its build checked the
- * set against the model (scripts/house3d-build.py), so the engine alone reads them; `fresh` asks first whether they are there.
+ * set against the model (scripts/house3d-build.py), so the engine alone reads them.
  */
-function openSource(set: OpenSet, fresh: boolean): (file: string) => Promise<string> {
-  return async (file) => {
-    const url = set.url.replace('{file}', file);
-    if (fresh && !(await within(fetch(url), RESOLVE_MS)).ok) throw new Error(`${file}: not there`);
-    return url;
-  };
-}
+const openSource = (set: OpenSet) => async (file: string): Promise<string> => set.url.replace('{file}', file);
 
 /**
  * The engine's `baked` option for a set in HA: an address for each of the set's files, from the store or from HA. Throws on a set made from

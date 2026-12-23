@@ -9,7 +9,8 @@ only, never into www/ (ADR-022). HA takes and serves a media file only as an ima
 up under its name with .png after it. The folder is house3d/<hash of the set>: a new set lies beside
 the old one, which the dashboard keeps showing until ha-dashboard.py runs, and which is then removed
 by hand in HA's media browser. ~/.config/khe/house3d-baked.json, written once every file is up, tells
-ha-dashboard.py the folder and the model the set was made from.
+ha-dashboard.py the folder and the model of each season's set; a set takes the place of the one of its
+own season.
 """
 
 import json
@@ -19,7 +20,7 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house3d_set import set_files, set_hash
+from house3d_set import by_season, made_for, seasons_of, set_files, set_hash
 
 HA = "http://192.168.0.11:8123"
 CONFIG = Path("~/.config/khe").expanduser()
@@ -53,14 +54,23 @@ def upload(files, folder, token):
         print(f"house3d-media: {f.name}")
 
 
+def with_set(baked, files):
+    """house3d-baked.json with this set as its season's."""
+    season, model = made_for(files)
+    return by_season({**seasons_of(baked), season: {"dir": media_dir(files), "model": model}})
+
+
 def main(args):
     if len(args) != 1:
         sys.exit(__doc__)
     files = set_files(args[0])
     folder = media_dir(files)
-    model = json.loads(files[0].read_text())["model"]
+    made_for(files)  # no season it knows: nothing goes up
     upload(files, folder, (CONFIG / "ha-token").read_text().strip())
-    (CONFIG / "house3d-baked.json").write_text(json.dumps({"dir": folder, "model": model}) + "\n")
+    # read after the upload: another season's may have ended meanwhile
+    known = CONFIG / "house3d-baked.json"
+    baked = with_set(json.loads(known.read_text()) if known.is_file() else {}, files)
+    known.write_text(json.dumps(baked) + "\n")
     print(f"house3d-media: {len(files)} files in {folder}; now run scripts/ha-dashboard.py")
 
 

@@ -1,6 +1,6 @@
 # ADR-022: The house is drawn in baked light, Foto where that is missing
 
-- **Status:** Accepted (2026-12-22); decision 2 narrowed by [ADR-023](023-the-house-is-the-page.md): the trial dashboard has no layer switches
+- **Status:** Accepted (2026-12-22; amended 2026-12-23: a set for each season); decision 2 narrowed by [ADR-023](023-the-house-is-the-page.md): the trial dashboard has no layer switches
 - **Supersedes:** [ADR-019](019-the-hero-and-first-visit-show-foto.md)
 - **Amends:** [ADR-006](006-a3-front-page-live-hero.md) decision 2 (the live sun), [ADR-009](009-hero-shows-the-surroundings.md) (the neighbours)
 - **Related:** khe-house3d [ADR-003](https://github.com/khelias/khe-house3d/blob/main/docs/decisions/003-a-theme-drawn-from-baked-light.md) (the engine's `baked` theme), [ADR-021](021-the-card-is-a-committed-bundle.md)
@@ -14,17 +14,20 @@ against Foto's 5, on the tablet in under 1 s against 4 to 6, and turned at 60 fr
 
 ## Decision
 
-1. **Every 3D card shows the baked house when it can.** That is in winter, with a set in Home Assistant
-   made from the card's own model. It shows Foto when there is no set, the set is of another model or
-   does not load, the day shown is outside the winter season, or Talv is off.
+1. **Every 3D card shows the baked house when it can.** That is when today's season has a set in Home Assistant
+   made from the card's own model: winter (November to March), spring (to May), summer (to August) and autumn each
+   have their own. It shows Foto when the season has no set, the set is of another model or does not load, or Talv
+   is switched off in winter; switched on in another season it shows winter's set. The season is that of the day shown:
+   today's, or the one the day slider stands on. A scene (the demo's stories) moves the sun, not the season.
 2. **What a set does not hold is a switch away.** The neighbours, the street, the cameras' view fans and Tulevik are not in it:
-   Ümbrus and Tulevik start off, and switching either on takes Foto until it is off again or the season ends. The fans have no switch of their own there and show whenever Foto does.
+   Ümbrus and Tulevik start off, and switching either on takes Foto until it is off again or the season ends. So from April to October the
+   neighbours are off to start with too, where Foto had shown them. The fans have no switch of their own there and show whenever Foto does.
 3. **The look picker goes**, and a look stored by a browser is ignored. Lihtne and Päris stay in the engine.
 4. **The set never leaves the house's login.** It holds the real house, so it lies in HA's media folder,
    which answers a signed-in user only, never in `www/` or a repo. HA serves media only under an
    image's name, so each file ends in `.png`. The card keeps the files in the browser (IndexedDB).
-   A made-up house's set holds nobody's home (added 2026-12-23): the demo's lies in `demo/baked/` and is read by plain
-   address (`baked: { url, model }`), which khe.ee's content security policy lets through where it stops the blobs above.
+   A made-up house's set holds nobody's home (added 2026-12-23): the demo's lie in `demo/baked/<season>/` and are read by plain
+   address (`baked: { url, model, seasons }`), which khe.ee's content security policy lets through where it stops the blobs above.
 5. **The Cycles pictures go**, with their code.
 
 By day and by night the light is one fixed sun and one fixed moon: the sun does not move with the
@@ -41,7 +44,7 @@ night still follows the sun.
 
 ## Consequences
 
-- A change to the house model needs a new bake, about ten minutes on the laptop; until then the cards show Foto
+- A change to the house model needs a new bake of every season, about ten minutes each on the laptop; until then the cards show Foto
   (operational notes, "The house in baked light").
-- More hours of the day, Tulevik and summer are later parts.
+- More hours of the day and Tulevik are later parts.
 - Undo: delete `~/.config/khe/house3d-baked.json` and run `ha-dashboard.py`; the cards show Foto.

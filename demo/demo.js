@@ -13,7 +13,7 @@ import { createRecorder } from './recorder.js?v=__DEMO_VERSION__';
 import { svg, entityIcon } from './icons.js?v=__DEMO_VERSION__';
 import { createSim } from './sim.js?v=__DEMO_VERSION__';
 import { play } from './scenario.js?v=__DEMO_VERSION__';
-import { isWinter, stillUrl } from './stills.js?v=__DEMO_VERSION__';
+import { stillUrl } from './stills.js?v=__DEMO_VERSION__';
 import { renderSections, renderPanel, runAction, formatState, stateColor, ago } from './cards.js?v=__DEMO_VERSION__';
 import { lang, locale, t } from './strings.js?v=__DEMO_VERSION__';
 
@@ -70,13 +70,13 @@ for (const [target, m] of Object.entries(data.mirrors || {})) {
 // the made-up house stands in the middle of Estonia
 const place = { latitude: 58.6, longitude: 25.0 };
 const sim = createSim(data);
-// each camera's picture at the hour the 3D view shows: the clock's, or a scenario's own
+// each camera's picture at the hour the 3D view shows, the clock's or a scenario's own, in today's season as there
 let sceneTime = null;
 function syncStills() {
   const at = sceneTime ? new Date(sceneTime) : new Date();
   for (const [e, s] of Object.entries(sim.states)) {
     if (domainOf(e) !== 'camera') continue;
-    const url = stillUrl(e, at, place);
+    const url = stillUrl(e, at, place, new Date());
     if (s.attributes.entity_picture !== url) sim.set(e, s.state, { entity_picture: url });
   }
 }
@@ -151,10 +151,6 @@ const cards3d = [];
 const pageHouse = () => page?.shadowRoot.querySelector('house3d-card') || null;
 const houses = () => [pageHouse(), ...cards3d].filter(Boolean);
 
-// the made-up house's baked light is a winter one: in the other seasons the cards get no set, so a
-// story told in November does not change the look for its length
-const dressed = conf => { const { baked, ...rest } = conf; return { ...(isWinter(new Date()) ? conf : rest), model }; };
-
 const resizers = new Map();
 // in the next frame: laying the sections out moves what is observed, which WebKit reports as a loop
 const ro = new ResizeObserver(entries => requestAnimationFrame(() => entries.forEach(en => { const fn = resizers.get(en.target); if (fn && en.contentRect.width) fn(); })));
@@ -168,13 +164,13 @@ const ctx = {
   house3d: conf => {
     const el = document.createElement('house3d-card');
     el.setAttribute('aria-label', t.house3d);
-    el.setConfig(dressed(conf));
+    el.setConfig({ ...conf, model });
     cards3d.push(el);
     return { el, update: h => { el.hass = h; } };
   },
   // a dashboard card from khe-cards.js, as HA mounts a custom: type
   khe: conf => {
-    const el = document.createElement(conf.type.slice('custom:'.length)), own = { ...conf, house: dressed(conf.house) };
+    const el = document.createElement(conf.type.slice('custom:'.length)), own = { ...conf, house: { ...conf.house, model } };
     // set again it reads its history anew, as a story's start needs
     page = el;
     page.restart = () => el.setConfig(own);

@@ -129,38 +129,50 @@ class Demo(unittest.TestCase):
             out = self.build(tmp)
             self.assertEqual(sorted(f.name for f in (out / "stills").iterdir()), want)
 
-    def test_the_baked_set_is_the_demo_models_and_goes_out_whole(self):
+    def test_the_baked_sets_are_the_demo_models_and_go_out_whole(self):
         model = hb.demo_model()
         # worked out without Node, it is the engine's own hash of the demo house
         self.assertEqual(hb.model_hash(model), house3d_cli.card_model_hash(DEMO_HOUSE))
-        baked = hb.baked_config(model)
-        self.assertEqual(baked["model"], hb.model_hash(model))
-        want = {f.name for f in hb.demo_baked()}
-        # the whole set and nothing else lies in the repo
-        self.assertEqual({f.name for f in (DEMO / "baked").iterdir()}, want)
+        baked, sets = hb.baked_config(model), hb.demo_baked()
+        entries = {"winter": baked, **baked.get("seasons", {})}
+        self.assertEqual(set(entries), set(sets))
+        # whole sets and nothing else lie in the repo
+        for season, files in sets.items():
+            self.assertEqual({f.name for f in (DEMO / "baked" / season).iterdir()}, {f.name for f in files})
         with tempfile.TemporaryDirectory() as tmp:
-            out = self.build(tmp)
-            # in a folder named by the set's hash, with the geometry packed beside it
-            lit = out / baked["url"].removesuffix("/{file}")
-            self.assertEqual([f.name for f in (out / "baked").iterdir()], [lit.name])
-            self.assertEqual({f.name for f in lit.iterdir()}, want | {"geo.bin.gz"})
-            packed = (lit / "geo.bin.gz").read_bytes()
-            self.assertEqual(gzip.decompress(packed), (lit / "geo.bin").read_bytes())
-            # the page and the 3D view both take it, in both languages
+            out, lits = self.build(tmp), []
+            for season, entry in entries.items():
+                self.assertEqual(entry["model"], hb.model_hash(model))
+                # in a folder named by the set's hash, with the geometry packed beside it
+                lit = out / entry["url"].removesuffix("/{file}")
+                lits.append(lit.name)
+                self.assertEqual({f.name for f in lit.iterdir()}, {f.name for f in sets[season]} | {"geo.bin.gz"})
+                self.assertEqual(json.loads((lit / "geo.json").read_text()).get("season", "winter"), season)
+                packed = (lit / "geo.bin.gz").read_bytes()
+                self.assertEqual(gzip.decompress(packed), (lit / "geo.bin").read_bytes())
+            self.assertEqual(sorted(f.name for f in (out / "baked").iterdir()), sorted(lits))
+            # the page and the 3D view both take them, in both languages
             for name in ("dashboard.json", "dashboard.en.json"):
                 views = json.loads((out / name).read_text(encoding="utf-8"))["views"]
                 self.assertEqual(views[0]["cards"][0]["house"]["baked"], baked)
                 self.assertEqual(views[-1]["cards"][0]["baked"], baked)
 
-    def test_a_set_of_another_model_stops_the_build_and_a_new_one_gets_a_new_address(self):
+    def test_a_set_of_another_model_or_season_stops_the_build_and_a_new_one_gets_a_new_address(self):
         model = hb.demo_model()
         with self.assertRaises(SystemExit):
             hb.baked_config({**model, "ceiling": 9})
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "demo"
             shutil.copytree(DEMO, copy)
-            (copy / "baked/geo.bin").write_bytes(b"new")
+            (copy / "baked/winter/geo.bin").write_bytes(b"new")
             self.assertNotEqual(hb.baked_config(model, copy)["url"], hb.baked_config(model)["url"])
+            shutil.rmtree(copy / "baked/summer", ignore_errors=True)
+            shutil.copytree(copy / "baked/winter", copy / "baked/summer")
+            with self.assertRaisesRegex(SystemExit, "baked/summer"):
+                hb.baked_config(model, copy)
+            head = copy / "baked/summer/geo.json"
+            head.write_text(json.dumps({**json.loads(head.read_text()), "season": "summer"}))
+            self.assertIn("summer", hb.baked_config(model, copy)["seasons"])
 
     def test_demo_version_follows_the_demo_files_only(self):
         with tempfile.TemporaryDirectory() as tmp:

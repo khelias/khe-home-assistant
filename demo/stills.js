@@ -1,6 +1,6 @@
 // The demo cameras' pictures: the made-up house drawn by the 3D engine from each camera's place,
 // by day and night, summer and winter (demo/stills/, scripts/demo-stills.mjs). The page picks the
-// one for its hour as the 3D view does its light and season. No DOM and no imports, so the tests
+// one for its hour as the 3D view does its light, and today's season. No DOM and no imports, so the tests
 // run it in Node.
 
 const D2R = Math.PI / 180;
@@ -17,14 +17,14 @@ export function sunAltitude(date, lat, lon) {
 }
 
 // winter from November to March, as the 3D engine draws it
-export const isWinter = date => date.getMonth() >= 10 || date.getMonth() <= 2;
+const isWinter = date => date.getMonth() >= 10 || date.getMonth() <= 2;
 
-export function stillName(entity, date, { latitude, longitude }) {
-  const season = isWinter(date) ? 'winter' : 'summer';
+export function stillName(entity, date, { latitude, longitude }, today = date) {
+  const season = isWinter(today) ? 'winter' : 'summer';
   const time = sunAltitude(date, latitude, longitude) > -3 ? 'day' : 'night';
   return `${entity.replace(/^camera\./, '')}-${season}-${time}.webp`;
 }
 
 // the cards add a time parameter so no cache answers; after the # it stays in the browser, so the
 // same picture is not fetched again every ten seconds
-export const stillUrl = (entity, date, place) => `./stills/${stillName(entity, date, place)}?v=__DEMO_VERSION__#`;
+export const stillUrl = (entity, date, place, today) => `./stills/${stillName(entity, date, place, today)}?v=__DEMO_VERSION__#`;
