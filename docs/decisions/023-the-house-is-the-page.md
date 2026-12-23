@@ -18,7 +18,10 @@ first: contents added to a finished page later had turned out ugly before.
    where HA's default dashboard is each user's own setting, and the notifications' links and the settings subviews stay valid.
    It was first a dashboard of its own, `maja-proov`, no longer saved and out of the sidebar.
 2. **Five places, one house:** Maja, Toad, Kliima, Energia, Õu. Each is a direction the camera flies to and contents over
-   the house, in a sheet on a phone and in a panel beside the house on a wide screen. The place is in the address.
+   the house, in a sheet on a phone and in a panel beside the house on a wide screen. The place is in the address, and
+   each place opened is a step in the browser's history, as the Overview's tabs are (amended 2026-12-23; the address was
+   first only rewritten, so a step back left the page). The settings and a history sheet are steps of their own, which
+   Back closes first.
 3. **Nothing of the Overview's pages is lost.** `tests/dashboard/test_trial.py` compares every entity, statistic, attribute,
    action and confirmation of the pages it replaces with the trial, and names what is left out with its reason. The settings
    subviews, the camera pages, Süsteem and the 3D view stay in the Overview, linked.

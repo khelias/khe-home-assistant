@@ -235,6 +235,7 @@ test('the page is dark until its house says its look, after coming back too', as
   await page.setViewportSize(SIZES[0]);
   await open(page, '?stub');
   const ground = () => page.locator('khe-house-page .page').evaluate((el) => getComputedStyle(el).getPropertyValue('--ground').trim());
+  await expect.poll(ground).not.toBe('');
   const dark = await ground();
   await page.evaluate(() => { (window as any).page._house.dispatchEvent(new CustomEvent('house3d-look', { detail: { look: 'baked', night: false }, bubbles: true, composed: true })); });
   await expect.poll(ground).not.toBe(dark);
@@ -400,6 +401,126 @@ test('the address opens a place and each history sheet closes back to it', async
   await expect(page.locator('khe-house-page dialog[open]')).toHaveCount(0);
   await press(page, 'go-energia');
   expect(new URL(page.url()).hash).toBe('#energia');
+});
+
+test('a step back closes what lies on top, then goes to the place before, and only then leaves the page', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.goto('/trial.json');
+  await open(page, '?stub');
+  const place = page.locator('khe-house-page .page'), sheet = page.locator('khe-house-page dialog[open]'), panel = page.locator('khe-house-page .set');
+  const back = () => page.evaluate(() => history.back());
+  await press(page, 'go-kliima');
+  await press(page, 'go-energia');
+  await back();
+  await expect(place).toHaveAttribute('data-place', 'kliima');
+  await press(page, 'room');
+  await expect(sheet).toBeVisible();
+  await back();
+  await expect(sheet).toHaveCount(0);
+  await expect(place).toHaveAttribute('data-place', 'kliima');
+  // closed by hand it leaves no entry behind
+  await press(page, 'room');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => history.state)).toBe(null);
+  await back();
+  await expect(place).toHaveAttribute('data-place', 'maja');
+  await press(page, 'set');
+  await back();
+  await expect(panel).toBeHidden();
+  await press(page, 'set');
+  await press(page, 'x');
+  await expect.poll(() => page.evaluate(() => history.state)).toBe(null);
+  // a place opened from the settings takes their entry
+  await press(page, 'set');
+  await press(page, 'go-ou');
+  await back();
+  await expect(place).toHaveAttribute('data-place', 'maja');
+  await expect(panel).toBeHidden();
+  await back();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/trial.json');
+});
+
+test('what is pressed while a layer closes is not undone, and the settings close on every step back', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const place = page.locator('khe-house-page .page'), panel = page.locator('khe-house-page .set'), sheet = page.locator('khe-house-page dialog[open]');
+  const state = () => page.evaluate(() => history.state?.kheOver ?? 0);
+  // both presses in one moment, before the step back has been made
+  const both = (a: string, b: string) => page.evaluate(([a, b]) => { for (const k of [a, b]) (window as any).page.shadowRoot.querySelector(`[data-k="${k}"]`).click(); }, [a, b]);
+  await press(page, 'set');
+  await both('x', 'go-ou');
+  await expect(place).toHaveAttribute('data-place', 'ou');
+  await page.waitForTimeout(700);
+  await expect(place).toHaveAttribute('data-place', 'ou');
+  await page.evaluate(() => history.back());
+  await expect(place).toHaveAttribute('data-place', 'maja');
+  // a step forward onto the settings' old entry, and the settings opened there
+  await press(page, 'set');
+  await press(page, 'x');
+  await expect.poll(state).toBe(0);
+  await page.evaluate(() => history.forward());
+  await page.waitForTimeout(300);
+  await expect(panel).toBeHidden();
+  await press(page, 'set');
+  await page.evaluate(() => history.back());
+  await expect(panel).toBeHidden();
+  // one of HA's dialogs closed over another keeps the settings open under both
+  await press(page, 'set');
+  await page.evaluate(() => { history.pushState({ dialog: 'a' }, ''); history.pushState({ dialog: 'b' }, ''); history.back(); });
+  await page.waitForTimeout(300);
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(300);
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(panel).toBeHidden();
+  // a scenario moves on from under a sheet
+  await press(page, 'go-kliima');
+  await press(page, 'room');
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => (window as any).page.goTo('energia'));
+  await expect(place).toHaveAttribute('data-place', 'energia');
+  await expect(sheet).toHaveCount(0);
+  await page.evaluate(() => history.back());
+  await expect(place).toHaveAttribute('data-place', 'maja');
+});
+
+test("a sheet's way on to HA's own dialog waits until the sheet has left the history", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '#kliima');
+  await press(page, 'room');
+  await calls(page);
+  const length = await page.evaluate(() => { const w = window as any; w.page.addEventListener('hass-action', () => { w.stateThen = history.state; }); return history.length; });
+  await page.locator('khe-house-page dialog [data-s="more"]').click();
+  await expect.poll(() => calls(page)).toMatchObject([{ service: 'more-info' }]);
+  expect(await page.evaluate(() => [(window as any).stateThen, history.length])).toEqual([null, length]);
+  // and the controls answer at once again
+  await press(page, 'boost');
+  expect((await calls(page)).length).toBe(1);
+});
+
+test('the front page\'s hot water opens Kliima at the hot water, the others at its top', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  await press(page, 'v0');
+  const boost = page.locator('khe-house-page [data-k="boost"]'), nav = page.locator('khe-house-page nav');
+  await expect.poll(async () => (await boost.boundingBox())!.y + 48 < (await nav.boundingBox())!.y).toBe(true);
+  await expect.poll(async () => (await page.locator('khe-house-page [data-k="tank"]').boundingBox())!.y).toBeGreaterThan(0);
+  await press(page, 'go-maja');
+  await press(page, 'v1');
+  expect(await page.locator('khe-house-page .scroll').evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('a drizzle too small to round is not called 0 mm', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const rain = page_.ou.weather.rain;
+  await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: '0.03' } } }; }, rain);
+  await press(page, 'go-ou');
+  await expect(page.locator('khe-house-page .sheet .big').first()).toContainText('<0,1 mm');
+  // a word instead of a number is written as it is
+  await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: 'None' } } }; }, rain);
+  await expect(page.locator('khe-house-page .sheet .cells').first()).toContainText('None');
 });
 
 test('what is wrong or armed pushes the front page\'s values down instead of covering them', async ({ page }) => {

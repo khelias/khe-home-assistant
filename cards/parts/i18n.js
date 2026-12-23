@@ -123,7 +123,7 @@ const ET = {
   house: {
     place: { maja: 'Maja', toad: 'Toad', kliima: 'Kliima', energia: 'Energia', ou: 'Õu' },
     rain: 'vihm', snow: 'lumi', wet: 'sadu', wetFrom: (what, h) => `${what} algab kell ${h}`, wetUntil: h => `sajab kella ${h}ni`, wetOn: 'sajab', dryAhead: 'lähitundidel kuiv',
-    cheapest: (day, span) => `odavaim ${day || 'kell'} ${span}`, priceAria: (v, best) => `Elektri hind ${v}${best ? `, ${best}` : ''}, avab Energia`,
+    washAt: (day, span) => `Pesu ${day || 'kell'} ${span}`, priceAria: (v, best) => `Elektri hind ${v}${best ? `, ${best}` : ''}, avab Energia`,
     opens: p => `avab vaate ${p}`, alarmState: (n, s) => `${n}: ${s}`, failing: (n, s) => `${n}: ${s}`,
     doorOpen: n => `${n} on lahti`, openFor: (m, t) => `${m < 120 ? `${m} minutit` : `${Math.floor(m / 60)} tundi`}${t ? `, väljas ${t}°` : ''}`,
     binOut: 'Prügikast välja', binSub: morning => (morning ? 'viiakse täna hommikul' : 'homme hommikul viiakse'), binDone: 'Väljas',
@@ -220,7 +220,7 @@ const EN = {
   house: {
     place: { maja: 'House', toad: 'Rooms', kliima: 'Climate', energia: 'Energy', ou: 'Yard' },
     rain: 'rain', snow: 'snow', wet: 'rain', wetFrom: (what, h) => `${what} from ${h}:00`, wetUntil: h => `wet until ${h}:00`, wetOn: 'wet', dryAhead: 'dry for hours',
-    cheapest: (day, span) => `cheapest ${day || 'at'} ${span}`, priceAria: (v, best) => `Electricity price ${v}${best ? `, ${best}` : ''}, opens Energy`,
+    washAt: (day, span) => `Wash ${day || 'at'} ${span}`, priceAria: (v, best) => `Electricity price ${v}${best ? `, ${best}` : ''}, opens Energy`,
     opens: p => `opens ${p}`, alarmState: (n, s) => `${n}: ${s}`, failing: (n, s) => `${n}: ${s}`,
     doorOpen: n => `${n} is open`, openFor: (m, t) => `${m < 120 ? `${m} minutes` : `${Math.floor(m / 60)} hours`}${t ? `, ${t}° outside` : ''}`,
     binOut: 'Put the bin out', binSub: morning => (morning ? 'collected this morning' : 'collected tomorrow morning'), binDone: 'It is out',
