@@ -12,6 +12,7 @@ from .entities import (
     ALARM_MODES,
     ALARMS,
     BASE_UPDATES,
+    BIN_OUT,
     BOILER_MONTH,
     BOILER_TEMP,
     CONSUMPTION,
@@ -154,6 +155,7 @@ from .security import (
     plan_slice,
     valve,
 )
+from .trial import trial
 
 __all__ = [
     "ACTIVE_ALARMS",
@@ -162,6 +164,7 @@ __all__ = [
     "BACKGROUND",
     "BASE_UPDATES",
     "BELOW_FOUR",
+    "BIN_OUT",
     "BOILER_MONTH",
     "BOILER_TEMP",
     "COLUMNS",
@@ -298,6 +301,7 @@ __all__ = [
     "screen",
     "soojuspump",
     "teler",
+    "trial",
     "tv_week",
     "valve",
     "ventilatsioon",

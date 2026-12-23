@@ -27,6 +27,7 @@ ALARM_DOING = [
 ALARM_LINE = list(
     zip(E.ALARM_MODES, ["Eemal valves", "Kodus valves", "Öö valves", "Valvest maas"], strict=True)
 ) + [(state, text) for state, text, _ in ALARM_DOING]
+NOTICE = "Teavitus tuleb tulekahjust, häirest, paanikanupust, toite kadumisest ja rikkumisest."
 DOOR_KINDS = ("door", "glassdoor")
 
 
@@ -187,6 +188,41 @@ def fault_cell(entity, name, words, color):
     }
 
 
+def system_cells():
+    """The panel's own sensors: smoke, battery with supply, link, tamper and siren."""
+    korras = {"off": "korras"}
+    return [
+        fault_cell(E.SMOKE, E.SMOKE_GROUP, {"off": "korras", "on": "tulekahju"}, "red"),
+        {
+            "entity": E.VALVE_BATTERY,
+            "name": "Aku",
+            "decimals": 1,
+            "note": {"entity": E.VALVE_SUPPLY, "label": "toide", "decimals": 1},
+            "history": MEAN,
+            "color": "green",
+        },
+        {
+            "entity": E.VALVE_LINK,
+            "name": "Ühendus",
+            "words": {"on": "olemas", "off": "katkes"},
+            "good": ["on"],
+            "bad_if": [{"state": "off"}, {"entity": E.VALVE_LINK_RAW, "state": "!online"}],
+            "history": ONOFF,
+            "color": "blue",
+        },
+        fault_cell(E.TAMPER, "Rikkumine", korras, "red"),
+        fault_cell(E.SIREN, "Sireen", korras, "red"),
+    ]
+
+
+def motion_groups(names):
+    """The rooms with a motion sensor, the shared ones first."""
+    return [
+        {"name": label, "rooms": [{"entity": e, "name": names[e]} for e in ents]}
+        for label, ents in (("Ühisruumid", E.SHARED), ("Toad", E.PRIVATE))
+    ]
+
+
 def valve(model):
     """Valve: the status over both partitions, Maja and Garaaž with their modes, the doors with
     when they last opened, the trail through the house plan and each room by the hour, and the
@@ -215,33 +251,8 @@ def valve(model):
         }
         for e, n in E.DOORS
     ]
-    korras = {"off": "korras"}
-    system = [
-        fault_cell(E.SMOKE, E.SMOKE_GROUP, {"off": "korras", "on": "tulekahju"}, "red"),
-        {
-            "entity": E.VALVE_BATTERY,
-            "name": "Aku",
-            "decimals": 1,
-            "note": {"entity": E.VALVE_SUPPLY, "label": "toide", "decimals": 1},
-            "history": MEAN,
-            "color": "green",
-        },
-        {
-            "entity": E.VALVE_LINK,
-            "name": "Ühendus",
-            "words": {"on": "olemas", "off": "katkes"},
-            "good": ["on"],
-            "bad_if": [{"state": "off"}, {"entity": E.VALVE_LINK_RAW, "state": "!online"}],
-            "history": ONOFF,
-            "color": "blue",
-        },
-        fault_cell(E.TAMPER, "Rikkumine", korras, "red"),
-        fault_cell(E.SIREN, "Sireen", korras, "red"),
-    ]
-    groups = [
-        {"name": label, "rooms": [{"entity": e, "name": names[e]} for e in ents]}
-        for label, ents in (("Ühisruumid", E.SHARED), ("Toad", E.PRIVATE))
-    ]
+    system = system_cells()
+    groups = motion_groups(names)
     alarms = [{"entity": e, "name": n} for e, n in E.ALARMS]
 
     def motion(part, **kw):
@@ -255,7 +266,6 @@ def valve(model):
             grid_options={"columns": 12},
         )
 
-    notice = "Teavitus tuleb tulekahjust, häirest, paanikanupust, toite kadumisest ja rikkumisest."
     return {
         "title": "Valve",
         "path": "valve",
@@ -301,7 +311,7 @@ def valve(model):
                     card(
                         "reading-card",
                         cells=system,
-                        note={"text": notice},
+                        note={"text": NOTICE},
                         grid_options={"columns": "full"},
                     ),
                 ]

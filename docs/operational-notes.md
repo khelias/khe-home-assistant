@@ -323,6 +323,25 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
   sessions against the attribute; tap Lülita välja and cancel HA's
   confirmation.
 
+## The house page, a trial dashboard
+
+`maja-proov` ([ADR-023](decisions/023-the-house-is-the-page.md)) is one card,
+`khe-house-page`, made by `dashboard.trial()` (`scripts/dashboard/trial.py`).
+`ha-dashboard.py --trial` creates the dashboard when it is missing and saves
+only it. The page is `cards/parts/house.js`, its places `maja.js`, `toad.js`,
+`kliima.js`, `energia.js` and `ou.js`, its look `look.js` and its periods
+`spans.js`; the 3D card under it runs with `bare: true`.
+
+- **A value added to an Overview page** goes into the trial too, or into
+  `DROPPED` in `tests/dashboard/test_trial.py` with its reason.
+- **`?frames` in the address** times every flight and a scroll of each sheet on
+  the device itself and shows the numbers on the page: neither HA's app nor the
+  tablet's browser lends its own tools.
+- **The camera's places** are `VIEWS` in `house.js`; `views` in the card's
+  config changes any of them.
+- **HA's own menu** opens from the settings panel, since the page covers HA's
+  bar.
+
 ## The 3D house view (`house3d`)
 
 The card (TypeScript in `card/src/`) draws with the engine package

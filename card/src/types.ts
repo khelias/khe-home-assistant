@@ -68,6 +68,8 @@ export interface CardConfig {
   stretch?: boolean | 'beside';
   home_margin?: number;
   full_view?: string;
+  /** A page's card: no buttons, sheets or credit, moved by the page through `stage` (ADR-023). */
+  bare?: boolean;
   lights?: string;
   tufts?: unknown;
   weather?: string;

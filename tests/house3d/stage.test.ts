@@ -1,0 +1,124 @@
+// The bare card (config.bare): the house page of ADR-023 says where the camera stands and what covers the view, and the card
+// passes the changes on, with no buttons, sheets or taps of its own.
+import { describe, expect, test } from 'vitest';
+import { House3dCard } from '../../card/src/card.js';
+import { viewerOptions } from '../../card/src/config.js';
+import { applyStage, type Stage, type Staged } from '../../card/src/stage.js';
+import { loadModel } from './helpers.js';
+
+const model = loadModel('fixture-model.md');
+const bare = (fields: Record<string, unknown> = {}): any => Object.assign(Object.create(House3dCard.prototype), fields);
+const PLACE = { azimuth: 0, elevation: 80 };
+const stage = (over: Partial<Stage> = {}): Stage => ({ place: 'home', turn: 0, inset: { bottom: 200 }, mode: 'roof', room: null, markers: false, trail: null, covered: false, ...over });
+
+/** An engine that says what it was told. */
+function engine(picture: string | null = 'data:x') {
+  const said: unknown[][] = [];
+  const say = (name: string) => (...a: unknown[]) => { said.push([name, ...a]); };
+  const view = { setLayer: say('layer'), setMode: say('mode'), setInset: say('inset'), flyTo: say('fly'), focusRoom: say('room'), setTrail: say('trail'),
+    setPicture: (u: string | null) => { said.push(['picture', u]); return Promise.resolve(true); }, snapshot: () => picture } as unknown as Staged;
+  return { view, said, take: () => said.splice(0) };
+}
+
+describe('a stage on the engine', () => {
+  test('a view just mounted takes all of it at once, without a flight', () => {
+    const e = engine();
+    applyStage(e.view, stage({ place: PLACE, mode: 'open', markers: true }), null);
+    expect(e.take()).toEqual([['layer', 'markers', true], ['mode', 'open'], ['trail', null], ['fly', PLACE, { inset: { bottom: 200 }, instant: true }]]);
+  });
+
+  test('only what changed is told', () => {
+    const e = engine(), was = stage();
+    applyStage(e.view, stage(), was);
+    expect(e.take()).toEqual([]);
+    applyStage(e.view, stage({ inset: { bottom: 200, top: 0 } }), was);
+    expect(e.take()).toEqual([]);
+    applyStage(e.view, stage({ inset: { bottom: 300 } }), was);
+    expect(e.take()).toEqual([['inset', { bottom: 300 }]]);
+    const trail = [[0, 0, 0], [1, 0, 1]] as const;
+    applyStage(e.view, stage({ trail }), was);
+    expect(e.take()).toEqual([['trail', trail]]);
+  });
+
+  test('a new turn flies, back to the same place too, from where a finger took the camera', () => {
+    const e = engine();
+    applyStage(e.view, stage({ turn: 1 }), stage());
+    expect(e.take()).toEqual([['fly', 'home', { inset: { bottom: 200 }, instant: false }]]);
+  });
+
+  test('a room is looked into over the place, and leaving it flies back out', () => {
+    const e = engine(), at = stage({ place: PLACE }), inside = stage({ place: PLACE, room: 'r1' });
+    applyStage(e.view, inside, at);
+    expect(e.take()).toEqual([['room', 'r1']]);
+    applyStage(e.view, at, inside);
+    expect(e.take()).toEqual([['fly', PLACE, { inset: { bottom: 200 }, instant: false }]]);
+    applyStage(e.view, inside, null);
+    expect(e.take().slice(-2).map((x) => x[0])).toEqual(['fly', 'room']);
+  });
+
+  test('a covered view shows a picture, and draws on when none could be taken', () => {
+    const e = engine();
+    applyStage(e.view, stage({ covered: true }), stage());
+    expect(e.take()).toEqual([['picture', 'data:x']]);
+    applyStage(e.view, stage(), stage({ covered: true }));
+    expect(e.take()).toEqual([['picture', null]]);
+    const none = engine(null);
+    applyStage(none.view, stage({ covered: true }), stage());
+    expect(none.take()).toEqual([]);
+  });
+});
+
+describe('a bare card', () => {
+  const card = (fields: Record<string, unknown> = {}) => {
+    const told: [string, unknown][] = [], e = engine();
+    const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, sun: () => ({ alt: -10 }) }, _config: { model, bare: true }, _style: 'baked', _told: '', _mod: { realLight: (alt: number) => ({ night: alt < 0 ? 1 : 0 }) },
+      style: { setProperty() {} }, _tell: (t: string, d: unknown) => told.push([t, d]), ...fields });
+    return { el, told, e };
+  };
+
+  test('a room tap is the page\'s to answer, one on nothing too', () => {
+    const { el, told } = card();
+    el._tapRoom('r1');
+    el._tapRoom(null);
+    expect(told).toEqual([['house3d-room', { room: 'r1' }], ['house3d-room', { room: null }]]);
+  });
+
+  test('the look is told once for each change of it', () => {
+    const { el, told } = card();
+    el._tellLook();
+    el._tellLook();
+    el._style = 'photo';
+    el._tellLook();
+    expect(told).toEqual([['house3d-look', { look: 'baked', night: true }], ['house3d-look', { look: 'photo', night: true }]]);
+    const plain = card({ _bare: false });
+    plain.el._tellLook();
+    expect(plain.told).toEqual([]);
+  });
+
+  test('a stage set before the view is in waits for it, and one after goes to it', () => {
+    const { el, e } = card();
+    const view = el._view;
+    el._view = undefined;
+    el.stage = stage();
+    expect(e.take()).toEqual([]);
+    el._view = view;
+    el.stage = stage({ turn: 1 });
+    expect(e.take().map((x) => x[0])).toEqual(['fly']);
+    expect(el.stage.turn).toBe(1);
+  });
+
+  test('its picture for the next load is of the home view alone', () => {
+    const { el } = card();
+    expect(el._atHome()).toBe(true);
+    el._stage = stage();
+    expect([el._atHome(), el._posterKey()]).toEqual([true, 'house3d-poster:bare']);
+    for (const s of [stage({ place: PLACE }), stage({ room: 'r1' }), stage({ covered: true })]) { el._stage = s; expect(el._atHome()).toBe(false); }
+    expect(bare({ _bare: false, _isHero: true })._posterKey()).toBe('house3d-poster:hero');
+  });
+
+  test('its rooms keep their names at any width', () => {
+    const options = (config: Record<string, unknown>) => viewerOptions({ model, ...config }, { start: { style: 'photo', layers: {}, quality: false, snowfall: false }, assets: '', car: 'away' } as unknown as Parameters<typeof viewerOptions>[1]);
+    expect(options({ bare: true }).narrowBelow).toBe(0);
+    expect('narrowBelow' in options({})).toBe(false);
+  });
+});

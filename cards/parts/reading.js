@@ -146,7 +146,7 @@ export default function init({ esc, hasValue, stateOf, words, attrText, num, num
   }
 
   return {
-    exports: { stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup },
+    exports: { stepState, stepText, stepNote, stepValue, stepWrite, meterRow, readingWatched, readingA3Markup },
     elements: [
     ["khe-reading-card", ReadingCard, "KHE reading", "One reading with its cells and a stepper (A3)."],
   ]

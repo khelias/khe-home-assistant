@@ -1,6 +1,6 @@
 # ADR-015: A3 page cards read state history for many entities, and the house plan
 
-- **Status:** Accepted (2026-11-13)
+- **Status:** Accepted (2026-11-13); narrowed by [ADR-023](023-the-house-is-the-page.md): on the trial dashboard the trail is drawn on the 3D house.
 - **Related:** extends [ADR-008](008-a3-page-cards-read-statistics.md) (page cards load their data once an hour) and [ADR-012](012-the-demo-is-the-houses-overview.md) decision 3 (the demo's recorder answers what the cards ask); [ADR-001](001-own-3d-engine.md) owns the house model the plan is cut from
 
 ## Context

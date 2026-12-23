@@ -434,7 +434,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       const sp = this.spec, fc = this.card._hass.states[sp.price.forecast], L = this.card._lang, w = this.card._w;
       const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), sp.price.bands);
       if (!b) return `<div class="chart"><div class="msg">${w.noForecast}</div></div>`;
-      const pal = a3Palette(this.card._hass.themes && this.card._hass.themes.darkMode);
+      const pal = a3Palette(this.card._dark());
       const n = b.bars.length, slot = W / n, bw = slot * 0.74;
       const paths = { cheap: '', mid: '', high: '' };
       b.bars.forEach((x, i) => {
@@ -466,7 +466,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       const { pts, stats, period, tz } = series;
       if (!stats) return this.blank(w.noData);
       const n = pts.length, slot = W / n, bw = slot * 0.72, month = period === 'month';
-      const color = a3Color(sp.color)[0], pal = a3Palette(this.card._hass.themes && this.card._hass.themes.darkMode);
+      const color = a3Color(sp.color)[0], pal = a3Palette(this.card._dark());
       const hi = Math.max(...pts.filter(p => p.v !== null).map(p => p.v)) || 1;
       const d = { in: '', out: '' };
       pts.forEach((p, i) => {
@@ -496,7 +496,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       if (series.kind === 'slots') return this.slotChart();
       const t0 = now - RANGES[range].ms, t1 = now;
       const color = a3Color(sp.color)[0];
-      const pal = a3Palette(this.card._hass.themes && this.card._hass.themes.darkMode);
+      const pal = a3Palette(this.card._dark());
       const grid = `<path d="M0 42.5H${W}M0 85H${W}M0 127.5H${W}" stroke="${pal.hair}" vector-effect="non-scaling-stroke"/>`;
       const axis = `<div class="axis" aria-hidden="true">${axisLabels(range, t0, t1, L).map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
       const svg = inner => `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(w.history(sp.title))}">${grid}${inner}${SEL(pal.text)}</svg></div>${axis}`;

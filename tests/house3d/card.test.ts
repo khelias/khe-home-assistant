@@ -557,23 +557,23 @@ describe('the loading picture', () => {
     el._savePoster();
     await settle();
     // the engine's snapshot is a PNG, several times the size: stored as a JPEG, as v1 took it
-    expect(store.get(posterKey(true))).toBe('data:image/jpeg;base64,AAAA');
+    expect(store.get(posterKey('hero'))).toBe('data:image/jpeg;base64,AAAA');
     expect(asked).toEqual(['image/jpeg 0.8 640x360']);
     expect(el._posterDue).toBe(false);
   });
 
   test('a poster is kept per hero or full view, and the old ones per style go', () => {
-    expect(posterKey(true)).not.toBe(posterKey(false));
-    const { store } = storage([[`${posterKey(true)}:photo`, 'data:image/jpeg;base64,OLD']]);
-    writePoster(posterKey(true), 'data:image/jpeg;base64,NEW');
-    expect([...store]).toEqual([[posterKey(true), 'data:image/jpeg;base64,NEW']]);
+    expect(posterKey('hero')).not.toBe(posterKey('full'));
+    const { store } = storage([[`${posterKey('hero')}:photo`, 'data:image/jpeg;base64,OLD']]);
+    writePoster(posterKey('hero'), 'data:image/jpeg;base64,NEW');
+    expect([...store]).toEqual([[posterKey('hero'), 'data:image/jpeg;base64,NEW']]);
   });
 
   test('a poster reads back only as an image, and a failed write keeps the newer one in memory', () => {
     const { store, fake } = storage();
     let full = false;
     vi.stubGlobal('localStorage', { ...fake, setItem: (k: string, v: string) => { if (full) throw new Error('quota'); store.set(k, v); } });
-    const key = `${posterKey(false)}:test`;
+    const key = `${posterKey('full')}:test`;
     expect(readPoster(key)).toBeNull();
     store.set(key, 'not an image');
     expect(readPoster(key)).toBeNull();
@@ -913,6 +913,14 @@ describe('what changed with the engine', () => {
     el._sheet = 'layers';
     el._tapRoom(null);
     expect(calls).toEqual([['room', null], ['room', 'r1'], ['close']]);
+  });
+
+  test('on the house page a tap on a room or on nothing closes an open camera and goes to the page', () => {
+    const said: unknown[] = [];
+    const el = bare({ _bare: true, _sheet: 'room', _tell: (...a: unknown[]) => said.push(a), _openRoom: () => said.push('sheet') });
+    el._tapRoom('r1');
+    el._tapRoom(null);
+    expect(said).toEqual([['house3d-room', { room: 'r1' }], ['house3d-room', { room: null }]]);
   });
 
   test('closing a room sheet from an empty tap hides it and lets the camera stay', () => {

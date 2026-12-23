@@ -11,6 +11,7 @@ import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './marke
 import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
 import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows } from './sheets.js';
 import { SEASONAL, readLayers, resolveLayers, storeLayer, writeLayers, type Switches } from './storage.js';
+import { applyStage, type Stage } from './stage.js';
 import { STYLE } from './style.js';
 import { TEXT, esc, formatsFor, langOf, num, pad, type Lang, type Text } from './text.js';
 import { UNVEIL_CAP, unveilDue } from './unveil.js';
@@ -62,6 +63,11 @@ export class House3dCard extends Base implements CameraHost {
   declare _time: Date | null;
   declare _sceneTime: Date | null | undefined;
   declare _isHero: boolean;
+  /** A page's card (config.bare): no buttons, sheets or credit; the page moves it through `stage`. */
+  declare _bare: boolean;
+  declare _stage: Stage | null;
+  /** The look last told in a house3d-look event. */
+  declare _told: string;
   declare _hero: { height: number | null; rows: number } | undefined;
   declare _box: number | null;
   declare _stretched: number | null;
@@ -110,6 +116,9 @@ export class House3dCard extends Base implements CameraHost {
     this._bakedLost = 0;
     this._bakedRetried = false;
     this._sliding = false;
+    this._bare = false;
+    this._stage = null;
+    this._told = '';
     this._time = null; // null: live
   }
 
@@ -119,7 +128,7 @@ export class House3dCard extends Base implements CameraHost {
     const old = this._config;
     const heroChanged = !!old && hero !== this._isHero;
     const overlayChanged = !!old && !!old.overlay !== !!config.overlay;
-    const changed = !!old && (heroChanged || overlayChanged || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.baked?.dir !== config.baked?.dir || old.baked?.model !== config.baked?.model || old.tufts !== config.tufts);
+    const changed = !!old && (heroChanged || overlayChanged || !!old.bare !== !!config.bare || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.baked?.dir !== config.baked?.dir || old.baked?.model !== config.baked?.model || old.tufts !== config.tufts);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -132,6 +141,8 @@ export class House3dCard extends Base implements CameraHost {
     else this.style.removeProperty('--house3d-height');
     this.toggleAttribute('hero', !!this._hero.height);
     this._isHero = hero;
+    this._bare = !!config.bare;
+    this.toggleAttribute('bare', this._bare);
     this._devices = config.model.devices || [];
     this._rooms = new Set((config.model.rooms || []).map((r) => r.id));
     this._car = config.model.car && config.model.car.profile && config.model.car.path ? config.model.car : null;
@@ -159,6 +170,19 @@ export class House3dCard extends Base implements CameraHost {
     if (changed) this._push();
   }
   get hass(): Hass | undefined { return this._hass; }
+
+  /** Where a bare card's camera stands and what covers it; kept over a remount. */
+  set stage(next: Stage) {
+    const was = this._stage;
+    this._stage = next;
+    // the camera's picture stays in the part left free
+    const { right = 0, bottom = 0 } = next.inset;
+    this.style.setProperty('--house3d-right', `${right}px`);
+    this.style.setProperty('--house3d-bottom', `${bottom}px`);
+    if (this._view && !this._view.failed) applyStage(this._view, next, was);
+    if (this._sheet === 'camera' && was?.turn !== next.turn) closeCamera(this);
+  }
+  get stage(): Stage | null { return this._stage; }
 
   // panel views set isPanel; the card then fills the screen below its own top edge. HA's header
   // height varies (view tabs, the phone's safe area), so it is measured rather than assumed,
@@ -286,14 +310,18 @@ export class House3dCard extends Base implements CameraHost {
   // door's glow, so while one shows the poster waits for a later settle
   _savePoster(): void {
     if (!this._posterDue || this._posterLook || this._glowing || !this._view) return;
+    if (!this._atHome()) { this._posterDue = false; return; }
     const url = this._view.snapshot(POSTER_W);
     if (url) this._posterFrom(url);
     else this._posterDue = false;
   }
+  // a bare card has a picture of its own, taken and shown only where its page opens on the home view
+  _atHome(): boolean { return !this._bare || !this._stage || (this._stage.place === 'home' && !this._stage.room && !this._stage.covered); }
+  _posterKey(): string { return posterKey(this._bare ? 'bare' : this._isHero ? 'hero' : 'full'); }
   _posterFrom(url: string): void {
     if (!this._posterDue) return;
     this._posterDue = false;
-    const key = posterKey(this._isHero);
+    const key = this._posterKey();
     void toJpeg(url, POSTER_W).then((data) => { if (data) writePoster(key, data); });
   }
 
@@ -314,16 +342,18 @@ export class House3dCard extends Base implements CameraHost {
     const sr = this.shadowRoot, t = this._t;
     // a hero is the page's picture: its corner buttons, the view's controls in its sheet
     // a remount (another look, a scene) swaps the canvas in place, as it carries the view over
-    const fresh = !this._keep, poster = fresh && readPoster(posterKey(this._isHero));
+    const fresh = !this._keep, poster = fresh && this._atHome() && readPoster(this._posterKey());
     // a hero's expand button opens the dashboard's own 3D view (`full_view`): the browser's
     // fullscreen is no use, as an iPhone grants it to a video only
     const full = this._isHero && typeof this._config.full_view === 'string' && this._config.full_view ? this._config.full_view : null;
-    sr.innerHTML = `<style>${STYLE}</style><ha-card class="wrap${full ? ' to-full' : ''}"><div class="view"></div>${poster ? `<img class="poster" alt="" src="${esc(poster)}">` : ''}${loadHouse(!!poster)}
+    const bar = `
       <div class="bar">${this._isHero ? '' : `${modeSeg(t, 'roof')}
         <button type="button" class="icon-btn" data-act="reset" aria-label="${t.resetView}" title="${t.resetView}"></button>`}${full ? `
         <button type="button" class="icon-btn" data-act="full" aria-label="${t.fullView}" title="${t.fullView}"></button>` : ''}
         <button type="button" class="icon-btn" data-act="layers" aria-label="${this._isHero ? t.view : t.layersTitle}" title="${this._isHero ? t.view : t.layersTitle}" aria-expanded="false"></button></div>
-      <aside class="sheet" hidden aria-live="polite"></aside><section class="campanel" hidden></section>${cornerMarkup(this._credit(), this._overlayConf)}</ha-card>`;
+      <aside class="sheet" hidden aria-live="polite"></aside>`;
+    sr.innerHTML = `<style>${STYLE}</style><ha-card class="wrap${full ? ' to-full' : ''}"><div class="view"></div>${poster ? `<img class="poster" alt="" src="${esc(poster)}">` : ''}${loadHouse(!!poster)}${this._bare ? '' : bar}
+      <section class="campanel" hidden></section>${this._bare ? '' : cornerMarkup(this._credit(), this._overlayConf)}</ha-card>`;
     this._placeOverlay();
     this._sheet = null;
     this._cam = null;
@@ -334,7 +364,7 @@ export class House3dCard extends Base implements CameraHost {
     if (typeof ResizeObserver === 'function') {
       this._ro = new ResizeObserver(() => {
         wrap.classList.toggle('narrow', wrap.clientWidth < 600);
-        stage.classList.toggle('h3d-narrow', stage.clientWidth < NARROW_OVERLAY);
+        stage.classList.toggle('h3d-narrow', !this._bare && stage.clientWidth < NARROW_OVERLAY);
       });
       this._ro.observe(wrap);
     }
@@ -354,7 +384,7 @@ export class House3dCard extends Base implements CameraHost {
   async _mount(mod: Engine, token: object, stage: HTMLElement): Promise<void> {
     const keep = this._keep || {};
     this._mod = mod;
-    this._posterDue = !this._keep && !this._time && this._sceneTime === undefined;
+    this._posterDue = !this._keep && !this._time && this._sceneTime === undefined && this._atHome();
     this._veil = { first: false, lookSettled: false, cap: 0 };
     this._glowing = false;
     const now = new Date();
@@ -362,7 +392,7 @@ export class House3dCard extends Base implements CameraHost {
     this._window = mod.seasonWindow(now);
     // the baked house has no neighbours, so what is switched on beside it (Tulevik) brings none along
     const alone = this._season && !!bakedSet(this._config) && !this._bakedLost;
-    const start = heroMount(this._isHero, this._look(), resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season, ...(alone && { surroundings: false }) });
+    const start = heroMount(this._isHero || this._bare, this._look(), resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season, ...(alone && { surroundings: false }) });
     const sr = this.shadowRoot;
     const setIcon = (selector: string, name: string) => { const el = sr.querySelector(selector); if (el) el.innerHTML = mod.icon(name); };
     setIcon('.bar [data-act="reset"]', 'reset');
@@ -380,9 +410,10 @@ export class House3dCard extends Base implements CameraHost {
         assets: assetsUrl(import.meta.url),
         car: startCar(this._car || undefined, this._hass),
         reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        ...(this._stage && { inset: this._stage.inset }),
         light: lightDevice(navigator, matchMedia('(pointer: coarse)').matches),
         noWebGL: this._t.noWebGL,
-        keep: { ...(keep.mode && { mode: keep.mode }), ...(keep.view && keep.look === start.style && { view: keep.view }) },
+        keep: { ...((this._stage?.mode ?? keep.mode) && { mode: this._stage?.mode ?? keep.mode }), ...(keep.view && !this._stage && keep.look === start.style && { view: keep.view }) },
       }),
       onMarker: mine((id: string) => this._open(id)),
       onRoom: mine((id: string | null) => this._tapRoom(id)),
@@ -391,6 +422,7 @@ export class House3dCard extends Base implements CameraHost {
       // the sun moves on once a minute and with the sliders; an open PV sheet follows it
       onSun: mine((sun: SunNow | null) => {
         if (!this._view) return;
+        this._tellLook();
         if (this._sheet === 'feature') this._renderPv(sun);
       }),
       onProgress: mine((done: number) => this._onProgress(done)),
@@ -434,8 +466,9 @@ export class House3dCard extends Base implements CameraHost {
     if (!view.failed) {
       stage.classList.add('h3d');
       stage.classList.toggle('h3d-real', mod.isLit(this._style));
-      stage.classList.toggle('h3d-narrow', stage.clientWidth < NARROW_OVERLAY);
+      stage.classList.toggle('h3d-narrow', !this._bare && stage.clientWidth < NARROW_OVERLAY);
       cardLayers(view, start);
+      if (this._stage) applyStage(view, this._stage, null);
     }
     if (view.failed) this._unveil();
     this._seasonTimer = setInterval(() => this._everyMinute(), 60000);
@@ -448,6 +481,7 @@ export class House3dCard extends Base implements CameraHost {
     this._sky = null;
     if (this._time) view.setTime(this._time);
     if (this._hass) this.hass = this._hass;
+    this._tellLook();
     if (keep.layers) this._openLayers();
     if (keep.camera) openCamera(this, keep.camera.id, keep.camera.ring);
   }
@@ -455,6 +489,15 @@ export class House3dCard extends Base implements CameraHost {
   // the bar's, the sheet's and the camera panel's taps, on the elements this render made
   _listen(): void {
     const sr = this.shadowRoot, full = this._config.full_view;
+    sr.querySelector('.campanel')!.addEventListener('click', (ev) => {
+      const b = (ev.target as Element).closest<HTMLElement>('[data-cam]'), cam = this._cam;
+      if (!b || !cam) return;
+      const act = b.dataset['cam']!, step = act === 'prev' ? -1 : act === 'next' ? 1 : 0, i = cam.ring.indexOf(cam.id), n = cam.ring.length;
+      if (step) openCamera(this, cam.ring[(i + step + n) % n]!, cam.ring);
+      else if (act === 'full') this._go(cam.id);
+      else closeCamera(this);
+    });
+    if (this._bare) return;
     sr.querySelector('.bar')!.addEventListener('click', (ev) => {
       const target = ev.target as Element;
       const mode = target.closest<HTMLElement>('[data-mode]');
@@ -479,22 +522,19 @@ export class House3dCard extends Base implements CameraHost {
     sheet.addEventListener('input', (ev) => { if ((ev.target as Element).closest('[data-time]')) { this._sliding = true; this._setTime(this._sliderTime()); } });
     // the slider let go: a day in another season may take the other look, whose mount redraws the sheet
     sheet.addEventListener('change', (ev) => { if ((ev.target as Element).closest('[data-time]')) { this._sliding = false; this._checkSeason(); } });
-    sr.querySelector('.campanel')!.addEventListener('click', (ev) => {
-      const b = (ev.target as Element).closest<HTMLElement>('[data-cam]'), cam = this._cam;
-      if (!b || !cam) return;
-      const act = b.dataset['cam']!, step = act === 'prev' ? -1 : act === 'next' ? 1 : 0, i = cam.ring.indexOf(cam.id), n = cam.ring.length;
-      if (step) openCamera(this, cam.ring[(i + step + n) % n]!, cam.ring);
-      else if (act === 'full') this._go(cam.id);
-      else closeCamera(this);
-    });
   }
 
   // a tap on a room, or on empty space (null), which closes either sheet
   _tapRoom(id: string | null): void {
+    if (this._bare) {
+      if (this._sheet === 'camera') closeCamera(this);
+      return this._tell('house3d-room', { room: id });
+    }
     if (id || this._sheet !== 'layers') this._openRoom(id);
     else this._closeSheet();
   }
   _onMode(m: 'roof' | 'open'): void {
+    if (this._bare) return;
     this.shadowRoot.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['mode'] === m)));
     // the roof going on closes a room sheet; a future item's and a camera's stay
     if (m === 'roof' && this._sheet !== 'feature' && this._sheet !== 'camera') this._openRoom(null);
@@ -523,11 +563,11 @@ export class House3dCard extends Base implements CameraHost {
   }
 
   _readLayers(): Switches {
-    return this._isHero ? this._heroLayers : readLayers();
+    return this._isHero || this._bare ? this._heroLayers : readLayers();
   }
 
   _writeLayers(layers: Switches): void {
-    if (this._isHero) this._heroLayers = layers;
+    if (this._isHero || this._bare) this._heroLayers = layers;
     else writeLayers(layers);
   }
 
@@ -624,11 +664,15 @@ export class House3dCard extends Base implements CameraHost {
   // the licence asks for the licensor, the dataset and its date: the line opens from an info
   // button top left, since the bottom corners hold the phone's button bar. Only ETAK data is
   // credited: a made-up surroundings layer (the demo's test house) names no licensor.
-  _credit(): string {
+  get credit(): string {
     const sur = this._config.model.surroundings;
     if (!sur || !String(sur.source || '').startsWith('ETAK,')) return '';
     const d = /(\d{4})-(\d{2})-(\d{2})/.exec(sur.source || '');
-    return `<details class="credit"><summary aria-label="${this._t.source}">${INFO}</summary><span>${this._t.credit}${d ? `, ${d[3]}.${d[2]}.${d[1]}` : ''}</span></details>`;
+    return `${this._t.credit}${d ? `, ${d[3]}.${d[2]}.${d[1]}` : ''}`;
+  }
+  _credit(): string {
+    const text = this.credit;
+    return text && `<details class="credit"><summary aria-label="${this._t.source}">${INFO}</summary><span>${text}</span></details>`;
   }
 
   _push(): void {
@@ -698,6 +742,19 @@ export class House3dCard extends Base implements CameraHost {
     return cameraRing(this._devices, id, houseCentre(this._config.model.rooms));
   }
 
+  _tell(type: string, detail: unknown): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+  /** Tells a page the look and whether the house stands in the dark, as its words lie on the picture. */
+  _tellLook(): void {
+    if (!this._bare || !this._view || this._view.failed) return;
+    const sun = this._view.sun(), detail = { look: this._style, night: !!sun && !!this._mod && this._mod.realLight(sun.alt).night > 0.5 };
+    const said = `${detail.look} ${detail.night}`;
+    if (said === this._told) return;
+    this._told = said;
+    this._tell('house3d-look', detail);
+  }
+
   _navigate(path: string): void {
     this.dispatchEvent(new CustomEvent('hass-action', { detail: { action: 'tap', config: { tap_action: { action: 'navigate', navigation_path: path } } }, bubbles: true, composed: true }));
   }
@@ -731,6 +788,7 @@ export class House3dCard extends Base implements CameraHost {
   // only a room sheet
   _openRoom(id: string | null): void {
     if (this._sheet === 'camera') closeCamera(this);
+    if (this._bare) return;
     const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
     const room = id ? this._config.model.rooms?.find((r) => r.id === id) : undefined;
     if (!room && this._sheet === 'layers') return;
@@ -752,7 +810,7 @@ export class House3dCard extends Base implements CameraHost {
   // a future item's sheet: its facts, and for PV the clear-sky estimate at the sun's time
   _openFeature(id: string): void {
     const fut = this._config.model.future || {}, item = (fut.items || []).find((it) => it.id === id);
-    if (!item || !this._mod) return;
+    if (!item || !this._mod || this._bare) return;
     if (this._sheet === 'camera') closeCamera(this);
     const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
     this._room = null;

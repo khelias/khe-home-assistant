@@ -313,7 +313,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, num, numOf, 
   }
 
   return {
-    exports: { cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionRows },
+    exports: { CAM_HERO, CAM_THUMB, cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionRows },
     elements: [
     ["khe-cameras-card", CamerasCard, "KHE cameras", "The cameras' stills, one large with the others as thumbnails (A3)."],
     ["khe-tv-card", TvCard, "KHE TV", "What is on the TV now, for how long, and its controls (A3)."],

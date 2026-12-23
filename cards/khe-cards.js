@@ -9,11 +9,13 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 40;
+export const KHE_CARDS_VERSION = 41;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
-const ALL_PARTS = [...CORE_PARTS, ...LEAF_PARTS];
+// the house page's (ADR-023): its look, its places' contents, then the page, each wired with all before it
+const PAGE_PARTS = ['look', 'maja', 'toad', 'spans', 'kliima', 'energia', 'ou', 'house'];
+const ALL_PARTS = [...CORE_PARTS, ...LEAF_PARTS, ...PAGE_PARTS];
 
 async function importRetry(urlFor, { tries = 2, delay = 1500 } = {}) {
   let err;
@@ -59,6 +61,24 @@ for (const name of LEAF_PARTS) {
   const mod = res.value.default(ctx);
   leaves[name] = mod;
   elements.push(...mod.elements);
+}
+
+// one part missing, a card's included, costs the page and never the cards
+const page = { ...ctx, contents: {} };
+for (const name of PAGE_PARTS) leaves[name] = { exports: {}, elements: [] };
+try {
+  for (const name of LEAF_PARTS) if (loaded[name].status === 'rejected') throw loaded[name].reason;
+  for (const { exports } of Object.values(leaves)) Object.assign(page, exports);
+  for (const name of PAGE_PARTS) {
+    if (loaded[name].status === 'rejected') throw loaded[name].reason;
+    const mod = loaded[name].value.default(page);
+    leaves[name] = mod;
+    Object.assign(page, mod.exports);
+    if (mod.content) page.contents[name] = mod.content;
+    elements.push(...mod.elements);
+  }
+} catch (e) {
+  console.error('khe-cards: skipping the house page after a failure', e);
 }
 
 if (typeof customElements !== 'undefined') {
@@ -115,3 +135,19 @@ export const {
 export const {
   MEASURES, slotName, ExploreCard, PeriodCard, SplitCard, SpanCard, TrendCard, PaybackCard, spanView, spanMarkup, partRequests, partSlots, payRequests, paySlots, payView, trendRequests, trendSlots, trendView, trendMarkup, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote
 } = leaves.period.exports;
+
+export const { TOKENS, lookDark, lookVars } = leaves.look.exports;
+
+export const {
+  nextRain, cheapest, priceList, openDoors, binDue, alerts
+} = leaves.maja.exports;
+
+export const {
+  doorsNow, motionSpans, daySpans, sessionsRequest
+} = leaves.toad.exports;
+
+export const { trendAsks, runsOf } = leaves.spans.exports;
+
+export const {
+  PLACES, VIEWS, frameOf, placeOf, isWide, insetOf, placeIn, HousePage
+} = leaves.house.exports;

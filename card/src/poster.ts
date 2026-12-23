@@ -1,4 +1,4 @@
-// A picture of the view, per hero or full view, shown at once on the next load until the
+// A picture of the view, per hero, full view or page, shown at once on the next load until the
 // first live frame covers it; a first visit shows the loading house instead. It is taken when a fresh
 // mount (home view, live time, no scene) first settles, in Foto once its textures are in,
 // since a next load starts from just that; a picture taken on leaving would show the last orbit and
@@ -8,7 +8,7 @@ import { memory } from './storage.js';
 
 export const POSTER_W = 640;
 
-export const posterKey = (hero: boolean): string => `house3d-poster:${hero ? 'hero' : 'full'}`;
+export const posterKey = (view: 'hero' | 'full' | 'bare'): string => `house3d-poster:${view}`;
 // one per style was kept while the card had a style picker
 const OLD_KEYS = ['simple', 'real', 'photo'];
 

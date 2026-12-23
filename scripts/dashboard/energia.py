@@ -11,6 +11,46 @@ PERIOD = {
 }
 
 
+def parts(boiler="Boiler"):
+    """Who is metered within the house's use, with the view a part has."""
+    return [
+        {
+            "name": boiler,
+            "statistic": E.BOILER_MONTH,
+            "kind": "month_counter",
+            "icon": "flame",
+            "color": "orange",
+            "view": "/lovelace/soojuspump",
+        },
+        {
+            "name": "Ventilatsioon",
+            "statistic": E.VENT_MONTH,
+            "icon": "vent",
+            "color": "blue",
+            "view": "/lovelace/ventilatsioon",
+        },
+        {
+            "name": "Järelküte",
+            "statistic": E.HEATER_MONTH,
+            "icon": "thermometer",
+            "color": "red",
+            "view": "/lovelace/ventilatsioon",
+            "hide_zero": True,
+        },
+        *[
+            {
+                "name": name,
+                "statistic": statistic,
+                "icon": icon,
+                "color": color,
+                "since": since,
+                "hide_zero": True,
+            }
+            for statistic, name, icon, color, since in E.PLUGS
+        ],
+    ]
+
+
 def energia():
     """Energia: the month, any period in €, kWh or cents beside it, and who used what in it."""
     return {
@@ -53,42 +93,7 @@ def energia():
                         "split-card",
                         **PERIOD,
                         fresh=E.STALE,
-                        parts=[
-                            {
-                                "name": "Boiler",
-                                "statistic": E.BOILER_MONTH,
-                                "kind": "month_counter",
-                                "icon": "flame",
-                                "color": "orange",
-                                "view": "/lovelace/soojuspump",
-                            },
-                            {
-                                "name": "Ventilatsioon",
-                                "statistic": E.VENT_MONTH,
-                                "icon": "vent",
-                                "color": "blue",
-                                "view": "/lovelace/ventilatsioon",
-                            },
-                            {
-                                "name": "Järelküte",
-                                "statistic": E.HEATER_MONTH,
-                                "icon": "thermometer",
-                                "color": "red",
-                                "view": "/lovelace/ventilatsioon",
-                                "hide_zero": True,
-                            },
-                            *[
-                                {
-                                    "name": name,
-                                    "statistic": statistic,
-                                    "icon": icon,
-                                    "color": color,
-                                    "since": since,
-                                    "hide_zero": True,
-                                }
-                                for statistic, name, icon, color, since in E.PLUGS
-                            ],
-                        ],
+                        parts=parts(),
                         grid_options={"columns": "full"},
                     ),
                 ]

@@ -53,7 +53,7 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
     }
     _refresh() {
       const hass = this._hass;
-      const dark = !!(hass.themes && hass.themes.darkMode), clock = this._clock(), seen = this._seen;
+      const dark = this._dark(), clock = this._clock(), seen = this._seen;
       if (seen && seen[0] === dark && seen[1] === clock && this._ids.every((e, i) => seen[i + 2] === this._stamp(hass.states[e]))) return;
       this._seen = [dark, clock, ...this._ids.map(e => this._stamp(hass.states[e]))];
       this._draw();
@@ -77,9 +77,10 @@ export default function init({ cssVars, palette, a3Palette, A3_CSS, words, DAY, 
       if (focused) { const el = this._root.querySelector(`[data-k="${CSS.escape(focused)}"]`); if (el) el.focus({ preventScroll: true }); }
       if (this._wire) this._wire();
     }
+    _dark() { return !!(this._hass.themes && this._hass.themes.darkMode); }
     // the palette of HA's theme; the style changes only with it
     _style() {
-      const dark = !!(this._hass.themes && this._hass.themes.darkMode);
+      const dark = this._dark();
       const pal = this._a3 ? a3Palette(dark) : palette(dark);
       if (this._cssDark !== dark) {
         const C = this.constructor, own = this._a3 && C.a3css !== undefined ? C.a3css : C.css;

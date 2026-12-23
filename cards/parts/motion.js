@@ -378,7 +378,7 @@ export default function init({ esc, stateOf, words, num, a3Palette, a3Color, PRI
   }
 
   return {
-    exports: { motionRows, motionHeadline, rowLast, sharedEdge, planGraph, shortestPath, trailRooms, trailRuns, catmullRom, growRect, wallSpans, houseRects, planSvg, motionA3Markup },
+    exports: { motionRows, motionHeadline, rowLast, sharedEdge, planGraph, graphOf, shortestPath, trailRooms, trailRuns, catmullRom, growRect, wallSpans, houseRects, planSvg, motionA3Markup },
     elements: [
     ["khe-motion-card", MotionCard, "KHE motion", "Where there was motion: a trail through the house plan and each room by the hour (A3)."],
   ]
