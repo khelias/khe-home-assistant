@@ -149,7 +149,9 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
   .wide .vals{position:absolute;left:0;top:118px;margin:0;flex-direction:column;gap:22px}
   .wide .val b{font-size:30px;line-height:36px}
   /* a phone on its side: the values end above the people's buttons */
-  @media (max-height:520px){.wide .vals{top:104px;gap:8px}.wide .val{min-height:0}.wide .val b{font-size:22px;line-height:26px}}
+  .wide.low .vals{top:104px;gap:8px}
+  .wide.low .val{min-height:0}
+  .wide.low .val b{font-size:22px;line-height:26px}
   `;
 
   return { exports: { nextRain, cheapest, priceList, openDoors, binDue, alerts, hoursOf }, elements: [], content: { weather, people, front, settings, css } };
