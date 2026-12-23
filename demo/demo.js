@@ -1,20 +1,19 @@
-// A mock Home Assistant dashboard on the made-up demo house. The views are the house's own
-// Overview, made by the same generator (dashboard.json, scripts/dashboard_demo.py), drawn by
-// demo/cards.js on one simulated hass (demo/sim.js, starting from states.json) with a simulated
-// recorder (demo/recorder.js, recorder.json, ADR-012); A3's hero and the 3D view are the real
-// house3d card, A3's cards the house's own (khe-cards.js). Taps run as HA runs them: more-info
+// A mock Home Assistant dashboard on the made-up demo house: the house page (ADR-023) and what it
+// links to, made by the house's own generator (dashboard.json, scripts/dashboard_demo.py), on one
+// simulated hass (demo/sim.js, starting from states.json) with a simulated recorder
+// (demo/recorder.js, recorder.json, ADR-012). The page and the 3D view are the real cards
+// (khe-cards.js, house3d-card.js); the settings and the cameras' views demo/cards.js draws. Taps run as HA runs them: more-info
 // opens a dialog like HA's, toggles and service calls change the simulated states, navigate opens
-// a view or a subview. This file names no entity: the data names them, so it works for any
-// generated dashboard. ?light shows HA's light theme, which the dashboard cards follow; ?lang=en
+// a view or a subview. This file names no entity: the data names them. ?light shows HA's light theme, which the dashboard cards follow; ?lang=en
 // shows the English demo, the .en.json files and demo/strings.js (ADR-003). The toolbar's
 // scenarios (scenarios.json, played by scenario.js) tell short stories on the same simulated hass.
 import './house3d-card.js?v=__HOUSE3D_VERSION__';
-import { zoneParts, dayStart, lastMonthName } from './khe-cards.js?v=__KHE_CARDS_VERSION__';
+import { zoneParts, dayStart, lastMonthName, placeIn } from './khe-cards.js?v=__KHE_CARDS_VERSION__';
 import { createRecorder } from './recorder.js?v=__DEMO_VERSION__';
 import { svg, entityIcon } from './icons.js?v=__DEMO_VERSION__';
 import { createSim } from './sim.js?v=__DEMO_VERSION__';
 import { play } from './scenario.js?v=__DEMO_VERSION__';
-import { stillUrl } from './stills.js?v=__DEMO_VERSION__';
+import { isWinter, stillUrl } from './stills.js?v=__DEMO_VERSION__';
 import { renderSections, renderPanel, runAction, formatState, stateColor, ago } from './cards.js?v=__DEMO_VERSION__';
 import { lang, locale, t } from './strings.js?v=__DEMO_VERSION__';
 
@@ -28,14 +27,13 @@ const drawer = document.querySelector('dialog.drawer');
 const dialog = document.querySelector('dialog.info');
 const confirmDlg = document.querySelector('dialog.confirm');
 const sceneDlg = document.querySelector('dialog.scenarios');
-const sceneBtn = document.querySelector('[data-act="scenarios"]');
 const sceneBar = document.querySelector('.scene');
 const nf1 = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 const domainOf = entity => entity.split('.')[0];
 
 menuBtn.innerHTML = svg('menu');
-sceneBtn.innerHTML = svg('playlist-play');
+document.querySelectorAll('.sc-icon').forEach(el => { el.innerHTML = svg('playlist-play'); });
 sceneBar.querySelector('.s-icon').outerHTML = svg('robot');
 backBtn.innerHTML = svg('arrow-left');
 document.querySelectorAll('[data-act="close"].icon-button').forEach(b => { b.innerHTML = svg('close'); });
@@ -95,7 +93,7 @@ const hass = () => ({
   config: { ...place, time_zone: recorderSpec.zone },
   themes: { darkMode: !light },
   formatEntityState: formatState,
-  callWS: msg => recorder.callWS(msg),
+  callWS: msg => recorder.callWS(msg, Date.now(), sim.states),
   callService: (d, s, dt, t) => Promise.resolve().then(() => sim.callService(d, s, dt, t))
 });
 
@@ -117,7 +115,7 @@ confirmDlg.addEventListener('close', () => { if (answer) answer(confirmDlg.retur
 
 /* ---------- views and routing ---------- */
 
-const isHouse3d = v => v.type === 'panel' && (v.cards || [])[0] && v.cards[0].type === 'custom:house3d-card';
+const isPanelOf = (v, type) => v.type === 'panel' && v.cards[0].type === `custom:${type}`;
 const pathOf = nav => (/^\/lovelace\/([\w-]+)$/.exec(nav || '') || [])[1];
 const panes = dashboard.views.map(view => {
   const el = document.createElement('div');
@@ -139,19 +137,27 @@ const panes = dashboard.views.map(view => {
   }
   return { view, tab, el, rendered: null };
 });
-// a subview's way back: the view whose cards or badges link to it, else the first view
-const linksTo = (view, path) => JSON.stringify(view).includes(`"navigation_path":"/lovelace/${path}"`);
-const parentOf = pane => panes.find(p => !p.view.subview && linksTo(p.view, pane.view.path)) || panes.find(p => p.view.subview && p !== pane && linksTo(p.view, pane.view.path)) || panes[0];
+// the house page: its places are addresses of its own, as #toad, which it follows itself; an
+// address of a page it replaced (trial.py's OLD_PAGES) opens the place that took its contents
+const MOVED = { kodu: 'maja', soojuspump: 'kliima', ventilatsioon: 'kliima', pergola: 'ou', kaamerad: 'ou', valve: 'toad', teler: 'toad' };
+const pagePane = panes.find(p => isPanelOf(p.view, 'khe-house-page'));
+const sceneOpen = document.querySelector('.scene-open');
+pagePane.el.append(sceneOpen);
+let page = null;
 
-// the 3D cards: A3's hero and the 3D view's; scenarios and the car's drive-in take the one shown
+// the 3D cards: the page's own and the 3D view's
 let current = null, cameFrom = null;
 const cards3d = [];
-const shown3d = () => (current && cards3d.find(el => current.el.contains(el))) || null;
-// A3's heroes: one per side of four columns (ADR-018), only one connected at a time
-const heroes = new Set();
+const pageHouse = () => page?.shadowRoot.querySelector('house3d-card') || null;
+const houses = () => [pageHouse(), ...cards3d].filter(Boolean);
+
+// the made-up house's baked light is a winter one: in the other seasons the cards get no set, so a
+// story told in November does not change the look for its length
+const dressed = conf => { const { baked, ...rest } = conf; return { ...(isWinter(new Date()) ? conf : rest), model }; };
 
 const resizers = new Map();
-const ro = new ResizeObserver(entries => entries.forEach(en => { const fn = resizers.get(en.target); if (fn && en.contentRect.width) fn(); }));
+// in the next frame: laying the sections out moves what is observed, which WebKit reports as a loop
+const ro = new ResizeObserver(entries => requestAnimationFrame(() => entries.forEach(en => { const fn = resizers.get(en.target); if (fn && en.contentRect.width) fn(); })));
 const ctx = {
   nameOf,
   series,
@@ -162,15 +168,17 @@ const ctx = {
   house3d: conf => {
     const el = document.createElement('house3d-card');
     el.setAttribute('aria-label', t.house3d);
-    el.setConfig({ ...conf, model });
+    el.setConfig(dressed(conf));
     cards3d.push(el);
-    if (conf.height) heroes.add(el);
     return { el, update: h => { el.hass = h; } };
   },
   // a dashboard card from khe-cards.js, as HA mounts a custom: type
   khe: conf => {
-    const el = document.createElement(conf.type.slice('custom:'.length));
-    el.setConfig(conf);
+    const el = document.createElement(conf.type.slice('custom:'.length)), own = { ...conf, house: dressed(conf.house) };
+    // set again it reads its history anew, as a story's start needs
+    page = el;
+    page.restart = () => el.setConfig(own);
+    page.restart();
     return { el, update: h => { el.hass = h; } };
   }
 };
@@ -196,21 +204,21 @@ function show(pane) {
     if (p.tab) { p.tab.setAttribute('aria-selected', String(p === pane)); p.tab.tabIndex = p === pane ? 0 : -1; }
   }
   const v = pane.view;
+  document.documentElement.classList.toggle('on-page', pane === pagePane);
   toolbar.classList.toggle('sub', !!v.subview);
   titleEl.textContent = v.subview ? v.title : dashboard.title;
   if (!pane.rendered) {
     pane.rendered = v.type === 'panel' ? renderPanel(v, ctx) : renderSections(v, ctx);
-    pane.el.append(pane.rendered.el);
+    if (v.type !== 'panel') pane.el.append(pane.rendered.el);
+    if (isPanelOf(v, 'house3d-card')) pane.rendered.el.isPanel = true;
   }
-  const c3 = shown3d();
-  if (isHouse3d(v) && c3) c3.isPanel = true;
-  // a view's own background, as HA draws it behind the view
-  document.body.style.background = v.background || '';
-  document.body.style.backgroundAttachment = v.background ? 'fixed' : '';
+  // a 3D view left is taken out of the page, as HA does: hidden alone, its house would draw on, and
+  // a phone would hold two. The cards keep their camera until they are put back.
+  for (const p of panes) if (p.view.type === 'panel' && p.rendered) (p === pane ? p.el.append(p.rendered.el) : p.rendered.el.remove());
   pane.rendered.update(hass());
   if (pane.tab) pane.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   window.scrollTo(0, 0);
-  carOnFirstShow(!!c3);
+  carOnFirstShow(v.type === 'panel');
 }
 
 // a short line at the bottom, as HA's toast, for a link the demo cannot follow
@@ -228,21 +236,32 @@ function note(text) {
 }
 
 // the hash is matched against the views' paths, never used as a selector; anything else is the first view
+let shownHash = null;
 function route() {
   let path;
   try { path = decodeURIComponent(location.hash.slice(1)); } catch (e) { path = null; }
-  const pane = panes.find(p => p.view.path === path);
+  if (Object.hasOwn(MOVED, path)) return location.replace(`#${MOVED[path]}`);
+  const pane = placeIn(path) ? pagePane : panes.find(p => p.view.path === path);
+  shownHash = location.hash;
   if (!pane && location.hash) history.replaceState(null, '', `#${panes[0].view.path}`);
   show(pane || panes[0]);
 }
 window.addEventListener('hashchange', route);
-// back as HA goes back: through history when the subview was opened from here, else to the
-// view that links it
+// the page writes its place into the address without a hashchange, which this page and khe.ee's
+// around it (/ha/) follow. The scenarios' button lies over its front alone, and not over its settings
+let placeShown = null;
+const followPage = () => { if (location.hash !== shownHash) window.dispatchEvent(new HashChangeEvent('hashchange')); };
+viewsEl.addEventListener('khe-house-place', ({ detail: { place, settings } }) => {
+  placeShown = settings ? null : place;
+  sceneOpen.hidden = placeShown !== 'maja';
+  followPage();
+});
+// back as HA goes back: through history when the subview was opened from here, else to the page
 backBtn.addEventListener('click', () => {
   const came = cameFrom && cameFrom !== current;
   cameFrom = null;
   if (came) history.back();
-  else location.hash = parentOf(current).view.path;
+  else location.hash = pagePane.view.path;
 });
 
 // HA's tab bar: arrow keys move between tabs
@@ -261,7 +280,7 @@ sim.subscribe(() => {
   const h = hass();
   if (current && current.rendered) current.rendered.update(h);
   // a 3D card follows every change, also while another view is current, so it sees each arrival
-  for (const el of cards3d) if (!(current && current.el.contains(el))) el.hass = h;
+  for (const el of [page, ...cards3d]) if (el && !current?.el.contains(el)) el.hass = h;
   if (dialog.open && sim.states[openEntity] !== shownState) renderInfo();
 });
 
@@ -480,8 +499,11 @@ dialog.addEventListener('close', () => { dragging = false; });
 /* ---------- the drawer and the card's taps ---------- */
 
 menuBtn.addEventListener('click', () => drawer.showModal());
+// the page covers the bar, and its settings open what the bar's menu button does
+viewsEl.addEventListener('hass-toggle-menu', () => drawer.showModal());
 drawer.addEventListener('click', ev => {
   if (outside(drawer, ev) || ev.target.closest('[data-act="close"]')) drawer.close();
+  if (ev.target.closest('a[data-act="close"]')) { ev.preventDefault(); goPlace('maja'); }
 });
 
 /* ---------- scenarios: a story played on the simulated house (scenario.js) ---------- */
@@ -498,6 +520,7 @@ sceneDlg.querySelector('.sc-list').innerHTML = scenarios.map((s, i) => `<button 
 const fitScene = () => {
   if (!sceneBar.hidden && sceneBar.offsetHeight > (parseFloat(sceneBar.style.minHeight) || 0)) sceneBar.style.minHeight = `${sceneBar.offsetHeight}px`;
   document.documentElement.style.setProperty('--scene-h', sceneBar.hidden ? '0px' : `${sceneBar.offsetHeight}px`);
+  document.documentElement.classList.toggle('in-scene', !sceneBar.hidden);
   for (const el of cards3d) if (el.hasAttribute('panel')) el.isPanel = true;
 };
 new ResizeObserver(fitScene).observe(sceneBar);
@@ -518,30 +541,44 @@ function sceneDone(done) {
   sceneButton('close').hidden = !done;
 }
 
-function startScenario(s) {
+// the place the visitor looks at: none under the page's settings or on another view
+const placeNow = () => (current === pagePane ? placeShown : null);
+function goPlace(place) {
+  if (current !== pagePane) location.hash = place;
+  show(pagePane);
+  page.goTo(place);
+  followPage();
+}
+
+async function startScenario(s) {
   haltScene();
   takeCar();
-  const pane = panes.find(p => p.view.path === s.view) || panes[0];
-  show(pane);
-  if (location.hash.slice(1) !== pane.view.path) location.hash = pane.view.path;
-  // the scenario's sky is the shown view's 3D card's for the whole story, also while the visitor
-  // looks at another view; every other card returns to its own time. A hero's twin
-  // takes it too, so a resize across four columns keeps the story's sky.
-  const c3 = s.time ? shown3d() : null;
-  const sky = !c3 ? [] : heroes.has(c3) ? [...heroes] : [c3];
+  goPlace(s.place);
+  // a page shown for the first time adds its house once the card is defined, before this goes on
+  await customElements.whenDefined('house3d-card');
+  // the story moves on between the places, until the visitor picks one of their own
+  let told = s.place;
+  // the scenario's sky is the page's house's for the whole story, also while the visitor looks at
+  // another view; every other card returns to its own time
+  const sky = s.time ? pageHouse() : null;
   // play() checks the scenario before anything changes, so one it rejects leaves no bar or scene
   stopScene = play(s, sim, {
     car: carEntity,
-    onStep: st => { if (st.caption) beat(s.title, st.automation, st.caption); },
+    onStep: st => {
+      if (st.place && placeNow() === told) goPlace(told = st.place);
+      if (st.caption) beat(s.title, st.automation, st.caption);
+    },
     onTime: at => {
-      for (const el of sky) el.setScene({ time: at });
-      if (sky.length) { sceneTime = at; syncStills(); }
+      sky?.setScene({ time: at });
+      sceneTime = at;
+      syncStills();
     },
     onEnd: () => sceneDone(true)
   });
-  for (const el of cards3d) if (!sky.includes(el)) el.clearScene();
-  for (const el of sky) el.setScene({ time: s.time });
-  sceneTime = sky.length ? s.time : null;
+  page.restart();
+  for (const el of houses()) if (el !== sky) el.clearScene();
+  sky?.setScene({ time: s.time });
+  sceneTime = s.time;
   syncStills();
 
   sceneBar.style.minHeight = '';
@@ -560,12 +597,13 @@ function endScenario(restart) {
   sceneBar.hidden = true;
   if (!restart) return;
   sim.reset();
+  page.restart();
   sceneTime = null;
   syncStills();
-  for (const el of cards3d) el.clearScene();
+  for (const el of houses()) el.clearScene();
 }
 
-sceneBtn.addEventListener('click', () => sceneDlg.showModal());
+for (const b of document.querySelectorAll('[data-act="scenarios"]')) b.addEventListener('click', () => { drawer.close(); sceneDlg.showModal(); });
 sceneDlg.addEventListener('click', ev => {
   if (outside(sceneDlg, ev) || ev.target.closest('[data-act="close"]')) return sceneDlg.close();
   const b = ev.target.closest('[data-scenario]');

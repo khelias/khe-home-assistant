@@ -8,7 +8,7 @@
 // read the v1 engine's canvas CSS; the engine's touch-action is khe-house3d's to test.
 import { isLit, seasonOn, seasonWindow, sunAt } from '@khelias/house3d/runtime';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { NotGiven, bakedSet, bakedSource, mediaId, type Store } from '../../card/src/baked.js';
+import { NotGiven, bakedFiles, bakedSet, bakedSource, mediaId, sameSet, type Store } from '../../card/src/baked.js';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
 import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, lookOf, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
@@ -668,6 +668,7 @@ describe('the loading picture', () => {
 });
 
 const SET = { dir: 'house3d/a1b2', model: 'hash' };
+const OPEN = { url: './baked/{file}?v=1', model: 'hash' };
 
 describe('the house in baked light', () => {
   test('it shows in winter with a set, and Foto for whatever the set does not hold', () => {
@@ -682,8 +683,13 @@ describe('the house in baked light', () => {
     expect(look({ switches: { surroundings: false, future: false, trees: false } })).toBe('baked');
   });
 
-  test('config.baked is a set only with its folder and its model', () => {
+  test('config.baked is a set only with its folder or its address, and its model', () => {
     expect(bakedSet({ baked: SET })).toEqual(SET);
+    expect(bakedSet({ baked: OPEN })).toEqual(OPEN);
+    for (const baked of [{ url: OPEN.url }, { url: './baked/', model: 'h' }, { url: 1, model: 'h' }]) expect(bakedSet({ baked } as never)).toBeNull();
+    // the same address of another model is another set, and so is another address
+    expect(sameSet(OPEN, { ...OPEN })).toBe(true);
+    expect([sameSet(OPEN, { ...OPEN, model: 'x' }), sameSet(OPEN, { ...OPEN, url: './b/{file}' }), sameSet(OPEN, SET), sameSet(OPEN, null)]).toEqual([false, false, false, false]);
     for (const baked of [undefined, {}, { dir: 'x' }, { dir: '', model: 'h' }, { dir: 1, model: 'h' }]) expect(bakedSet({ baked } as never)).toBeNull();
     expect(bakedSet(undefined)).toBeNull();
   });
@@ -765,6 +771,18 @@ describe('the house in baked light', () => {
     end();
     vi.clearAllTimers();
     expect(await long).toMatch(/^blob:/);
+  });
+
+  test('an open set is read at its own address, without HA and without a store', async () => {
+    const { asked } = served(), hass = { callWS: () => { throw new Error('HA was asked'); } };
+    const source = bakedFiles(OPEN, () => hass as never);
+    expect(await source('geo.json')).toBe('./baked/geo.json?v=1');
+    expect(await source('house-day.ktx2')).toBe('./baked/house-day.ktx2?v=1');
+    // the engine fetches each address itself; only another try asks first whether the set is there
+    expect(asked).toEqual([]);
+    expect(await bakedFiles(OPEN, () => undefined, true)('geo.json')).toBe('./baked/geo.json?v=1');
+    served({ status: 404 });
+    await expect(bakedFiles(OPEN, () => undefined, true)('geo.json')).rejects.toThrow('not there');
   });
 
   test('a set of another model and a file HA does not give are refused', async () => {

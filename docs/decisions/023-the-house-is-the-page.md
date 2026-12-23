@@ -33,7 +33,9 @@ first: contents added to a finished page later had turned out ugly before.
 7. **The 3D card gets a bare mode** (`bare: true`): no buttons, sheets or credit of its own, moved by the page through its
    `stage`, and no room names: they lay over the house, and the family knows its rooms. The layer switches, Tulevik, the time and the day stay on the Overview's 3D view.
 8. **The last movement is drawn on the house's floor** in Toad instead of on a plan of its own.
-9. **The demo leaves the trial out.** The browser tests open it on the demo's made-up house.
+9. **The demo opens with it too** (amended 2026-12-23, the operator's call; it first left the trial out). khe.ee/ha shows the
+   house page and what it links to: `dashboard.live(old=False)`, the switch that also takes the old pages from the house
+   when their time is up. A scenario names the place it is told in and moves on between them.
 
 ## Alternatives considered
 

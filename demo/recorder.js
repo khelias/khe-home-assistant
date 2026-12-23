@@ -138,9 +138,9 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
   }
   // a PIR's or a door's rows (ADR-015): off at the start, short on-events by its hours of the day
   // (how many in an hour varies by the hour, the same on every load), none in the quiet minutes
-  // before its last change, which is its catalogue state `ago` minutes back
-  function pulses(p, start, end, now) {
-    const last = now - p.ago * 60e3, stop = now - Math.max(p.ago, p.quiet || 0) * 60e3 - 60e3;
+  // before its last change: that of the state it has now, or its catalogue state `ago` minutes back
+  function pulses(p, start, end, now, state = p.state, last = now - p.ago * 60e3) {
+    const stop = Math.min(last, now - (p.quiet || 0) * 60e3) - 60e3;
     const rows = [{ s: 'off', lu: start / 1000 }], add = (t, s) => { if (t > start && t <= end) rows.push({ s, lu: t / 1000 }); };
     for (let h = Math.floor(start / HOUR) * HOUR; h < stop; h += HOUR) {
       const at = hourOf(h), rate = ((p.hours || []).find(([a, b]) => at >= a && at < b) || [0, 0, 0])[2];
@@ -150,11 +150,11 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
         if (t + 45e3 < stop) { add(t, 'on'); add(t + 45e3, 'off'); }
       }
     }
-    if (p.state === 'on') add(last, 'on');
+    if (state === 'on') add(last, 'on');
     else { add(last - 40e3, 'on'); add(last, 'off'); }
     return rows;
   }
-  function history(msg, now) {
+  function history(msg, now, states) {
     const start = Date.parse(msg.start_time), end = Math.min(msg.end_time ? Date.parse(msg.end_time) : now, now);
     const out = {};
     for (const id of msg.entity_ids || []) {
@@ -164,7 +164,8 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
       if (p.kind === 'wave') {
         for (let t = Math.ceil(start / FIVE) * FIVE; t <= end; t += FIVE) rows.push({ s: at(id, t).toFixed(p.decimals), lu: t / 1000 });
       } else if (p.kind === 'pulses') {
-        rows.push(...pulses(p, start, end, now));
+        const s = states[id];
+        rows.push(...(s ? pulses(p, start, end, now, s.state, Date.parse(s.last_changed)) : pulses(p, start, end, now)));
       } else if (p.kind === 'duty') {
         const on = t => dutyOn(p, t);
         let last = null;
@@ -193,10 +194,10 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
   const forecastCall = msg => msg.type === 'call_service' && msg.domain === 'weather' && msg.service === 'get_forecasts' && msg.return_response
     && spec.weather && [(msg.target || {}).entity_id].flat().includes(spec.weather.entity);
 
-  // HA's WebSocket answer to one message, as a Promise
-  function callWS(msg, now = Date.now()) {
+  // HA's WebSocket answer to one message, as a Promise; states: the simulated ones, which a story sets
+  function callWS(msg, now = Date.now(), states = {}) {
     if (msg.type === 'recorder/statistics_during_period') return Promise.resolve(statistics(msg, now));
-    if (msg.type === 'history/history_during_period') return Promise.resolve(history(msg, now));
+    if (msg.type === 'history/history_during_period') return Promise.resolve(history(msg, now, states));
     if (forecastCall(msg)) return Promise.resolve({ context: null, response: { [spec.weather.entity]: { forecast: forecast(now) } } });
     return Promise.reject(new Error(`unknown command ${msg.type}`));
   }
@@ -256,7 +257,16 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
       const said = hinnang[ratio < 0.95 ? 'below' : ratio > 1.05 ? 'above' : 'near'];
       if (said) attributes.hinnang = said;
       out[f.level] = { state: word, attributes };
-
+      // the cheapest hours in a row, as the house's sensors name them: on the next day that still has
+      // a start between the band's hours, and how much below that band's dearest
+      for (const w of f.windows || []) {
+        const starts = prices.flatMap((x, i) => {
+          const run = prices.slice(i, i + w.hours), h = hourOf(x.s * 1000);
+          return x.s * 1000 >= hourStart(now) && h >= w.from && h <= w.to && run.length === w.hours ? [{ s: x.s * 1000, day: dayOf(x.s * 1000), mean: run.reduce((a, r) => a + r.t, 0) / w.hours }] : [];
+        });
+        const band = starts.filter(x => x.day === starts[0].day).sort((a, b) => a.mean - b.mean || a.s - b.s), best = band[0], worst = band[band.length - 1];
+        if (best) out[w.entity] = { state: new Date(best.s).toISOString(), attributes: { keskmine: round(best.mean * 100, 1), vahe: Math.round((1 - best.mean / worst.mean) * 100) } };
+      }
     }
     // the TV by its duty hours (ADR-017): its state and app now, each app's hours today with the
     // hour now so far, yesterday's total and today's sessions, so the Teler cards agree with the

@@ -46,6 +46,35 @@ SAME = {
 }
 
 EN = {
+    # the house page (ADR-023)
+    "õhuvool alandatud": "airflow reduced",
+    "Väljas, pumba andur": "Outdoor, the pump's sensor",
+    "Tasuvus": "Payback",
+    "Pesu 4 tundi": "Laundry, 4 hours",
+    "Saun 2 tundi": "Sauna, 2 hours",
+    "Kõik mõõtjad": "All meters",
+    "HA energiavaade": "HA's energy view",
+    "NVR-i ketas": "NVR disk",
+    "3D-mudel": "3D model",
+    "häire": "alarm",
+    "sisenemise viivitus": "entry delay",
+    "valvesse minek": "arming",
+    "valves": "armed",
+    "valvest maas": "disarmed",
+    "Boileri elekter. Küte oma elektrit ei mõõda": (
+        "The boiler's electricity. The heating does not meter its own"
+    ),
+    "Käib, lõpeb ise, kui vesi on soe.": "Running, ends by itself once the water is hot.",
+    "režiim, boileri siht, teavitused": "mode, boiler target, notifications",
+    "ajakava, ECO, kamin, eemal": "schedule, ECO, fireplace, away",
+    "vihmareegel, õhtune valgus": "rain rule, evening light",
+    "heledus, ajad ja reeglid": "brightness, times and rules",
+    "liikumistuvastus, põhivood": "motion detection, main streams",
+    "kellaaeg, aastaaeg, kihid, tulevik": "time, season, layers, plans",
+    "uuendused, võrk, telefon, börsi toorandmed": "updates, network, phone, raw price data",
+    # only with the old pages, which the tests read and the demo leaves out
+    "Vanad lehed": "Old pages",
+    "Kodu, Energia, Soojuspump ja teised": "Home, Energy, Heat pump and others",
     # A3 (ADR-012)
     # A3 Ventilatsioon
     "Ajakava, ECO, kamin, eemal": "Schedule, fireplace, away",
@@ -284,7 +313,7 @@ EN = {
     "Valvepaneel annab sisenemise viivituse, koodi võib veel sisestada.": "The panel starts the entry delay; the code can still be entered.",
     "Liikumine jõuab köök-elutuppa.": "The motion reaches the kitchen and living room.",
     "Koodi ei sisestatud ja valvepaneel läheb häiresse.": "No code was entered and the panel goes into alarm.",
-    "Liikumise kaart näitab, kus andur enne häiret viimati käivitus.": "The motion card shows where a sensor last fired before the alarm.",
+    "Joon maja põrandal näitab, kust liikumine enne häiret läbi läks.": "The line on the floor shows the way the motion went before the alarm.",
     "Uks jäi lahti": "A door left open",
     "Garaaž on valves ja terrassi uks jääb lahti.": "The garage is armed and the terrace door is left open.",
     "Garaaž on valves, maja mitte.": "The garage is armed, the house is not.",
@@ -466,8 +495,8 @@ EN = {
     "Elutoa lamp süttib: selle lülitab sisse inimene, mitte automaatika.": (
         "The living room lamp comes on: a person switches it on, not an automation."
     ),
-    "Liikumisandurite rada näitab, kust inimene läbi läks.": (
-        "The trail of motion sensors shows the way the person went."
+    "Joon põrandal näitab, kust inimene läbi läks.": (
+        "The line on the floor shows the way the person went."
     ),
     "Hommik": "Morning",
     "Inimene ärkab ja liigub magamistoast kööki.": (
@@ -480,8 +509,8 @@ EN = {
     "Pesuruumis on liikumine.": "Motion in the bathroom.",
     "Elutoa lamp süttib.": "The living room lamp comes on.",
     "Magamistoa lamp kustutatakse.": "The bedroom lamp is switched off.",
-    "Rada näitab hommikust teekonda magamistoast kööki.": (
-        "The trail shows the morning's way from the bedroom to the kitchen."
+    "Joon põrandal näitab teekonda magamistoast kööki.": (
+        "The line on the floor shows the way from the bedroom to the kitchen."
     ),
     "Öine sissetung": "Break-in at night",
     "Öösel, kui valve on peal, avaneb terrassi uks.": (
@@ -515,7 +544,7 @@ EN = {
         "The pergola is open and the roof automation is on."
     ),
     "Hakkab sadama, 1,2 mm tunnis.": "It starts to rain, 1.2 mm an hour.",
-    "Katus sulgub.": "The roof closes.",
+    "Katus saab käsu sulguda.": "The roof is told to close.",
     "Telefoni tuleb teavitus, et sajab ja katus suleti.": (
         "A notification reaches the phone: it is raining and the roof was closed."
     ),
@@ -537,8 +566,8 @@ EN = {
     "Pergola tuled süttivad seatud heledusega.": "The pergola lights come on at the set brightness.",
     "Kell on 15.40.": "It is 15:40.",
     "Kell on 15.54, päike loojub.": "It is 15:54, the sun sets.",
-    "Kell on 16.10, taevas tumeneb ja pergola tuled paistavad.": (
-        "It is 16:10, the sky darkens and the pergola lights show."
+    "Kell on 16.10, läheb pimedaks ja pergola tuled paistavad.": (
+        "It is 16:10, it gets dark and the pergola lights show."
     ),
     "Pergola: vihm sulgeb katuse": "Pergola: rain closes the roof",
     "Pergola: valgustus loojangul": "Pergola: lights at sunset",

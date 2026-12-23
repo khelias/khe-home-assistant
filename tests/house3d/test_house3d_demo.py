@@ -2,6 +2,7 @@
 
 Run from the repo root: python3 -I -m unittest discover -s tests/house3d -v
 """
+import gzip
 import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
@@ -83,7 +84,7 @@ class Demo(unittest.TestCase):
             data = {n: json.loads((out / n).read_text(encoding="utf-8")) for n in self.DATA_FILES}
             for lang in ("", ".en"):
                 views = data[f"dashboard{lang}.json"]["views"]
-                self.assertEqual((views[0]["path"], views[-1]["path"]), ("kodu", "maja-3d"))
+                self.assertEqual((views[0]["path"], views[-1]["path"]), ("maja", "maja-3d"))
                 self.assertIn("states", data[f"states{lang}.json"])
                 self.assertTrue(data[f"series{lang}.json"])
             self.assertIn("walls", data["model.en.json"])
@@ -127,6 +128,39 @@ class Demo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp)
             self.assertEqual(sorted(f.name for f in (out / "stills").iterdir()), want)
+
+    def test_the_baked_set_is_the_demo_models_and_goes_out_whole(self):
+        model = hb.demo_model()
+        # worked out without Node, it is the engine's own hash of the demo house
+        self.assertEqual(hb.model_hash(model), house3d_cli.card_model_hash(DEMO_HOUSE))
+        baked = hb.baked_config(model)
+        self.assertEqual(baked["model"], hb.model_hash(model))
+        want = {f.name for f in hb.demo_baked()}
+        # the whole set and nothing else lies in the repo
+        self.assertEqual({f.name for f in (DEMO / "baked").iterdir()}, want)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp)
+            # in a folder named by the set's hash, with the geometry packed beside it
+            lit = out / baked["url"].removesuffix("/{file}")
+            self.assertEqual([f.name for f in (out / "baked").iterdir()], [lit.name])
+            self.assertEqual({f.name for f in lit.iterdir()}, want | {"geo.bin.gz"})
+            packed = (lit / "geo.bin.gz").read_bytes()
+            self.assertEqual(gzip.decompress(packed), (lit / "geo.bin").read_bytes())
+            # the page and the 3D view both take it, in both languages
+            for name in ("dashboard.json", "dashboard.en.json"):
+                views = json.loads((out / name).read_text(encoding="utf-8"))["views"]
+                self.assertEqual(views[0]["cards"][0]["house"]["baked"], baked)
+                self.assertEqual(views[-1]["cards"][0]["baked"], baked)
+
+    def test_a_set_of_another_model_stops_the_build_and_a_new_one_gets_a_new_address(self):
+        model = hb.demo_model()
+        with self.assertRaises(SystemExit):
+            hb.baked_config({**model, "ceiling": 9})
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "demo"
+            shutil.copytree(DEMO, copy)
+            (copy / "baked/geo.bin").write_bytes(b"new")
+            self.assertNotEqual(hb.baked_config(model, copy)["url"], hb.baked_config(model)["url"])
 
     def test_demo_version_follows_the_demo_files_only(self):
         with tempfile.TemporaryDirectory() as tmp:

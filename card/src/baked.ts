@@ -2,21 +2,31 @@
 // model (khe-house3d scripts/house3d-bake-light.sh), in HA's media folder, which answers a signed-in
 // user only, and only for an image's name: every file ends in .png whatever it holds
 // (scripts/house3d-media.py). config.baked, written by ha-dashboard.py while the set matches the
-// model, names its folder and the model's hash.
+// model, names its folder and the model's hash. A made-up house's set may lie in the open instead: the
+// demo's config.baked gives its files' address (scripts/house3d-build.py).
 import type { CardConfig, Hass } from './types.js';
 
-export interface BakedSet {
+export interface MediaSet {
   /** The set's folder under HA's media, one per set, so a new set never mixes with an old one. */
   dir: string;
   /** The card model's hash the set has to be made from. */
   model: string;
 }
+export interface OpenSet {
+  /** Where a file of a set anyone may read is, its name in place of {file}. */
+  url: string;
+  model: string;
+}
+export type BakedSet = MediaSet | OpenSet;
 
 /** config.baked, or null when it is not a set. */
 export function bakedSet(c: Pick<CardConfig, 'baked'> | undefined): BakedSet | null {
-  const b = c?.baked;
-  return b && typeof b.dir === 'string' && b.dir && typeof b.model === 'string' && b.model ? { dir: b.dir, model: b.model } : null;
+  const { dir, url, model } = c?.baked ?? {};
+  if (typeof model !== 'string' || !model) return null;
+  if (typeof dir === 'string' && dir) return { dir, model };
+  return typeof url === 'string' && url.includes('{file}') ? { url, model } : null;
 }
+export const sameSet = (a: BakedSet | null, b: BakedSet | null): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export const mediaId = (dir: string, file: string): string => `media-source://media_source/local/${dir}/${file}.png`;
 
@@ -100,12 +110,29 @@ export class NotGiven extends Error {
 
 const KEPT_MS = 60_000;
 
+/** The engine's `baked` option for either kind of set; `fresh` leaves the browser's stored files out of it. */
+export function bakedFiles(set: BakedSet, hass: () => Hass | undefined, fresh = false): (file: string) => Promise<string> {
+  return 'url' in set ? openSource(set, fresh) : bakedSource(set, hass, fresh ? Promise.resolve(null) : setStore(set.dir));
+}
+
 /**
- * The engine's `baked` option: an address for each of the set's files, from the store or from HA. Throws on a set made from
+ * An open set's files at their own addresses, which a page's content security policy lets through. Its build checked the
+ * set against the model (scripts/house3d-build.py), so the engine alone reads them; `fresh` asks first whether they are there.
+ */
+function openSource(set: OpenSet, fresh: boolean): (file: string) => Promise<string> {
+  return async (file) => {
+    const url = set.url.replace('{file}', file);
+    if (fresh && !(await within(fetch(url), RESOLVE_MS)).ok) throw new Error(`${file}: not there`);
+    return url;
+  };
+}
+
+/**
+ * The engine's `baked` option for a set in HA: an address for each of the set's files, from the store or from HA. Throws on a set made from
  * another model than config.baked says, and on a file HA does not give; the card then shows Foto. A file asked for again
  * did not work the first time, so it comes from HA and replaces the stored one.
  */
-export function bakedSource(set: BakedSet, hass: () => Hass | undefined, store: Promise<Store | null>): (file: string) => Promise<string> {
+export function bakedSource(set: MediaSet, hass: () => Hass | undefined, store: Promise<Store | null>): (file: string) => Promise<string> {
   const pulse: Pulse = { at: 0 };
   const once = async (file: string): Promise<Blob> => {
     const { url } = (await within(hass()!.callWS({ type: 'media_source/resolve_media', media_content_id: mediaId(set.dir, file) }), RESOLVE_MS)) as { url: string };

@@ -8,15 +8,14 @@ anyone setting up their own: the YAML packages, a generator for the
 dashboard, small tools for HA's API, and a 3D view of the house that shows
 the devices in place. [Try the dashboard](https://khe.ee/ha/): the house's
 own dashboard, made by the same generator, on a made-up demo house with
-simulated devices and made-up history. It opens on home with the 3D house on
-top, then energy, heat pump, ventilation, pergola, alarm, cameras and TV,
-with the full 3D view last, in Estonian or English; tap a tile to control it
-as in Home Assistant, and watch the car drive in through the gate. The
-toolbar's scenarios play short stories on it, such as coming home, a
-break-in at night or rain on the pergola, and mark what the house's real
-automations do.
+simulated devices and made-up history, in Estonian or English. The 3D house
+fills the screen and its five places, house, rooms, climate, energy and yard,
+are flights round it with that place's readings and controls over it. Watch
+the car drive in through the gate, or play one of the scenarios: short
+stories such as coming home, a break-in at night or rain on the pergola,
+which mark what the house's real automations do.
 
-[![The demo dashboard at khe.ee/ha: the made-up house in 3D with its device markers, beside the electricity price card](docs/screenshot.png)](https://khe.ee/ha/)
+[![The demo dashboard at khe.ee/ha: the made-up house in 3D on its snowy plot, with the indoor readings on its left, the electricity price on its right and its five places in a bar under it](docs/screenshot.png)](https://khe.ee/ha/)
 
 ## How it works
 
@@ -81,7 +80,7 @@ its backup stay on the server and in
 - [docs/operational-notes.md](docs/operational-notes.md) - integration quirks
   and the 3D view
 - [docs/decisions/](docs/decisions/) - this repo's decisions: the dashboard's
-  own cards, the demo, the A3 view
+  own cards, the demo, the house as the page
 - [ROADMAP.md](ROADMAP.md) - where the house automation is going
 - [khe-architecture](https://github.com/khelias/khe-architecture) - the
   estate this repo belongs to

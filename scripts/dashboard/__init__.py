@@ -155,7 +155,7 @@ from .security import (
     plan_slice,
     valve,
 )
-from .trial import live, trial
+from .trial import OLD_PAGES, live, trial
 
 __all__ = [
     "ACTIVE_ALARMS",
@@ -207,6 +207,7 @@ __all__ = [
     "NOT_MIDDLE",
     "NOT_THREE",
     "NVR",
+    "OLD_PAGES",
     "ONOFF",
     "OUTDOOR",
     "PANEL_TEMP",

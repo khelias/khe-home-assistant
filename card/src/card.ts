@@ -1,7 +1,7 @@
 // The Home Assistant card for the house 3D view. The model (every layer but showcase) arrives in
 // the card config, written by scripts/ha-dashboard.py; this file carries no house data.
 import type { SunNow, SunPlace, Viewer, ViewState } from '@khelias/house3d/runtime';
-import { NotGiven, bakedSet, bakedSource, setStore } from './baked.js';
+import { NotGiven, bakedFiles, bakedSet, sameSet, setStore } from './baked.js';
 import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
 import { carHome, carMove, startCar } from './car.js';
 import { assetsUrl, cardLayers, heroMount, layerDefault, lightDevice, lookOf, skyOf, viewerOptions } from './config.js';
@@ -128,7 +128,7 @@ export class House3dCard extends Base implements CameraHost {
     const old = this._config;
     const heroChanged = !!old && hero !== this._isHero;
     const overlayChanged = !!old && !!old.overlay !== !!config.overlay;
-    const changed = !!old && (heroChanged || overlayChanged || !!old.bare !== !!config.bare || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || old.baked?.dir !== config.baked?.dir || old.baked?.model !== config.baked?.model || old.tufts !== config.tufts);
+    const changed = !!old && (heroChanged || overlayChanged || !!old.bare !== !!config.bare || old.home_margin !== config.home_margin || old.model !== config.model || old.language !== config.language || old.full_view !== config.full_view || old.lights !== config.lights || !sameSet(bakedSet(old), bakedSet(config)) || old.tufts !== config.tufts);
     this._config = config;
     this._lang = langOf(config.language);
     this._t = TEXT[this._lang];
@@ -406,7 +406,7 @@ export class House3dCard extends Base implements CameraHost {
     const options = (): Parameters<Engine['createViewer']>[2] => ({
       ...viewerOptions(this._config, {
         start,
-        ...(set && start.style === 'baked' && { baked: bakedSource(set, () => this._hass, setStore(set.dir)) }),
+        ...(set && start.style === 'baked' && { baked: bakedFiles(set, () => this._hass) }),
         sun: place ? mod.sunAt(place, this._time || now).alt : undefined,
         assets: assetsUrl(import.meta.url),
         car: startCar(this._car || undefined, this._hass),
@@ -448,7 +448,7 @@ export class House3dCard extends Base implements CameraHost {
       console.warn('house3d-card: the baked set, showing Foto', e);
       this._bakedLost = this._bakedRetried && !(e instanceof NotGiven && e.late) ? Infinity : Date.now();
       // a stored file that cannot be drawn would fail every visit
-      if (set && !(e instanceof NotGiven)) void setStore(set.dir).then((s) => s?.clear()).catch(() => undefined);
+      if (set && 'dir' in set && !(e instanceof NotGiven)) void setStore(set.dir).then((s) => s?.clear()).catch(() => undefined);
       start.style = 'photo';
       return start3d();
     });
@@ -890,7 +890,7 @@ export class House3dCard extends Base implements CameraHost {
     const set = bakedSet(this._config), view = this._view;
     this._bakedLost = Date.now();
     if (!set) return;
-    try { await bakedSource(set, () => this._hass, Promise.resolve(null))('geo.json'); } catch { return; }
+    try { await bakedFiles(set, () => this._hass, true)('geo.json'); } catch { return; }
     if (this._view !== view || !this._atRest()) return;
     this._bakedLost = 0;
     this._bakedRetried = true;

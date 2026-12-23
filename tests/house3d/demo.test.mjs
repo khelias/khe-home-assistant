@@ -62,43 +62,18 @@ test("a demo camera's picture is the one for the hour and the season, and each i
   }
 });
 
-test("the shipped data: the house's Overview, A3 first and 3D last, on the demo house", () => {
+test('the shipped data: the house page first, what it leads to, 3D last, on the demo house', () => {
   assert.ok(model.devices.length > 0 && model.car && model.car.entity);
   const cams = Object.fromEntries(dashboard.views.filter(v => v.path.startsWith('kaamera-')).map(v => [v.path.replace('kaamera-', 'camera.'), `/lovelace/${v.path}`]));
   const [first, last] = [dashboard.views[0], dashboard.views.at(-1)];
-  assert.deepEqual([first.path, last.path], ['kodu', 'maja-3d']);
+  assert.deepEqual([first.path, last.path], ['maja', 'maja-3d']);
   // the demo has one entity per camera, so a still comes from the camera itself
-  const stills = Object.fromEntries(Object.keys(cams).map(id => [id, id]));
-  assert.deepEqual(last.cards, [{ type: 'custom:house3d-card', views: cams, stills, tufts: false }]);
-  assert.equal(typed(first).filter(c => c.type === 'custom:house3d-card').length, 4, 'the hero of each layout');
-  assert.ok(first.background && first.sections[0].row_span === 2 && first.sections[1].row_span === 3);
-  for (const p of ['energia', 'soojuspump', 'ventilatsioon', 'pergola', 'valve', 'kaamerad', 'teler']) assert.ok(dashboard.views.some(v => v.path === p), p);
+  const stills = Object.fromEntries(Object.keys(cams).map(id => [id, id])), { baked } = last.cards[0];
+  assert.deepEqual(last.cards, [{ type: 'custom:house3d-card', views: cams, stills, tufts: false, baked }]);
+  assert.deepEqual(first.cards.map(c => [c.type, c.house]), [['custom:khe-house-page', { views: cams, stills, tufts: false, baked }]]);
+  assert.match(baked.url, /^\.\/baked\/[0-9a-f]{10}\/\{file\}$/);
+  for (const p of ['kodu', 'energia', 'soojuspump', 'ventilatsioon', 'pergola', 'valve', 'kaamerad', 'teler']) assert.ok(!dashboard.views.some(v => v.path === p), p);
   assert.ok(dashboard.views.some(v => v.subview && v.path.startsWith('kaamera-')));
-});
-
-// HA's screen condition at a viewport width, for A3's min-width and min-max queries
-function atWidth(width, fn) {
-  const was = globalThis.matchMedia;
-  globalThis.matchMedia = q => {
-    const m = /^(not all and )?\(min-width: (\d+)px\)(?: and \(max-width: (\d+)px\))?$/.exec(q);
-    assert.ok(m, q);
-    const inside = width >= Number(m[2]) && (!m[3] || width <= Number(m[3]));
-    return { matches: !m[1] === inside };
-  };
-  try { return fn(); } finally { globalThis.matchMedia = was; }
-}
-
-test('A3 shows one 3D hero at every width, the wide layouts at the demo\'s own column counts', () => {
-  const kodu = dashboard.views[0];
-  for (const [width, stretch, spans] of [[1720, 'beside', [2, 1, 1, 2]], [1716, 'beside', [2, 1, 1, 2]], [1715, true, [1, 2, 1]], [1480, true, [1, 2, 1]], [1428, true, [1, 2, 1]], [1427, true, [2, 1, 2, 1]], [1280, true, [2, 1, 2, 1]], [1076, true, [2, 1, 2, 1]], [1075, true, [1, 1, 1, 1]], [820, true, [1, 1, 1, 1]], [375, true, [1, 1, 1, 1]]]) {
-    atWidth(width, () => {
-      const heroes = typed(kodu).filter(c => c.type === 'custom:house3d-card' && visible(c.visibility, data.states));
-      assert.deepEqual(heroes.map(c => c.stretch), [stretch], `${width} px`);
-      // as HA's hui-section: a section with none of its cards shown takes no cell
-      const shown = kodu.sections.filter(sec => sec.cards.some(c => visible(c.visibility, data.states)));
-      assert.deepEqual(shown.map(sec => sec.column_span || 1), spans, `${width} px`);
-    });
-  }
 });
 
 test('every card type and tile feature in the dashboard has a renderer', () => {
@@ -125,7 +100,7 @@ test('every mdi icon is drawn and no tile falls back to the generic icon', () =>
 
 test('every perform-action runs through the simulation and changes its target', () => {
   const performs = actions.filter(a => a.action === 'perform-action');
-  assert.ok(performs.length > 10);
+  assert.ok(performs.length > 5); // the settings', the page's own go through its buttons (tests/browser/demo.spec.ts)
   for (const a of performs) {
     const sim = createSim(data, noTimers);
     const [domain, service] = a.perform_action.split('.');
@@ -223,17 +198,6 @@ test('visibility: state and state_not single and listed, numeric_state, or, and'
 
 test('every visibility condition in the dashboard evaluates on the starting states', () => {
   for (const c of all.filter(c => c.visibility)) assert.equal(typeof visible(c.visibility, createSim(data, noTimers).states), 'boolean');
-  // A3's title and chips: one way under the hero, another beside it, by HA's screen condition
-  const screens = all.flatMap(c => (c.visibility || []).filter(v => v.condition === 'screen'));
-  assert.ok(screens.length >= 3);
-  const matchMedia = q => ({ matches: q === screens[0].media_query });
-  globalThis.matchMedia = matchMedia;
-  try {
-    assert.equal(visible([screens[0]], {}), true);
-    assert.equal(visible([{ condition: 'screen', media_query: '(min-width: 99999px)' }], {}), false);
-  } finally {
-    delete globalThis.matchMedia;
-  }
 });
 
 test("a nowrite tile's icon tap and body tap change nothing", async () => {

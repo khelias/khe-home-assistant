@@ -104,6 +104,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   .page:not([data-place="maja"]) .front{opacity:0;visibility:hidden}
   .set{position:absolute;left:0;right:0;bottom:0;top:calc(var(--st) + 104px);box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:36px}
   .set[hidden]{display:none}
+  /* a phone's settings start where the pills lie: no half of one above them */
+  .side:not(.wide) .pills{visibility:hidden}
   .set .x{position:absolute;right:16px;top:14px;z-index:1;width:44px;height:44px;border-radius:22px;background:var(--fill);display:flex;align-items:center;justify-content:center}
   nav{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;padding:10px 10px max(16px,var(--sb));display:flex;transition:background-color 300ms ease}
   .page:not([data-place="maja"]) nav,.page.side nav{background:var(--nav)}
@@ -180,6 +182,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     setConfig(config) {
       super.setConfig(config);
       this._memos.clear();
+      // what was read was another config's, or a demo's before it began again
+      this._loads.clear();
+      this._live = {};
       this._views = Object.fromEntries(PLACES.map(p => [p, { ...VIEWS[p], ...(config.views || {})[p] }]));
       if (this._house) this._house.setConfig(this._houseConfig());
     }
@@ -268,6 +273,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       if (this._ro || typeof ResizeObserver !== 'function') return;
       this._ro = new ResizeObserver(() => this._measure());
       this._ro.observe(this._el.front);
+      this._ro.observe(this._el.wx);
       this._ro.observe(this);
     }
     // the 3D card is a resource of its own: the page is there without it, on its ground
@@ -300,6 +306,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._page.style.setProperty('--panel', `${panelOf(width)}px`);
       this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.scroll.firstElementChild).paddingTop) - 22) || 0 };
       this._stage();
+      // the front page's values stand under the weather block on a wide screen
+      const wx = wide ? this._el.wx.offsetHeight : 0;
+      if (wx !== this._wx) { this._wx = wx; this._page.style.setProperty('--wx', `${wx}px`); }
     }
     _stage() {
       const h = this._house, size = this._size;
@@ -330,11 +339,13 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         sheet.classList.remove('in');
         void sheet.offsetWidth;
         sheet.classList.add('in');
-        history.replaceState(history.state, '', `${location.pathname}${location.search}${place === 'maja' ? '' : `#${place}`}`);
       }
+      history.replaceState(history.state, '', `${location.pathname}${location.search}${place === 'maja' ? '' : `#${place}`}`);
       this._drawNow();
       this._measure();
     }
+    // for what lies around the page: a place, with nothing of the page's own over it
+    goTo(place) { this._go(place); }
     _openSide(on) {
       this._side = on;
       this._drawNow();
@@ -394,6 +405,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       if (this._place === 'maja') this._patch(el.front, side.front(x));
       else if (contents[this._place]) this._slots(el.sheet, contents[this._place].sections(x));
       el.set.hidden = !this._side;
+      // where the page stands, for what lies around it: replaceState tells no one
+      const at = `${this._place} ${this._side}`;
+      if (at !== this._told) { this._told = at; this.dispatchEvent(new CustomEvent('khe-house-place', { bubbles: true, composed: true, detail: { place: this._place, settings: this._side } })); }
       if (this._side) this._slots(el.set, side.settings(x));
       const trail = this._place === 'toad' && contents.toad?.trail ? contents.toad.trail(x) : null, key = JSON.stringify(trail);
       if (key !== this._trailKey) { this._trailKey = key; this._trail = trail; this._stage(); }

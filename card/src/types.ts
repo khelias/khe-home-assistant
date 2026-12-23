@@ -76,7 +76,7 @@ export interface CardConfig {
   overlay?: { type?: unknown };
   views?: Record<string, string>;
   stills?: Record<string, string>;
-  baked?: { dir?: unknown; model?: unknown };
+  baked?: { dir?: unknown; url?: unknown; model?: unknown };
 }
 
 /** What the card shows: the house in baked light, or Foto where there is no set for it (ADR-022). */

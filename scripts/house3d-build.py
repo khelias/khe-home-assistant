@@ -11,8 +11,8 @@ The demo build reads only committed files, so it needs python3 alone (khe-sites 
 checkout): the card and the engine as `npm run build` wrote them into house3d/ (their version is
 house3d/build.json's), demo/model.json, the made-up demo house's card model written by the same
 build, never a model argument or HOUSE3D_MODEL, and writes every .html, .js, .css and .svg of
-demo/, its cameras' pictures (demo/stills/), the dashboard cards (cards/khe-cards.js), model.json with every layer the card gets in HA,
-and the dashboard: the house's Overview on made-up data (scripts/dashboard_demo.py) as
+demo/, its cameras' pictures (demo/stills/), its house in baked light (demo/baked/), the dashboard cards (cards/khe-cards.js), model.json with every layer the card gets in HA,
+and the dashboard: the house's own on made-up data (scripts/dashboard_demo.py) as
 dashboard.json, their starting states as states.json, their chart data as series.json and the
 scenarios a visitor plays (scripts/dashboard_scenarios.py) as scenarios.json, the simulated
 recorder it reads its history and dated states from as recorder.json (one file for both
@@ -25,6 +25,7 @@ public; the dashboard comes from the generator, which names the real house's dev
 check.sh scans the demo build with the real model whenever one is at hand.
 """
 
+import gzip
 import hashlib
 import json
 import re
@@ -36,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_demo
 import dashboard_scenarios
 import house3d_cli
+from house3d_set import set_files, set_hash
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "house3d"
@@ -47,6 +49,7 @@ DEMO_MODEL = DEMO / "model.json"
 ENGINE = "house3d.js"
 DEMO_SUFFIXES = (".html", ".js", ".css", ".svg")
 STILLS = "stills"
+BAKED = "baked"
 
 
 def version_of(path, name):
@@ -75,6 +78,34 @@ def demo_stills(demo=DEMO):
     return sorted((Path(demo) / STILLS).glob("*.webp"))
 
 
+def demo_baked(demo=DEMO):
+    """The demo house's baked set (khe-house3d scripts/house3d-bake-light.sh made it)."""
+    return set_files(Path(demo) / BAKED)
+
+
+def baked_dir(demo=DEMO):
+    """Where the set lies in the build: its hash is a folder, not a query, so an address asked for
+    before or after its build is live is a miss and never another set's file, kept for a year."""
+    return f"{BAKED}/{set_hash(demo_baked(demo))[:10]}"
+
+
+def model_hash(model):
+    """The engine's hash of a card model (`house3d hash`), worked out here: this build has no Node."""
+    text = json.dumps(model, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def baked_config(model, demo=DEMO):
+    """The 3D cards' `baked`: where the set lies beside the page (baked_dir) and the model it was
+    made from. A set of another model stops the build: the page would show Foto."""
+    of = json.loads((Path(demo) / BAKED / "geo.json").read_text(encoding="utf-8"))["model"]
+    if of != model_hash(model):
+        sys.exit(
+            "demo/baked is of another demo/model.json: bake it again (docs/operational-notes.md)"
+        )
+    return {"url": f"./{baked_dir(demo)}/{{file}}", "model": of}
+
+
 def demo_model():
     return json.loads(DEMO_MODEL.read_text(encoding="utf-8"))
 
@@ -83,12 +114,13 @@ def demo_data(model):
     """The demo dashboard's generated files, name -> text: the config, states, series and
     scenarios, and the same in English with the demo house's model (ADR-003)."""
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    baked = baked_config(model)
     return {
         "model.json": dump(model),
-        "dashboard.json": dump(dashboard_demo.demo_config(model)),
+        "dashboard.json": dump(dashboard_demo.demo_config(model, baked)),
         "states.json": dump(dashboard_demo.demo_states(model)),
         "series.json": dump(dashboard_demo.demo_series()),
-        "dashboard.en.json": dump(dashboard_demo.demo_config_en(model)),
+        "dashboard.en.json": dump(dashboard_demo.demo_config_en(model, baked)),
         "states.en.json": dump(dashboard_demo.demo_states_en(model)),
         "series.en.json": dump(dashboard_demo.demo_series_en()),
         "model.en.json": dump(dashboard_demo.demo_model_en(model)),
@@ -133,6 +165,12 @@ def build_demo(outdir):
     (out / STILLS).mkdir(exist_ok=True)
     for f in demo_stills():
         shutil.copyfile(f, out / STILLS / f.name)
+    lit = out / baked_dir()
+    lit.mkdir(parents=True, exist_ok=True)
+    for f in demo_baked():
+        shutil.copyfile(f, lit / f.name)
+    # the geometry goes out packed: khe-homelab's nginx sends the .gz beside a file, and Cloudflare packs no .bin
+    (lit / "geo.bin.gz").write_bytes(gzip.compress((lit / "geo.bin").read_bytes(), 9, mtime=0))
     for name, text in data.items():
         (out / name).write_text(text, encoding="utf-8")
     print(f"built demo {out} (card {version}, cards v{cards}, demo {demo})")

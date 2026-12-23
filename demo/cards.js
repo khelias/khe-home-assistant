@@ -17,9 +17,7 @@ const nf1 = nf(1);
 const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 const dtf = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-// the house's own cards (cards/khe-cards.js), drawn by themselves as HA mounts a custom: type
-const KHE_TYPES = ['price', 'tile', 'chips', 'heading', 'status', 'month', 'days', 'period', 'span', 'trend', 'payback', 'split', 'reading', 'forecast', 'motion', 'cameras', 'tv', 'usage'].map(k => `custom:khe-${k}-card`);
-export const CARD_TYPES = ['tile', 'heading', 'horizontal-stack', 'vertical-stack', 'entities', 'markdown', 'button', 'statistics-graph', 'history-graph', 'custom:apexcharts-card', 'picture-glance', 'custom:advanced-camera-card', 'custom:house3d-card', ...KHE_TYPES];
+export const CARD_TYPES = ['tile', 'heading', 'horizontal-stack', 'vertical-stack', 'entities', 'markdown', 'button', 'statistics-graph', 'history-graph', 'custom:apexcharts-card', 'picture-glance', 'custom:advanced-camera-card', 'custom:house3d-card', 'custom:khe-house-page'];
 export const FEATURE_TYPES = ['cover-open-close', 'light-brightness', 'select-options', 'numeric-input', 'target-temperature', 'bar-gauge', 'alarm-modes'];
 export const ACTIONS = ['more-info', 'toggle', 'navigate', 'perform-action', 'url', 'none'];
 
@@ -122,8 +120,6 @@ export function visible(conditions, states) {
         if (s === '' || !Number.isFinite(n)) return false;
         return (c.above === undefined || n > c.above) && (c.below === undefined || n < c.below);
       }
-      // HA's screen condition; without a window (the tests) every query matches
-      case 'screen': return typeof matchMedia !== 'function' || matchMedia(c.media_query).matches;
       case 'or': return (c.conditions || []).some(x => visible([x], states));
       case 'and': return visible(c.conditions, states);
       default: return true;
@@ -233,8 +229,7 @@ const tracked = (entities, fn) => {
 };
 
 // As HA's hui-card: a hidden card leaves the DOM and a comment keeps its place, so a hidden 3D
-// card disconnects and unmounts its view. `node` is what to attach first, by the screen alone,
-// so the hero a screen hides never connects; sync(states) shows or hides it.
+// card disconnects and unmounts its view. sync(states) shows or hides it.
 function withVisibility(conf, card) {
   if (!conf.visibility) return card;
   const anchor = document.createComment(conf.type);
@@ -242,8 +237,7 @@ function withVisibility(conf, card) {
     const [from, to] = visible(conf.visibility, states) ? [anchor, card.el] : [card.el, anchor];
     if (from.parentNode) from.replaceWith(to);
   };
-  const screen = visible(conf.visibility.filter(c => c.condition === 'screen'), {});
-  return { el: card.el, node: screen ? card.el : anchor, sync, update: hass => { sync(hass.states); card.update(hass); } };
+  return { el: card.el, sync, update: hass => { sync(hass.states); card.update(hass); } };
 }
 
 const tappable = (cls, act, label) => (acting(act) ? `<button type="button" class="${cls}" data-tap="${cls}" aria-label="${esc(label)}">` : `<span class="${cls}">`);
@@ -526,7 +520,8 @@ const CARDS = {
   markdown: markdownCard, button: buttonCard, 'statistics-graph': chartCard, 'history-graph': chartCard,
   'custom:apexcharts-card': chartCard, 'picture-glance': pictureGlance,
   'custom:advanced-camera-card': cameraCard, 'custom:house3d-card': (conf, ctx) => ctx.house3d(conf),
-  ...Object.fromEntries(KHE_TYPES.map(k => [k, kheCard]))
+  // the house's own (cards/khe-cards.js) draws by itself, as HA mounts a custom: type
+  'custom:khe-house-page': kheCard
 };
 
 export function card(conf, ctx) {
@@ -560,13 +555,12 @@ export function renderSections(view, ctx) {
   const secs = (view.sections || []).map(s => {
     const sec = document.createElement('section');
     sec.className = 'section';
-    if (s.row_span > 1) sec.style.gridRow = `span ${s.row_span}`;
     const els = s.cards.map(c => {
       const k = card(c, ctx);
       place(k.el, c);
       parts.push(k);
       if (k.sync) syncs.push(k.sync);
-      sec.append(k.node || k.el);
+      sec.append(k.el);
       return k.el;
     });
     grid.append(sec);

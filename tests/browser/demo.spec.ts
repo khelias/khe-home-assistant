@@ -1,6 +1,5 @@
-// The built card in a real browser, on the public demo: it mounts and draws, taps open and close
-// its sheets, Kihid switches a layer, the next load's picture lands in storage as a JPEG, the tablet
-// hero shows a picture until it is touched, and the demo speaks English.
+// The public demo in a real browser: the house page opens and its places are addresses, the stories play over it, and the 3D
+// card mounts and draws in its two looks, opens and closes its sheets, switches a layer and keeps the next load's picture.
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
 // every test fails on a page error or a console error, a CSP violation among them
@@ -45,10 +44,234 @@ async function tapPoint(c: Locator, what: 'room' | 'none'): Promise<{ x: number;
 
 const still = (page: Page) => page.waitForTimeout(1500);
 
-test('the demo cameras show their pictures, in the view and in a camera of its own', async ({ page }) => {
+// a house that draws nothing and keeps what the demo asks of it, for the tests that are not about it: the real one takes a
+// software GPU a while
+const STUB = `customElements.define('house3d-card', class extends HTMLElement {
+  setConfig(c) { this.config = c; } setScene(s) { (this.scenes ??= []).push(s.time); } clearScene() { (this.scenes ??= []).push(null); }
+});`;
+const stub = (page: Page) => page.route('**/house3d-card.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: STUB }));
+// a winter noon, when the house is in baked light: a software GPU draws Foto's summer too slowly to be tapped
+const WINTER = new Date('2026-12-23T10:00:00Z');
+const SIZES = [{ width: 390, height: 844 }, { width: 1480, height: 924 }];
+const places = (page: Page) => page.locator('khe-house-page nav button');
+const here = (page: Page) => page.locator('khe-house-page nav [aria-current]');
+const hash = (page: Page) => expect.poll(() => page.evaluate(() => location.hash));
+const hit = (page: Page, sel: string) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+
+for (const size of SIZES) for (const [lang, words, scenarios] of [['et', ['Maja', 'Toad', 'Kliima', 'Energia', 'Õu'], 'Stsenaariumid'], ['en', ['House', 'Rooms', 'Climate', 'Energy', 'Yard'], 'Scenarios']] as const) {
+  test(`the demo opens with the house page, its places are addresses: ${size.width} px, ${lang}`, async ({ page }) => {
+    await stub(page);
+    await page.clock.setFixedTime(WINTER);
+    await page.setViewportSize(size);
+    await page.goto(`/index.html?lang=${lang}`);
+    // what khe.ee's page around the demo hears
+    await page.evaluate(() => { const w = window as any; w.heard = []; addEventListener('hashchange', () => w.heard.push(location.hash)); });
+    await expect(places(page)).toHaveText([...words]);
+    await expect(here(page)).toHaveText(words[0]);
+    await expect(page.locator('.scene-open')).toHaveText(scenarios);
+    expect(await hit(page, '.scene-open'), 'the scenarios are not under the page').toBe(true);
+    // clear of everything the front page says
+    const over = await page.evaluate(() => {
+      const root = document.querySelector('khe-house-page')!.shadowRoot!, b = document.querySelector('.scene-open')!.getBoundingClientRect();
+      return [...root.querySelectorAll('.wx span, .wx button, .who button, .vals *, .front *, nav button')].filter((el) => el.childElementCount === 0 && el.textContent!.trim()).filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map((el) => el.textContent);
+    });
+    expect(over).toEqual([]);
+    for (const [i, k] of (['toad', 'kliima', 'energia', 'ou'] as const).entries()) {
+      await page.locator(`khe-house-page [data-k="go-${k}"]`).click();
+      await hash(page).toBe(`#${k}`);
+      expect(await page.evaluate(() => (window as any).heard.at(-1))).toBe(`#${k}`);
+      await expect(here(page)).toHaveText(words[i + 1]);
+      await expect(page.locator('.scene-open')).toBeHidden();
+    }
+  });
+}
+
+test('an address of a page the house page replaced opens the place that took its contents', async ({ page }) => {
+  await stub(page);
+  for (const [old, place] of [['soojuspump', 'Kliima'], ['pergola', 'Õu'], ['valve', 'Toad'], ['kodu', 'Maja'], ['energia', 'Energia']]) {
+    await page.goto('about:blank');
+    await page.goto(`/index.html#${old}`);
+    await expect(here(page)).toHaveText(place);
+  }
+});
+
+test('the settings open over the page, lead to their pages and back, and its menu opens the drawer', async ({ page }) => {
+  await stub(page);
+  await page.setViewportSize(SIZES[0]);
+  await page.goto('/index.html');
+  await page.locator('khe-house-page [data-k="set"]').click();
+  await expect(page.locator('khe-house-page .set')).toBeVisible();
+  await expect(page.locator('.scene-open')).toBeHidden();
+  await page.locator('khe-house-page .set button', { hasText: 'Ventilatsioon' }).click();
+  await hash(page).toBe('#komfovent-seaded');
+  await expect(page.locator('khe-house-page')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('khe-house-page')).toBeVisible();
+  if (await page.locator('khe-house-page .set').isHidden()) await page.locator('khe-house-page [data-k="set"]').click();
+  await page.locator('khe-house-page .set button', { hasText: 'Home Assistant' }).click();
+  await page.locator('dialog[open] [data-act="scenarios"]').click();
+  await expect(page.locator('dialog[open] [data-scenario]')).toHaveCount(8);
+  // a story closes the settings it was started from
+  await page.locator('[data-scenario="0"]').click();
+  await expect(page.locator('khe-house-page .set')).toBeHidden();
+  await page.locator('[data-scene="stop"]').click();
+  await page.locator('[data-scene="restart"]').click();
+  // and so does the drawer's way home
+  await page.locator('khe-house-page [data-k="set"]').click();
+  await page.locator('khe-house-page .set button', { hasText: 'Home Assistant' }).click();
+  await page.locator('dialog[open] a[data-act="close"]').click();
+  await expect(page.locator('khe-house-page .set')).toBeHidden();
+  await expect(here(page)).toHaveText('Maja');
+});
+
+test('a link to a page only the real house has says so', async ({ page }) => {
+  await stub(page);
+  await page.goto('/index.html#energia');
+  await page.locator('khe-house-page .sheet button', { hasText: 'Kõik mõõtjad' }).click();
+  await expect(page.locator('.toast')).toBeVisible();
+  await hash(page).toBe('#energia');
+});
+
+test('a story draws its own walk alone, and starts from a quiet house', async ({ page }) => {
+  await stub(page);
+  await page.clock.install({ time: WINTER });
+  await page.goto('/index.html');
+  await expect(places(page)).toHaveCount(5);
+  const trail = () => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card').stage.trail);
+  const tell = async (n: number) => { await page.locator('.scene-open').click(); await page.locator(`[data-scenario="${n}"]`).click(); };
+  // away and armed: nobody has walked
+  await tell(4);
+  await page.clock.runFor(3000);
+  await expect(here(page)).toHaveText('Toad');
+  expect(await trail()).toBeNull();
+  await page.clock.runFor(16_000);
+  const walked = await trail();
+  expect(walked).not.toBeNull();
+  // told again right after another story, it draws the same line
+  await page.locator('[data-scene="restart"]').click();
+  await page.locator('khe-house-page [data-k="go-maja"]').click();
+  await tell(1);
+  await page.clock.runFor(31_000);
+  await page.locator('[data-scene="close"]').click();
+  await page.locator('khe-house-page [data-k="go-maja"]').click();
+  await tell(4);
+  await page.clock.runFor(3000);
+  expect(await trail()).toBeNull();
+  await page.clock.runFor(16_000);
+  expect(await trail()).toEqual(walked);
+});
+
+test("the page starts under khe.ee's header", async ({ page }) => {
+  await stub(page);
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await page.goto('/index.html');
+    await expect(places(page)).toHaveCount(5);
+    await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
+    await expect.poll(() => page.locator('khe-house-page').evaluate((el) => { const r = el.shadowRoot!.querySelector('.house')!.getBoundingClientRect(); return [r.top, r.bottom]; })).toEqual([57, size.height]);
+  }
+});
+
+test('a story moves between the places, waits where the visitor went, and ends', async ({ page }) => {
+  await stub(page);
+  await page.clock.install({ time: new Date('2026-12-23T10:00:00Z') });
+  await page.setViewportSize(SIZES[0]);
+  await page.goto('/index.html');
+  await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
+  await expect(places(page)).toHaveCount(5);
+  const scenes = () => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card').scenes);
+  const tell = async () => { await page.locator('.scene-open').click(); await page.locator('[data-scenario="0"]').click(); await page.clock.runFor(100); };
+  await tell();
+  await expect(here(page)).toHaveText('Maja');
+  expect((await scenes()).at(-1)).toBeTruthy();
+  // the page starts right under the story's bar
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('khe-house-page')!.shadowRoot!.querySelector('.house')!.getBoundingClientRect().top - document.querySelector('.scene')!.getBoundingClientRect().bottom))).toBe(0);
+  await page.clock.runFor(10_000);
+  await expect(here(page)).toHaveText('Toad');
+  await page.clock.runFor(25_000);
+  await expect(page.locator('[data-scene="restart"]')).toBeVisible();
+  await page.locator('[data-scene="restart"]').click();
+  expect((await scenes()).at(-1)).toBe(null);
+  await page.locator('khe-house-page [data-k="go-maja"]').click();
+  await tell();
+  await page.locator('khe-house-page [data-k="go-energia"]').click();
+  await page.clock.runFor(12_000);
+  await expect(here(page)).toHaveText('Energia');
+});
+
+test('a story started before the page was ever shown still has its own sky', async ({ page }) => {
+  await stub(page);
+  await page.goto('/index.html#maja-3d');
+  await expect(page.locator('house3d-card')).toBeVisible();
+  await page.locator('.toolbar [data-act="scenarios"]').click();
+  await page.locator('[data-scenario="0"]').click();
+  await expect(here(page)).toHaveText('Maja');
+  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card')?.scenes?.at(-1))).toBeTruthy();
+  // the address is the page's, not the view's it was started from
+  await hash(page).toBe('');
+});
+
+test('the scenarios stand where the page has room, by the size of the page', async ({ page }) => {
+  await stub(page);
+  // wide by the page's own rule, and narrow by the window's with khe.ee's header over it
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto('/index.html');
+  await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
+  await expect.poll(() => page.locator('khe-house-page').evaluate((el) => el.shadowRoot!.querySelector('.page')!.classList.contains('wide'))).toBe(true);
+  await expect.poll(() => page.locator('.scene-open').evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); })).toBe(400);
+});
+
+test('in winter the house stands in its baked light, and a page over it stops its drawing', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any, gl = WebGL2RenderingContext.prototype as any;
+    w.draws = 0;
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = gl[k]; gl[k] = function (...a: unknown[]) { w.draws++; return f.apply(this, a); }; }
+  });
+  await page.clock.setFixedTime(new Date('2026-12-23T18:00:00Z'));
+  await page.goto('/index.html');
+  await drawn(card(page));
+  expect(await card(page).evaluate((el: any) => el._style)).toBe('baked');
+  await page.evaluate(() => { location.hash = 'pergola-seaded'; });
+  await expect(page.locator('khe-house-page')).toHaveCount(0);
+  await still(page);
+  const draws = () => page.evaluate(() => (window as any).draws);
+  const before = await draws();
+  await page.waitForTimeout(2000);
+  expect(await draws()).toBe(before);
+  await page.goBack();
+  await expect.poll(draws).toBeGreaterThan(before);
+  expect(await card(page).evaluate((el: any) => el._style)).toBe('baked');
+});
+
+test('a baked file that is not there leaves the house in Foto', async ({ page, errors }) => {
+  await page.clock.setFixedTime(WINTER);
+  await page.route('**/baked/*/geo.bin', (r) => r.fulfill({ status: 404 }));
+  await page.goto('/index.html');
+  await drawn(card(page));
+  expect(await card(page).evaluate((el: any) => el._style)).toBe('photo');
+  // the browser's own line about the missing file
+  expect(errors.splice(0).filter((e) => !/404/.test(e))).toEqual([]);
+});
+
+test('outside winter the page gets no baked set, also in a story dated in November', async ({ page }) => {
+  await stub(page);
+  await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+  await page.goto('/index.html');
+  const config = () => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card')?.config);
+  await expect.poll(async () => !!(await config())?.model).toBe(true);
+  expect((await config()).baked).toBeUndefined();
+  await page.locator('.scene-open').click();
+  await page.locator('[data-scenario="0"]').click();
+  await expect(page.locator('.scene')).toBeVisible();
+  expect((await config()).baked).toBeUndefined();
+});
+
+test('the demo cameras show their pictures, in Õu and in a camera of its own', async ({ page }) => {
   const loaded = (sel: string) => expect.poll(() => page.locator(sel).evaluateAll((els) => els.map((el) => (el as HTMLImageElement).naturalWidth)));
-  await page.goto('/index.html#kaamerad');
-  await loaded('khe-cameras-card:visible .frame.live img').toEqual([1280, 1280]);
+  await stub(page);
+  await page.goto('/index.html#ou');
+  // one large and one small: both are the picture itself
+  await loaded('khe-house-page .cams img').toEqual([1280, 1280]);
   await page.goto('/index.html#kaamera-test_drive');
   await loaded('.cam-stage:visible img').toEqual([1280]);
 });
@@ -67,6 +290,7 @@ test("a demo camera's picture follows the clock, and a night scenario's own hour
 });
 
 test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes it', async ({ page }) => {
+  await page.clock.setFixedTime(WINTER);
   await page.goto('/index.html#maja-3d');
   const c = card(page);
   await drawn(c);
@@ -86,14 +310,16 @@ test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes
 });
 
 test('Kihid switches a layer off and the browser keeps it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+  // Foto, which has every layer; dispatched, since a pointer click waits for the button to rest, frame by frame
   await page.goto('/index.html#maja-3d');
   const c = card(page);
   await drawn(c);
-  await c.locator('[data-act="layers"]').click();
+  await c.locator('[data-act="layers"]').dispatchEvent('click');
   const trees = c.locator('.sheet [data-layer="trees"]');
   await expect(trees).toHaveAttribute('aria-checked', 'true');
   await expect(c.locator('.sheet [data-layer="fans"]')).toHaveAttribute('aria-checked', 'true');
-  await trees.click();
+  await trees.dispatchEvent('click');
   await expect(trees).toHaveAttribute('aria-checked', 'false');
   expect(await c.evaluate((el: any) => el._view.layers().find((l: any) => l.id === 'trees').on)).toBe(false);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('house3d-layers')!))).toMatchObject({ trees: false });

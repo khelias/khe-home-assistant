@@ -146,10 +146,11 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
   .wide .ph b{font-size:60px;line-height:62px;letter-spacing:-.025em}
   .wide .ph i{font-size:17px}
   .wide .best{font-size:17px;line-height:22px;text-align:left}
-  .wide .vals{position:absolute;left:0;top:118px;margin:0;flex-direction:column;gap:22px}
+  /* under the weather, and what is wrong or armed under it (--wx, its height) */
+  .wide .vals{position:absolute;left:0;top:max(118px,calc(var(--wx,0px) + 22px));margin:0;flex-direction:column;gap:22px}
   .wide .val b{font-size:30px;line-height:36px}
   /* a phone on its side: the values end above the people's buttons */
-  .wide.low .vals{top:104px;gap:8px}
+  .wide.low .vals{top:max(104px,calc(var(--wx,0px) + 8px));gap:8px}
   .wide.low .val{min-height:0}
   .wide.low .val b{font-size:22px;line-height:26px}
   `;
