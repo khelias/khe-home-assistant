@@ -178,7 +178,7 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
    `scripts/ha-dashboard.py` says which file carries what, and every
    consumer degrades to leaving the card out when a file is missing. The
    gitleaks hook covers secrets; personal-data patterns are caught by the
-   khe-workspace commit gate; names and street addresses by nobody.
+   khe-workspace commit gate and, on a pull request, by CI's required scan; names and street addresses by nobody.
 2. **The 3D view and the demo carry no house data.** The model is khe-meta's
    `house/house-model.md`. Run `scripts/house3d-build.py --scan <model>
    house3d/ card/` with the real model before every commit that touches
