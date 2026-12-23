@@ -250,6 +250,26 @@ test("the settings lead to today's settings pages and to HA's own menu", async (
   expect(await calls(page)).toEqual([{ service: 'menu' }]);
 });
 
+test('a finger pulls the sheet up from anywhere on it', async ({ page, browserName }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page);
+  await press(page, 'go-energia');
+  const sheet = page.locator('khe-house-page .sheet'), scroll = page.locator('khe-house-page .scroll');
+  // what WebKit on a phone needs to scroll it, which no desktop browser shows: a sideways pixel of its own
+  expect(await sheet.evaluate((el) => [el.scrollWidth - el.clientWidth, getComputedStyle(el).overflowX, el.scrollHeight - el.clientHeight])).toEqual([1, 'scroll', 0]);
+  if (browserName !== 'chromium') return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  for (const at of ['.big b', '.plot']) {
+    await scroll.evaluate((el) => { el.scrollTop = 0; });
+    const box = (await sheet.locator(at).first().boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 15; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 10 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop), { message: at }).toBeGreaterThan(80);
+  }
+});
+
 test('a sheet over the whole house rests it, and a room is gone into and left', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page, '?stub');
