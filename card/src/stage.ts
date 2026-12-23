@@ -6,12 +6,14 @@ export interface Stage {
   /** Where the camera stands; a new `turn` flies there, also back from where a finger took it. */
   place: 'home' | FlightGoal;
   turn: number;
+  /** The page's front, whose picture is kept and shown while the house loads. */
+  home: boolean;
   /** What covers the view's edges, CSS pixels. */
   inset: Inset;
   mode: 'roof' | 'open';
   /** The room looked into, over the place. */
   room: string | null;
-  /** The markers and the rooms' names. */
+  /** The devices' markers. */
   markers: boolean;
   /** The last movement on the floor, model metres. */
   trail: readonly (readonly [number, number, number])[] | null;

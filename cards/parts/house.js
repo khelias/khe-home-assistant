@@ -298,7 +298,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
       h.stage = {
-        place: placeOf(view, model, upright), turn: this._turn, mode: view.open ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
+        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
         inset,
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };

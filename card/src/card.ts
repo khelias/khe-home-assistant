@@ -315,8 +315,8 @@ export class House3dCard extends Base implements CameraHost {
     if (url) this._posterFrom(url);
     else this._posterDue = false;
   }
-  // a bare card has a picture of its own, taken and shown only where its page opens on the home view
-  _atHome(): boolean { return !this._bare || !this._stage || (this._stage.place === 'home' && !this._stage.room && !this._stage.covered); }
+  // a bare card has a picture of its own, taken and shown only where its page opens on its front
+  _atHome(): boolean { return !this._bare || !this._stage || (this._stage.home && !this._stage.room && !this._stage.covered); }
   _posterKey(): string { return posterKey(this._bare ? 'bare' : this._isHero ? 'hero' : 'full'); }
   _posterFrom(url: string): void {
     if (!this._posterDue) return;
@@ -364,7 +364,7 @@ export class House3dCard extends Base implements CameraHost {
     if (typeof ResizeObserver === 'function') {
       this._ro = new ResizeObserver(() => {
         wrap.classList.toggle('narrow', wrap.clientWidth < 600);
-        stage.classList.toggle('h3d-narrow', !this._bare && stage.clientWidth < NARROW_OVERLAY);
+        stage.classList.toggle('h3d-narrow', this._bare || stage.clientWidth < NARROW_OVERLAY);
       });
       this._ro.observe(wrap);
     }
@@ -466,7 +466,7 @@ export class House3dCard extends Base implements CameraHost {
     if (!view.failed) {
       stage.classList.add('h3d');
       stage.classList.toggle('h3d-real', mod.isLit(this._style));
-      stage.classList.toggle('h3d-narrow', !this._bare && stage.clientWidth < NARROW_OVERLAY);
+      stage.classList.toggle('h3d-narrow', this._bare || stage.clientWidth < NARROW_OVERLAY);
       cardLayers(view, start);
       if (this._stage) applyStage(view, this._stage, null);
     }

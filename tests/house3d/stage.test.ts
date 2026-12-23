@@ -9,7 +9,7 @@ import { loadModel } from './helpers.js';
 const model = loadModel('fixture-model.md');
 const bare = (fields: Record<string, unknown> = {}): any => Object.assign(Object.create(House3dCard.prototype), fields);
 const PLACE = { azimuth: 0, elevation: 80 };
-const stage = (over: Partial<Stage> = {}): Stage => ({ place: 'home', turn: 0, inset: { bottom: 200 }, mode: 'roof', room: null, markers: false, trail: null, covered: false, ...over });
+const stage = (over: Partial<Stage> = {}): Stage => ({ place: 'home', home: true, turn: 0, inset: { bottom: 200 }, mode: 'roof', room: null, markers: false, trail: null, covered: false, ...over });
 
 /** An engine that says what it was told. */
 function engine(picture: string | null = 'data:x') {
@@ -112,13 +112,16 @@ describe('a bare card', () => {
     expect(el._atHome()).toBe(true);
     el._stage = stage();
     expect([el._atHome(), el._posterKey()]).toEqual([true, 'house3d-poster:bare']);
-    for (const s of [stage({ place: PLACE }), stage({ room: 'r1' }), stage({ covered: true })]) { el._stage = s; expect(el._atHome()).toBe(false); }
+    for (const s of [stage({ place: PLACE, home: false }), stage({ room: 'r1' }), stage({ covered: true })]) { el._stage = s; expect(el._atHome()).toBe(false); }
+    // a phone's front frames the buildings, not the plot, and is the front all the same
+    el._stage = stage({ place: PLACE });
+    expect(el._atHome()).toBe(true);
     expect(bare({ _bare: false, _isHero: true })._posterKey()).toBe('house3d-poster:hero');
   });
 
-  test('its rooms keep their names at any width', () => {
+  test('its rooms go without their names at any width', () => {
     const options = (config: Record<string, unknown>) => viewerOptions({ model, ...config }, { start: { style: 'photo', layers: {}, quality: false, snowfall: false }, assets: '', car: 'away' } as unknown as Parameters<typeof viewerOptions>[1]);
-    expect(options({ bare: true }).narrowBelow).toBe(0);
+    expect(options({ bare: true }).narrowBelow).toBe(Infinity);
     expect('narrowBelow' in options({})).toBe(false);
   });
 });

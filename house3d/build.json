@@ -1,12 +1,12 @@
 {
- "version": "8b209f993e",
+ "version": "d2c2c6d1e8",
  "inputs": {
   "sources": {
    "card/src/baked.ts": "49d214df4555713ef0d878ba57707857ca506badf10e289532003ba3e717d006",
    "card/src/camera-panel.ts": "7bbd44c0ef3b1bcbe695fa8739035d6d43df1db958b8d3fea3e2f174245bb20a",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
-   "card/src/card.ts": "75711f3c0a0e1dfdf19e1329e0ea6a5e32453649407c90eb8b85e8f8b52a4e75",
-   "card/src/config.ts": "0a2a6187c715828175b00707360c13abfd0c6b7ec235dda5b96edc4cbc04d047",
+   "card/src/card.ts": "696d7590756f75842dbb28b0813bab2f823fcea8f9111d5966a97821bce0bbdd",
+   "card/src/config.ts": "182463e4dfd4e985e11521a32401785c30e903737b4ace825fa79f8481d794a0",
    "card/src/engine.ts": "e9398b30adaa55b17b87ba401035dcb2bcf853272d041da7ae0f7e340d02296c",
    "card/src/house3d-card.ts": "d86ee9a1f172614a26314645e0108d46d700cb075bfe310415debc7f62d3dd29",
    "card/src/layout.ts": "7050932b77cf897f639d5606754f7c87f454d093245c01e41f263e5dfb6aed4e",
@@ -14,7 +14,7 @@
    "card/src/markers.ts": "805dc1f13b82a53a810784d4c1eabe6773f854d681f2ae5385caa03ac932815d",
    "card/src/poster.ts": "808ac91e99f49e5e9a9bf97450b59ab5b209b6c2beaef0321b4eb302b7252aef",
    "card/src/sheets.ts": "5ae38b70cf6797706308d46075aac9bdceb63bac262c013240afecf22d9305bc",
-   "card/src/stage.ts": "cdb967dc2ec1398ddbbaea5cd6abf88e9c36f1765c07a2100ac6470f29815548",
+   "card/src/stage.ts": "6402f5717a2ec84ce2266c6554c78968a8fdf011c377ba7d562542fe1c4b55a3",
    "card/src/storage.ts": "4f860d0d866d47ed1c2067c4407304327469df1f34afea625175afc9f3ff2fee",
    "card/src/style.ts": "7e99fae6b228b835325e7a692f4d6da9916ba2dacaa4909050408e2dcd5a8f7c",
    "card/src/text.ts": "bbd3d1d92b18452923c6d2683453797a18a7a2c1604622a0e91405359df2fba1",
@@ -96,7 +96,7 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "f95e0de15a1ab1dde4e333c53912863e52b91c36482e4b6a1dfa5495d8f632d7",
+  "house3d/house3d-card.js": "476dbe9bcea758f313c43364551dccb66efa9d48a76866d8dfe7d0867c1f499d",
   "house3d/house3d.js": "b58f49a3d6fca8c288b345878a29d9c89d159a63f23fe86ac71770bd49704b3c",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
