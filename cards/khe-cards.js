@@ -1,6 +1,6 @@
-// Home Assistant cards of the redesigned views (ADR-002, ADR-005): khe-summary-card,
-// khe-price-card, khe-tile-card and, for Kodu A3, khe-chips-card, khe-heading-card and
-// khe-status-card, with `style: a3` drawing glass boxes and a tap opening a history sheet;
+// Home Assistant cards of the redesigned views (ADR-002, ADR-005): khe-price-card, khe-tile-card and,
+// for Kodu A3, khe-chips-card, khe-heading-card and khe-status-card, with `style: a3` drawing glass
+// boxes and a tap opening a history sheet;
 // Energia's month card (ADR-008); the period, span, split, trend and payback cards on one period
 // for Energia, Soojuspump and Ventilatsioon (ADR-020); the readings now (ADR-011), Pergola's forecast card (ADR-014) and Valve's motion card
 // with the cells-only reading card, both on state history (ADR-015), Kaamerad's stills (ADR-016)
@@ -9,7 +9,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 45;
+export const KHE_CARDS_VERSION = 46;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
@@ -105,7 +105,7 @@ export const {
 export const { LoadingCard } = base;
 
 export const {
-  PriceCard, sentence, securityText, peopleText, chips, initials, compact, statusItems
+  PriceCard, initials, compact, statusItems
 } = leaves.front.exports;
 
 export const {
