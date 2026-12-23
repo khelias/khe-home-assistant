@@ -333,6 +333,7 @@ export class House3dCard extends Base implements CameraHost {
     if (this._view) { this._view.dispose(); this._view = null; }
     this._token = null;
     this._pushed = false;
+    this._told = '';
     this._carSt = undefined;
     this._carHome = undefined;
   }

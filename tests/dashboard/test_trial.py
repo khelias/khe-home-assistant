@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from pathlib import Path
 
 from helpers import ENTITY_ID, HOUSE, PEOPLE, fixture_model, walk
 
@@ -110,6 +111,16 @@ class Trial(unittest.TestCase):
             (E.SUNSET_RULE, "last_triggered"),
         }
         self.assertEqual(attributes(OLD), read)
+        parts = Path(__file__).parents[2] / "cards" / "parts"
+        code = {
+            E.RAIN_RULE: parts / "ou.js",
+            E.SUNSET_RULE: parts / "ou.js",
+        }
+        for entity, attribute in read:
+            with self.subTest(entity=entity, attribute=attribute):
+                self.assertIn(entity, ids(TRIAL))
+                text = code.get(entity, parts / "kliima.js").read_text(encoding="utf8")
+                self.assertRegex(text, rf"[.']{attribute}\b")
 
     def test_every_page_that_stays_is_linked(self):
         stays = {f"/lovelace/{v['path']}" for v in OVERVIEW["views"] if v["path"] not in PAGES}

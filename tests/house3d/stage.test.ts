@@ -90,6 +90,14 @@ describe('a bare card', () => {
     el._style = 'photo';
     el._tellLook();
     expect(told).toEqual([['house3d-look', { look: 'baked', night: true }], ['house3d-look', { look: 'photo', night: true }]]);
+    // mounted again it says it again, as the page went back to its dark ground
+    const view = { ...el._view, dispose() {} };
+    el._glowTick = () => undefined;
+    el._view = view;
+    el._unmount();
+    el._view = view;
+    el._tellLook();
+    expect(told.length).toBe(3);
     const plain = card({ _bare: false });
     plain.el._tellLook();
     expect(plain.told).toEqual([]);
