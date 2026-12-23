@@ -1,6 +1,7 @@
 // The card's config keys, kept as they were with v1 so the dashboard is unchanged, mapped to the
 // engine's createViewer options.
 import type { ViewerOptions, ViewState } from '@khelias/house3d/runtime';
+import type { SeasonName } from './season.js';
 import { SEASONAL } from './storage.js';
 import type { CardConfig, HassState, Style } from './types.js';
 
@@ -37,18 +38,21 @@ export interface Start {
 }
 
 /**
- * The look the card shows (ADR-022): the baked house while there is a set for it and nothing asked for is missing from it.
- * It is a winter one, without the surroundings and the future items, so those switched on, winter switched off or another
- * season shown take Foto. switches are the visitor's own (resolveLayers), winter the season of the day shown.
+ * The season whose baked house the card shows, or null for Foto (ADR-022): the day's own, and winter's while Talv is
+ * switched on. A set holds neither the surroundings nor the future items, so those switched on take Foto, as do a season
+ * without a set and winter switched off in it. switches are the visitor's own (resolveLayers), season the day's.
  */
-export const lookOf = ({ baked, switches, winter }: { baked: boolean; switches: Record<string, boolean>; winter: boolean }): Style =>
-  (baked && (switches[SEASONAL] ?? winter) && !switches['surroundings'] && !switches['future'] ? 'baked' : 'photo');
+export function bakedSeason({ has, switches, season }: { has: (s: SeasonName) => boolean; switches: Record<string, boolean>; season: SeasonName }): SeasonName | null {
+  const winter = switches[SEASONAL], want = winter ? 'winter' : season;
+  if (switches['surroundings'] || switches['future'] || (want === 'winter' && winter === false)) return null;
+  return has(want) ? want : null;
+}
 
 /**
  * What the engine starts with, in the look given. A hero (a card with `height`, a dashboard's top) is at the light tier with
  * the live sun; it keeps its layer switches to itself, not in the stored ones of the full 3D view (ADR-006, ADR-009). Any
  * other card is at the device's tier (lightDevice). season holds the seasonal layers' defaults for the day shown
- * ({ winter: seasonOn(at) }), under the switches; snow falls in the full view only, since the hero
+ * ({ winter: true or false }), under the switches; snow falls in the full view only, since the hero
  * sits on an always-on dashboard.
  */
 export function heroMount(hero: boolean, style: Style, layers?: Record<string, boolean>, season?: Record<string, boolean>): Start {

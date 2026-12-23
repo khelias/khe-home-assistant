@@ -413,30 +413,32 @@ and the viewer API are in
 
 ### The house in baked light (ADR-022)
 
-In winter the 3D cards draw the house from a set of files baked in Blender. The set holds the real
-house: it lies in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
+The 3D cards draw the house from a set of files baked in Blender, one set a season: winter (November to
+March), spring (to May), summer (to August) and autumn. The sets hold the real
+house: they lie in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
 signed-in users only), never in git or `www/`.
-`ha-dashboard.py` names it in the cards' config from `~/.config/khe/house3d-baked.json` and leaves it
-out when the model has changed since; the cards then show Foto. A card that could not load its set
+`ha-dashboard.py` names them in the cards' config from `~/.config/khe/house3d-baked.json` and leaves out
+each one whose model has changed since; in a season without a set the cards show Foto. A card that could not load its set
 shows Foto too and says why in the browser's console. A file with no progress in the whole set for 10 s
 is asked for once more before that. In Foto the card asks for the set's `geo.json` once an hour and goes
 back when it answers; a set that then fails for another reason than silence is left until a reload.
 
-After a change to the house model:
+After a change to the house model, for each season:
 
 1. In `khe-house3d` at the release this repo pins (Node 26, `npm ci`, Blender, `basisu`), outside the
-   sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256` (about
-   ten minutes).
-2. `python3 scripts/house3d-media.py <set>` uploads it and writes the config file.
-3. Run `ha-dashboard.py`. The old set can then be deleted in HA's media browser.
+   sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season>`
+   (about ten minutes; winter without `--season`). One after another: each run rebuilds the same `dist/`.
+2. `python3 scripts/house3d-media.py <set>` uploads it and writes it into the config file as its season's,
+   which the set itself names; the other seasons stay.
 
-The demo's set (`demo/baked/`, about 12 MB) is the made-up house's, so it is public and committed. It is made
-the same way from khe-house3d's `tests/house3d/fixture-demo.md` straight into `demo/baked/` after a change to
+Then run `ha-dashboard.py` once. The old sets can then be deleted in HA's media browser.
+
+The demo's sets (`demo/baked/<season>/`, about 12 MB each) are the made-up house's, so they are public and committed. They are made
+the same way from khe-house3d's `tests/house3d/fixture-demo.md` straight into `demo/baked/<season>/` after a change to
 that house; until then `house3d-build.py --demo` stops with a message, since the page would show Foto.
-The build puts it under `baked/<the set's hash>/`, since khe-homelab's nginx has browsers keep those files for a
-year, with `geo.bin.gz` for that nginx to send in place of `geo.bin`.
-From April to October the demo shows Foto: it gives its cards no set then, so a scenario, whose day is in
-November, does not change the look for its length.
+The build puts each under `baked/<the set's hash>/`, since khe-homelab's nginx has browsers keep those files for a
+year, with `geo.bin.gz` for that nginx to send in place of `geo.bin`. A page fetches only its own season's set.
+A scenario, whose day is in November, moves the sun and keeps today's season.
 
 ## HVAC integrations
 

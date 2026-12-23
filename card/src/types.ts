@@ -61,6 +61,7 @@ export interface CardModel {
   roofs?: Record<string, unknown>;
 }
 
+export interface BakedEntry { dir?: unknown; url?: unknown; model?: unknown }
 export interface CardConfig {
   model: CardModel;
   language?: string;
@@ -76,7 +77,8 @@ export interface CardConfig {
   overlay?: { type?: unknown };
   views?: Record<string, string>;
   stills?: Record<string, string>;
-  baked?: { dir?: unknown; url?: unknown; model?: unknown };
+  /** Winter's baked set and, in `seasons`, the others' (baked.ts). */
+  baked?: BakedEntry & { seasons?: Partial<Record<string, BakedEntry>> };
 }
 
 /** What the card shows: the house in baked light, or Foto where there is no set for it (ADR-022). */

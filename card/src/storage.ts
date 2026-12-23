@@ -20,9 +20,9 @@ export function writeLayers(layers: Switches): void {
 }
 
 // The seasonal layer's switch, and the switching on of a layer the baked house has not got (which takes
-// Foto, ADR-022), hold only for the season window, or the gap between windows, they were flipped in: such a
-// value is stored as { on, window } (the engine's seasonWindow), and one from another window is dropped, so
-// the next season starts from its default again and a summer's switching does not hide the baked house.
+// Foto, ADR-022), hold only for the season they were flipped in: such a
+// value is stored as { on, window } (season.ts seasonWindow), and one from another window is dropped, so
+// the next season starts from its default again and one season's switching does not hide another's baked house.
 export const SEASONAL = 'winter';
 const stamped = (id: string, on: boolean): boolean => id === SEASONAL || (on && (id === 'surroundings' || id === 'future'));
 const fresh = (stored: Switches | undefined, win: string): Switches => Object.fromEntries(Object.entries(stored || {})

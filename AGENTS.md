@@ -19,7 +19,7 @@ This file holds rules and pointers; the reference lives in:
   the demo's English ([ADR-003](docs/decisions/003-demo-in-english.md)),
   a community card trial, since dropped ([ADR-004](docs/decisions/004-bubble-card-trial.md)),
   the A3 dashboard ([ADR-005](docs/decisions/005-a3-glass-cards-history-sheet.md)),
-  A3 as the front page with its hero, live-sun outside winter ([ADR-006](docs/decisions/006-a3-front-page-live-hero.md)),
+  A3 as the front page with its hero, live-sun where it shows Foto ([ADR-006](docs/decisions/006-a3-front-page-live-hero.md)),
   A3 in the Overview with the other views to follow ([ADR-007](docs/decisions/007-a3-in-the-overview.md)),
   page cards reading daily statistics ([ADR-008](docs/decisions/008-a3-page-cards-read-statistics.md)),
   the hero with its surroundings ([ADR-009](docs/decisions/009-hero-shows-the-surroundings.md)),
@@ -39,7 +39,7 @@ This file holds rules and pointers; the reference lives in:
   ([ADR-017](docs/decisions/017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)),
   the hero covering the left half on four-column screens, two of three
   columns on three and the middle on the living-room tablet ([ADR-018](docs/decisions/018-a3-hero-covers-the-left-half-on-four-columns.md)),
-  the house in baked light in winter, Foto otherwise
+  the house in the baked light of its season, Foto where that is missing
   ([ADR-022](docs/decisions/022-the-house-in-baked-light.md)),
   one period and one unit for Energia, Soojuspump and Ventilatsioon
   ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md)),
@@ -83,7 +83,7 @@ demo/              the public demo: the house page and what it links to on
                    strings in both languages in strings.js, its scenarios'
                    player in scenario.js, its cameras' drawn pictures in
                    stills/ (picked in stills.js), its house in baked light in
-                   baked/ (ADR-022); not deployed to HA
+                   baked/<season>/ (ADR-022); not deployed to HA
 docs/              operational notes and the README screenshot
   decisions/       ADRs: NNN-slug.md, numbered from 001
 card/              the 3D house card in TypeScript (src/) on the engine
@@ -148,7 +148,7 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 - `node scripts/demo-stills.mjs` redraws the demo cameras' pictures, on a
   machine with a GPU: run it after a change to the demo house or to Foto's
   look.
-- The demo house's baked light is remade after a change to it (the demo build stops until then), from khe-house3d
+- The demo house's baked light is remade, all four seasons, after a change to it (the demo build stops until then), from khe-house3d
   ([notes](docs/operational-notes.md#the-house-in-baked-light-adr-022)).
 - `ruff check --fix scripts && ruff format scripts` before committing Python.
 - `python3 -I scripts/house3d-build.py --demo OUTDIR` builds the demo from the

@@ -154,6 +154,18 @@ class Overview(unittest.TestCase):
             config = self.ha.local_config()
         self.assertIn("another model", err.getvalue())
         self.assertNotIn('"baked"', json.dumps(config))
+        # each season's set stands or falls alone
+        fits, stale = {"dir": "house3d/c3d4", "model": "the-model"}, {"dir": "d", "model": "x"}
+        known = self.files["house3d-baked.json"]
+        for others, left in (
+            ({"summer": fits, "autumn": stale}, {"seasons": {"summer": fits}}),
+            ({"autumn": stale}, None),
+        ):
+            self.files["house3d-baked.json"] = {**known, "seasons": others}
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                config = self.ha.local_config()
+            self.assertIn("winter, autumn", err.getvalue())
+            self.assertEqual(config["views"][0]["cards"][0]["house"].get("baked"), left)
         del self.files["house3d-baked.json"]
         self.assertNotIn('"baked"', json.dumps(self.ha.local_config()))
 

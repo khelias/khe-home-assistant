@@ -45,6 +45,26 @@ class SetTest(unittest.TestCase):
         (self.dir / "house-day.ktx2").write_bytes(b"other")
         self.assertNotEqual(first, media.media_dir(media.set_files(self.dir)))
 
+    def test_a_set_takes_the_place_of_its_own_seasons_alone(self):
+        def made(name, **geo):
+            (self.dir / name).write_text(json.dumps({"model": "m", "name": name, **geo}))
+            return [self.dir / name], {"dir": media.media_dir([self.dir / name]), "model": "m"}
+
+        files, first = made("w")
+        winter = media.with_set({}, files)
+        self.assertEqual(winter, first)
+        files, summer = made("s", season="summer")
+        both = media.with_set(winter, files)
+        self.assertEqual(both, {**first, "seasons": {"summer": summer}})
+        files, summer = made("s2", season="summer")
+        self.assertEqual(media.with_set(both, files), {**first, "seasons": {"summer": summer}})
+        files, second = made("w2", season="winter")
+        self.assertEqual(media.with_set(both, files), {**second, "seasons": both["seasons"]})
+        files, autumn = made("a", season="autumn")
+        self.assertEqual(media.with_set({}, files), {"seasons": {"autumn": autumn}})
+        with self.assertRaisesRegex(SystemExit, "monsoon"):
+            media.with_set({}, made("x", season="monsoon")[0])
+
     def test_a_file_goes_up_as_an_image_byte_for_byte(self):
         data = bytes(range(256))
         body, kind = media.form("media-source://x", "geo.bin.png", data)

@@ -132,8 +132,8 @@ def first(hero, title_chips):
 
 
 def kodu(h, model, baked=None):
-    """A3's Kodu view. `baked` ({"baked": {dir, model}}, ha-dashboard.py's house3d_baked()) names the
-    set of files the 3D house is drawn from in winter (ADR-022)."""
+    """A3's Kodu view. `baked` ({"baked": {dir, model, seasons}}, ha-dashboard.py's house3d_baked())
+    names the sets of files the 3D house is drawn from, one a season (ADR-022)."""
     hero = (
         [
             {

@@ -57,6 +57,8 @@ test("a demo camera's picture is the one for the hour and the season, and each i
     const names = ['2026-07-01T10:00:00Z', '2026-07-01T22:30:00Z', '2026-12-22T10:00:00Z', '2026-12-22T18:00:00Z'].map(d => stillName(cam, new Date(d), place));
     assert.deepEqual(names.map(n => n.replace(/^.*?-/, '')), ['summer-day.webp', 'summer-night.webp', 'winter-day.webp', 'winter-night.webp']);
     names.forEach(n => assert.ok(built.stills.includes(n), n));
+    // a story in November has the hour of its own day and today's season
+    assert.match(stillName(cam, new Date('2026-11-12T18:00:00Z'), place, new Date('2026-07-01T10:00:00Z')), /summer-night/);
     // the cards' time parameter must stay out of the request
     assert.match(stillUrl(cam, new Date(), place), /^\.\/stills\/[\w-]+\.webp\?v=[^#]+#$/);
   }
