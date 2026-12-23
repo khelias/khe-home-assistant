@@ -56,11 +56,7 @@ const ET = {
     performance: 'kiirsoojendus', unknown: 'teadmata', unavailable: 'pole saadaval'
   },
   armed: 'valves', notKnown: 'pole teada', away: 'eemal', home: 'kodus',
-  alarmOn: l => `Valve on häires: ${l}.`, attention: l => `Vajab tähelepanu: ${l}.`, allOk: 'Kõik on korras.',
-  priceNow: w => ` Elekter on praegu ${w}.`,
-  security: { triggered: 'häires', pending: 'sisenemisviivitus', arming: 'valvestub', armed: 'valves' },
-  allDisarmed: 'kõik valveta', peopleHome: l => `${l} kodus`, nobodyHome: 'keegi pole kodus',
-  electricity: 'Elekter', securityLabel: 'Turvalisus', climate: 'Kliima', people: 'Inimesed', centShort: 's',
+  people: 'Inimesed',
   cents: 'senti/kWh', priceUnknown: 'Hind pole teada', energyLink: 'Energia ›', noForecast: 'Hinnaprognoosi pole',
   today: 'täna', tomorrow: 'homme', yesterday: 'eile', now: 'nüüd', hourPrices: both => `Tunnihinnad, täna${both ? ' ja homme' : ''}`,
   hourPrice: both => `Tunnihind täna${both ? ' ja homme' : ''}`, mode: n => `${n}: režiim`, brightness: n => `${n}: heledus`,
@@ -159,11 +155,7 @@ const EN = {
     performance: 'boost', unknown: 'unknown', unavailable: 'unavailable'
   },
   armed: 'armed', notKnown: 'not known', away: 'away', home: 'home',
-  alarmOn: l => `Alarm triggered: ${l}.`, attention: l => `Needs attention: ${l}.`, allOk: 'All is well.',
-  priceNow: w => ` Electricity is ${w} right now.`,
-  security: { triggered: 'alarm triggered', pending: 'entry delay', arming: 'arming', armed: 'armed' },
-  allDisarmed: 'all disarmed', peopleHome: l => `${l} home`, nobodyHome: 'nobody home',
-  electricity: 'Electricity', securityLabel: 'Security', climate: 'Climate', people: 'People', centShort: 'c',
+  people: 'People',
   cents: 'cents/kWh', priceUnknown: 'Price not known', energyLink: 'Energy ›', noForecast: 'No price forecast',
   today: 'today', tomorrow: 'tomorrow', yesterday: 'yesterday', now: 'now', hourPrices: both => `Hourly prices, today${both ? ' and tomorrow' : ''}`,
   hourPrice: both => `Hourly price today${both ? ' and tomorrow' : ''}`, mode: n => `${n}: mode`, brightness: n => `${n}: brightness`,
@@ -255,12 +247,12 @@ const EN = {
 // arrive in each language: the house's templates write Estonian, the English demo English.
 const ET_SENSOR = {
   tone: { 'väga odav': 'good', odav: 'good', tavaline: 'mid', 'kõrgevõitu': 'mid', kallis: 'high', 'väga kallis': 'high' },
-  phrase: { tavaline: 'tavalise hinnaga' }, lead: 'Homme'
+  lead: 'Homme'
 };
 
 const EN_SENSOR = {
   tone: { 'very cheap': 'good', cheap: 'good', normal: 'mid', 'fairly high': 'mid', expensive: 'high', 'very expensive': 'high' },
-  phrase: { normal: 'at its normal price' }, lead: 'Tomorrow'
+  lead: 'Tomorrow'
 };
 
 const LANGS = { et: [ET, ET_SENSOR], en: [EN, EN_SENSOR] };

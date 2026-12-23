@@ -1,65 +1,7 @@
-// Front-page and A3 summary cards: SummaryCard, PriceCard, HeadingCard, ChipsCard, StatusCard.
+// Front-page and A3 summary cards: PriceCard, HeadingCard, ChipsCard, StatusCard.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, hasValue, stateOf, words, sensorWords, joinEt, formatNumber, stateWord, num, numOf, cap, unitOf, splitValue, valueText, fmtN, litPair, a3Palette, a3Color, PRICE_A3_CSS, actionDetail, navigate, priceBars, levelTone, hourSpan, wirePoint, faultsOn, statusLine, barRect, KheCard, HOUR, explore, tzOf } = {}) {
-  // { text, warn }: the house in one or two sentences
-  function sentence(states, conf, lang = 'et') {
-    const triggered = (conf.alarms || []).filter(a => stateOf(states, a.entity) === 'triggered');
-    const faults = faultsOn(states, conf.faults);
-    const w = words(lang);
-    let text, warn = true;
-    if (triggered.length) text = w.alarmOn(joinEt(triggered.map(a => a.name), lang));
-    else if (faults.length) text = w.attention(joinEt(faults.map(f => f.name), lang));
-    else { text = w.allOk; warn = false; }
-    const level = conf.price && states[conf.price];
-    if (hasValue(level)) text += w.priceNow(sensorWords(lang).phrase[level.state] || level.state);
-    return { text, warn };
-  }
-
-  // the security chip's line: what is armed, arming, delayed or alarming, per partition
-  function securityText(states, alarms, lang = 'et') {
-    const w = words(lang), groups = Object.entries(w.security);
-    const of = a => { const s = stateOf(states, a.entity) || 'unavailable'; return s.startsWith('armed_') ? 'armed' : s; };
-    const parts = [];
-    for (const [key, word] of groups) {
-      const names = alarms.filter(a => of(a) === key).map(a => a.name.toLowerCase());
-      if (names.length) parts.push(`${joinEt(names, lang)} ${word}`);
-    }
-    if (parts.length) return parts.join(', ');
-    return alarms.every(a => of(a) === 'disarmed') ? w.allDisarmed : w.notKnown;
-  }
-
-  function peopleText(states, people, lang = 'et') {
-    const home = people.filter(p => stateOf(states, p.entity) === 'home').map(p => p.name), w = words(lang);
-    return home.length ? w.peopleHome(joinEt(home, lang)) : w.nobodyHome;
-  }
-
-  // [{ key, icon, color, label, value, warn, tap }]: the faults that are on, then the four summaries
-  function chips(states, conf, lang = 'et') {
-    const w = words(lang);
-    const out = faultsOn(states, conf.faults).map(f => ({ key: `fault:${f.entity}`, icon: 'alert', label: f.name, warn: true, tap: actionDetail(f.entity, { action: 'more-info' }) }));
-    const level = conf.price && states[conf.price];
-    if (conf.price) {
-      const arvel = level && formatNumber((level.attributes || {}).arvel, 1, lang);
-      const value = hasValue(level) ? `${arvel ? `${arvel} ${w.centShort}, ` : ''}${level.state}` : w.notKnown;
-      out.push({ key: 'price', icon: 'bolt', color: 'green', label: w.electricity, value, tap: navigate(conf.energy_path) });
-    }
-    const alarms = conf.alarms || [];
-    if (alarms.length) {
-      const armed = alarms.some(a => (stateOf(states, a.entity) || '').startsWith('armed_'));
-      const alarming = alarms.some(a => ['triggered', 'pending'].includes(stateOf(states, a.entity)));
-      out.push({ key: 'security', icon: armed ? 'shield-check' : 'shield', color: 'blue', label: w.securityLabel, value: securityText(states, alarms, lang), warn: alarming, tap: actionDetail(alarms[0].entity, { action: 'more-info' }) });
-    }
-    const c = conf.climate || {};
-    const t = states[c.temperature], h = states[c.humidity];
-    const tn = hasValue(t) && formatNumber(t.state, 1, lang), hn = hasValue(h) && formatNumber(h.state, 0, lang);
-    const climate = [tn && `${tn}°`, hn && `${hn} %`].filter(Boolean);
-    if (climate.length) out.push({ key: 'climate', icon: 'thermometer', color: 'warm', label: w.climate, value: climate.join(' · ') });
-    const people = conf.people || [];
-    if (people.length) out.push({ key: 'people', icon: 'people', label: w.people, value: peopleText(states, people, lang), tap: actionDetail(people[0].entity, { action: 'more-info' }) });
-    return out;
-  }
-
+export default function init({ icon, esc, hasValue, stateOf, words, sensorWords, joinEt, formatNumber, stateWord, num, numOf, cap, unitOf, splitValue, valueText, fmtN, a3Palette, a3Color, PRICE_A3_CSS, actionDetail, navigate, priceBars, levelTone, hourSpan, wirePoint, faultsOn, statusLine, barRect, KheCard, HOUR, explore, tzOf } = {}) {
   // a person's initial; where first letters clash, a second letter: the first one at which the
   // name differs from every other name with that first letter (Mari, Marta: Mi, Mt), or, when
   // that pair is already taken (Mia after Mari), the name's next letter that is free
@@ -93,41 +35,6 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
       }),
       ...faultsOn(states, conf.faults).map(f => item('fault', `f:${f.entity}`, f.entity, f.name, '', f.name, 'bad', 'alert'))
     ];
-  }
-
-  class SummaryCard extends KheCard {
-    static css = `
-  ha-card{display:flex;flex-direction:column;gap:14px;padding:8px 4px 16px}
-  h1{margin:0;font-size:34px;line-height:1.1;font-weight:700}
-  .sentence{margin:4px 0 0;font-size:17px;line-height:1.35;color:var(--ink2)}
-  .sentence.warn{color:var(--high);font-weight:600}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px 0 10px;border-radius:26px;border:0;background:var(--card);text-align:left}
-  span.chip{cursor:default}
-  .chip .t{display:flex;flex-direction:column;line-height:1.15;font-size:13px}
-  .chip .l{font-weight:700}
-  .chip .v{color:var(--muted)}
-  .chip.warn{color:var(--high)}
-  .chip.warn .v{color:var(--high)}
-  `;
-    _watched() {
-      const c = this._config;
-      return [...(c.faults || []).map(f => f.entity), ...(c.alarms || []).map(a => a.entity), ...(c.people || []).map(p => p.entity), c.price, (c.climate || {}).temperature, (c.climate || {}).humidity].filter(Boolean);
-    }
-    _html(states, pal) {
-      const c = this._config;
-      const s = sentence(states, c, this._lang);
-      this._actions = new Map();
-      const list = chips(states, c, this._lang).map(ch => {
-        if (ch.tap) this._actions.set(ch.key, ch.tap);
-        const color = ch.warn ? pal.high : ch.color ? litPair(pal, ch.color)[pal.dark ? 0 : 1] : pal.icon;
-        const inner = `${icon(ch.icon, 22, color)}<span class="t"><span class="l">${esc(ch.label)}</span>${ch.value ? `<span class="v">${esc(ch.value)}</span>` : ''}</span>`;
-        const cls = `chip${ch.warn ? ' warn' : ''}`;
-        return ch.tap ? `<button type="button" class="${cls}" data-k="${esc(ch.key)}">${inner}</button>` : `<span class="${cls}">${inner}</span>`;
-      });
-      const line = `<p class="sentence${s.warn ? ' warn' : ''}">${esc(s.text)}</p>`;
-      return `<ha-card>${c.title ? `<header><h1>${esc(c.title)}</h1>${line}</header>` : line}<div class="chips">${list.join('')}</div></ha-card>`;
-    }
   }
 
   class PriceCard extends KheCard {
@@ -431,9 +338,8 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
   }
 
   return {
-    exports: { PriceCard, sentence, securityText, peopleText, chips, initials, compact, statusItems },
+    exports: { PriceCard, initials, compact, statusItems },
     elements: [
-    ["khe-summary-card", SummaryCard, "KHE summary", "The house in one sentence, with summary chips."],
     ["khe-price-card", PriceCard, "KHE price", "The electricity price now, the hourly bars and the cheapest windows."],
     ["khe-chips-card", ChipsCard, "KHE chips", "The page title, the outdoor temperature, people, alarms and faults (A3)."],
     ["khe-heading-card", HeadingCard, "KHE heading", "A section heading, a link when it has a tap action (A3)."],

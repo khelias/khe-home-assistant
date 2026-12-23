@@ -1,81 +1,16 @@
-// Tests of front-page card helpers (sentence, chips, price bars, tiles, palette) and languages (ADR-012).
+// Tests of front-page card helpers (price bars, tiles, palette) and languages (ADR-012).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { cards as A3, st, FAULTS, ALARMS, PEOPLE, CONF, calm } from './cards-harness.mjs';
+import { cards as A3, st, CONF, calm } from './cards-harness.mjs';
 
-const { sentence, chips, initials, compact, securityText, peopleText, priceBars, priceLevel, tileState, tileActive, tileAction, modeAction, palette, joinEt, formatNumber, stateWord } = A3;
+const { initials, compact, priceBars, priceLevel, tileState, tileActive, tileAction, modeAction, palette, joinEt, formatNumber, stateWord } = A3;
 
 test('the Estonian list join', () => {
   assert.equal(joinEt([]), '');
   assert.equal(joinEt(['a']), 'a');
   assert.equal(joinEt(['a', 'b']), 'a ja b');
   assert.equal(joinEt(['a', 'b', 'c']), 'a, b ja c');
-});
-
-test('the sentence: no fault, one, two and three, a bad-off fault, an alarm, no price', () => {
-  assert.deepEqual(sentence(calm(), CONF), { text: 'Kõik on korras. Elekter on praegu odav.', warn: false });
-  assert.equal(sentence(calm({ 'binary_sensor.boiler': st('on') }), CONF).text, 'Vajab tähelepanu: Boileri viga. Elekter on praegu odav.');
-  assert.equal(sentence(calm({ 'binary_sensor.boiler': st('on'), 'binary_sensor.vent': st('on') }), CONF).text, 'Vajab tähelepanu: Boileri viga ja Ventilatsiooni viga. Elekter on praegu odav.');
-  const three = sentence(calm({ 'binary_sensor.smoke': st('on'), 'binary_sensor.boiler': st('on'), 'binary_sensor.vent': st('on') }), CONF);
-  assert.equal(three.text, 'Vajab tähelepanu: Tulekahju, Boileri viga ja Ventilatsiooni viga. Elekter on praegu odav.');
-  assert.equal(three.warn, true);
-  // the freshness flag is bad when off; its on state and an unavailable fault are no fault
-  assert.match(sentence(calm({ 'binary_sensor.fresh': st('off') }), CONF).text, /^Vajab tähelepanu: Estfeedi andmed hilinevad\./);
-  assert.match(sentence(calm({ 'binary_sensor.boiler': st('unavailable') }), CONF).text, /^Kõik on korras\./);
-  const alarm = sentence(calm({ 'alarm_control_panel.garaaz': st('triggered'), 'binary_sensor.boiler': st('on') }), CONF);
-  assert.deepEqual(alarm, { text: 'Valve on häires: Garaaž. Elekter on praegu odav.', warn: true });
-  assert.equal(sentence(calm({ 'sensor.level': st('unavailable') }), CONF).text, 'Kõik on korras.');
-  assert.equal(sentence(calm({ 'sensor.level': undefined }), CONF).text, 'Kõik on korras.');
-  assert.equal(sentence(calm({ 'sensor.level': st('tavaline') }), CONF).text, 'Kõik on korras. Elekter on praegu tavalise hinnaga.');
-});
-
-test('people: none, one or all home, unknown and unavailable count as away', () => {
-  assert.equal(peopleText(calm({ 'person.mari': st('not_home') }), PEOPLE), 'keegi pole kodus');
-  assert.equal(peopleText(calm(), PEOPLE), 'Mari kodus');
-  assert.equal(peopleText(calm({ 'person.jaan': st('home') }), PEOPLE), 'Mari ja Jaan kodus');
-  assert.equal(peopleText(calm({ 'person.mari': st('unknown'), 'person.jaan': st('unavailable') }), PEOPLE), 'keegi pole kodus');
-  // no people file: no chip at all
-  assert.ok(!chips(calm(), { ...CONF, people: [] }).some(c => c.key === 'people'));
-  assert.ok(chips(calm(), CONF).some(c => c.key === 'people'));
-});
-
-test('Turvalisus for every alarm state', () => {
-  const garage = s => securityText(calm({ 'alarm_control_panel.garaaz': st(s) }), ALARMS);
-  assert.equal(garage('disarmed'), 'kõik valveta');
-  assert.equal(garage('armed_away'), 'garaaž valves');
-  assert.equal(garage('armed_home'), 'garaaž valves');
-  assert.equal(garage('armed_night'), 'garaaž valves');
-  assert.equal(garage('arming'), 'garaaž valvestub');
-  assert.equal(garage('pending'), 'garaaž sisenemisviivitus');
-  assert.equal(garage('triggered'), 'garaaž häires');
-  assert.equal(securityText(calm({ 'alarm_control_panel.maja': st('armed_home') }), ALARMS), 'maja ja garaaž valves');
-  assert.equal(securityText(calm({ 'alarm_control_panel.maja': st('triggered') }), ALARMS), 'maja häires, garaaž valves');
-  assert.equal(securityText(calm({ 'alarm_control_panel.garaaz': st('unavailable') }), ALARMS), 'pole teada');
-  const chip = s => chips(calm({ 'alarm_control_panel.garaaz': st(s) }), CONF).find(c => c.key === 'security');
-  assert.equal(chip('armed_away').icon, 'shield-check');
-  assert.equal(chip('disarmed').icon, 'shield');
-  assert.equal(chip('triggered').warn, true);
-  assert.equal(chip('pending').warn, true);
-  assert.ok(!chip('arming').warn);
-});
-
-test('chips: faults first in red, then price, security, climate and people, with their taps', () => {
-  const list = chips(calm({ 'binary_sensor.vent': st('on') }), CONF);
-  assert.deepEqual(list.map(c => c.key), ['fault:binary_sensor.vent', 'price', 'security', 'climate', 'people']);
-  assert.equal(list[0].warn, true);
-  assert.deepEqual(list[0].tap, { config: { entity: 'binary_sensor.vent', tap_action: { action: 'more-info' } }, action: 'tap' });
-  const by = k => list.find(c => c.key === k);
-  assert.equal(by('price').value, '8,8 s, odav');
-  assert.deepEqual(by('price').tap.config.tap_action, { action: 'navigate', navigation_path: '/lovelace/energia' });
-  assert.equal(by('climate').value, '21,4° · 41 %');
-  assert.equal(by('climate').tap, undefined);
-  assert.equal(chips(calm({ 'sensor.t': st('error') }), CONF).find(c => c.key === 'climate').value, '41 %');
-  assert.equal(by('security').tap.config.entity, 'alarm_control_panel.maja');
-  assert.equal(by('people').tap.config.entity, 'person.mari');
-  assert.equal(chips(calm({ 'sensor.level': st('unavailable') }), CONF).find(c => c.key === 'price').value, 'pole teada');
-  // no path, no link
-  assert.equal(chips(calm(), { ...CONF, energy_path: undefined }).find(c => c.key === 'price').tap, null);
 });
 
 test('initials: one letter, two where first letters clash, at the first letter that differs', () => {
@@ -225,7 +160,7 @@ test('languages: English has every Estonian key, list length and sensor tone', (
   assert.equal(keysOf(A3.words('en')), keysOf(A3.words('et')));
   const tones = lang => Object.values(A3.sensorWords(lang).tone).sort().join();
   assert.equal(tones('en'), tones('et'));
-  assert.equal(keysOf(A3.sensorWords('en')).replace(/tone\{[^}]*\}|phrase\{[^}]*\}/g, ''), keysOf(A3.sensorWords('et')).replace(/tone\{[^}]*\}|phrase\{[^}]*\}/g, ''));
+  assert.equal(keysOf(A3.sensorWords('en')).replace(/tone\{[^}]*\}/g, ''), keysOf(A3.sensorWords('et')).replace(/tone\{[^}]*\}/g, ''));
   // an unknown language reads Estonian
   assert.equal(A3.words('fr'), A3.words('et'));
 });
@@ -256,10 +191,6 @@ test('languages: the helpers in English', () => {
   assert.equal(formatNumber(8.8, 1, 'en'), '8.8');
   assert.equal(stateWord(st('armed_home'), 'en'), 'armed');
   assert.equal(stateWord(st('9.2', { unit_of_measurement: 'kWh' }), 'en'), '9.2 kWh');
-  const calmEn = calm({ 'sensor.level': st('normal', { arvel: 14.2 }) });
-  assert.deepEqual(sentence(calmEn, CONF, 'en'), { text: 'All is well. Electricity is at its normal price right now.', warn: false });
-  assert.equal(sentence(calm({ 'binary_sensor.smoke': st('on'), 'binary_sensor.vent': st('on') }), { faults: FAULTS }, 'en').text, 'Needs attention: Tulekahju and Ventilatsiooni viga.');
-  assert.equal(peopleText(calm({ 'person.jaan': st('home') }), PEOPLE, 'en'), 'Mari and Jaan home');
   assert.equal(A3.levelTone('very expensive', 'en'), 'high');
   assert.equal(A3.levelTone('cheap', 'en'), 'good');
   // an Estonian sensor word on an English card has no tone of its own
