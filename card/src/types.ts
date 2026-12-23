@@ -77,8 +77,8 @@ export interface CardConfig {
   overlay?: { type?: unknown };
   views?: Record<string, string>;
   stills?: Record<string, string>;
-  /** Winter's baked set and, in `seasons`, the others' (baked.ts). */
-  baked?: BakedEntry & { seasons?: Partial<Record<string, BakedEntry>> };
+  /** Winter's baked set, the others' in `seasons`, and in `with` those that hold a layer too, by look (baked.ts). */
+  baked?: BakedEntry & { seasons?: Partial<Record<string, BakedEntry>>; with?: Partial<Record<string, BakedEntry>> };
 }
 
 /** What the card shows: the house in baked light, or Foto where there is no set for it (ADR-022). */

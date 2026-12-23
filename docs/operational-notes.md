@@ -414,22 +414,23 @@ and the viewer API are in
 ### The house in baked light (ADR-022)
 
 The 3D cards draw the house from a set of files baked in Blender, one set a season: winter (November to
-March), spring (to May), summer (to August) and autumn. The sets hold the real
+March), spring (to May), summer (to August) and autumn, and three more a season that hold Tulevik, the
+neighbours or both, which the 3D view's switches ask for. The sets hold the real
 house: they lie in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
 signed-in users only), never in git or `www/`.
 `ha-dashboard.py` names them in the cards' config from `~/.config/khe/house3d-baked.json` and leaves out
-each one whose model has changed since; in a season without a set the cards show Foto. A card that could not load its set
+each one whose model has changed since; for a look without a set the cards show Foto. A card that could not load its set
 shows Foto too and says why in the browser's console. A file with no progress in the whole set for 10 s
 is asked for once more before that. In Foto the card asks for the set's `geo.json` once an hour and goes
 back when it answers; a set that then fails for another reason than silence is left until a reload.
 
-After a change to the house model, for each season:
+After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 16, and puts the family's car in), for each season and what it holds:
 
 1. In `khe-house3d` at the release this repo pins (Node 26, `npm ci`, Blender, `basisu`), outside the
-   sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season>`
-   (about ten minutes; winter without `--season`). One after another: each run rebuilds the same `dist/`.
-2. `python3 scripts/house3d-media.py <set>` uploads it and writes it into the config file as its season's,
-   which the set itself names; the other seasons stay.
+   sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season> --with future,surroundings`
+   (about ten minutes; `--with` names either layer or both, and a plain set goes without it). One after another: each run rebuilds the same `dist/`.
+2. `python3 scripts/house3d-media.py <set>` uploads it and writes it into the config file under its season and layers,
+   which the set itself names; the others stay.
 
 Then run `ha-dashboard.py` once. The old sets can then be deleted in HA's media browser.
 

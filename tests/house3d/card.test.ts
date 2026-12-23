@@ -7,18 +7,18 @@
 // the viewer's getters now methods. One is narrower: "a finger on the house is the house's" also
 // read the v1 engine's canvas CSS; the engine's touch-action is khe-house3d's to test.
 import { isLit, seasonOn, seasonWindow as engineWindow, sunAt } from '@khelias/house3d/runtime';
-import { seasonName, seasonWindow, type SeasonName } from '../../card/src/season.js';
+import { LOOKS, SEASONS, seasonName, seasonWindow, type Look, type SeasonName } from '../../card/src/season.js';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { NotGiven, askBaked, bakedFiles, bakedSets, bakedSource, mediaDirs, mediaId, sameSets, setStore, type Store } from '../../card/src/baked.js';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
-import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, bakedSeason, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
+import { HOME_MARGIN, assetsUrl, cardLayers, heroMount, lightDevice, bakedLook, skyOf, viewerOptions, yardLook } from '../../card/src/config.js';
 import { besideBottoms, cornerMarkup, heroSize, stretchBox, stretchHeight } from '../../card/src/layout.js';
 import { importRetry } from '../../card/src/load.js';
 import { cameraRing, cameraStillUrl, houseCentre, motionGlow, roomChips, showsLive, toMarker } from '../../card/src/markers.js';
 import { posterKey, readPoster, writePoster } from '../../card/src/poster.js';
 import { featureText } from '../../card/src/sheets.js';
-import { resolveLayers, storeLayer } from '../../card/src/storage.js';
+import { resolveLayers, storeLayer, writeLayers } from '../../card/src/storage.js';
 import { STYLE } from '../../card/src/style.js';
 import { TEXT } from '../../card/src/text.js';
 import { UNVEIL_CAP, unveilDue } from '../../card/src/unveil.js';
@@ -698,7 +698,7 @@ const OPEN = { url: './baked/{file}?v=1', model: 'hash' };
 
 describe('the house in baked light', () => {
   test('each season shows its own set, Talv winter\'s, and Foto whatever no set holds', () => {
-    const look = (season: SeasonName, switches: Record<string, boolean> = {}, sets: SeasonName[] = ['winter', 'spring', 'summer', 'autumn']) => bakedSeason({ has: (s) => sets.includes(s), switches, season });
+    const look = (season: SeasonName, switches: Record<string, boolean> = {}, sets: readonly Look[] = SEASONS) => bakedLook({ has: (l) => sets.includes(l), switches, season });
     for (const s of ['winter', 'spring', 'summer', 'autumn'] as const) {
       expect(look(s)).toBe(s);
       expect(look(s, { winter: true })).toBe('winter');
@@ -709,6 +709,15 @@ describe('the house in baked light', () => {
     }
     expect(look('winter', { winter: false })).toBeNull();
     expect(look('summer', { winter: false })).toBe('summer');
+    // a layer switched on takes the set that holds it and nothing else, Talv winter's with it
+    for (const s of SEASONS) {
+      expect(look(s, { future: true }, LOOKS)).toBe(`${s}+future`);
+      expect(look(s, { surroundings: true, future: false }, LOOKS)).toBe(`${s}+surroundings`);
+      expect(look(s, { surroundings: true, future: true }, LOOKS)).toBe(`${s}+future+surroundings`);
+      expect(look(s, { winter: true, future: true }, LOOKS)).toBe('winter+future');
+      expect(look(s, { surroundings: true, future: true }, [s, `${s}+future`, `${s}+surroundings`])).toBeNull();
+    }
+    expect(look('winter', { winter: false, future: true }, LOOKS)).toBeNull();
     // winter's set alone, as before the others
     expect([look('winter', {}, ['winter']), look('summer', {}, ['winter']), look('summer', { winter: true }, ['winter'])]).toEqual(['winter', null, 'winter']);
   });
@@ -719,6 +728,11 @@ describe('the house in baked light', () => {
     expect(bakedSets({ baked: OPEN })).toEqual({ winter: OPEN });
     expect(bakedSets({ baked: { ...SET, seasons: { summer: other, spring: OPEN, autumn: { dir: 'x' }, monsoon: other } } })).toEqual({ winter: SET, summer: other, spring: OPEN });
     expect(bakedSets({ baked: { seasons: { summer: other } } })).toEqual({ summer: other });
+    // those that hold a layer, with or without the plain ones
+    const layered = { 'winter+future': other, 'summer+future+surroundings': OPEN, 'autumn+surroundings': { dir: 'x' }, 'summer+surroundings+future': other, summer: other };
+    expect(bakedSets({ baked: { ...SET, with: layered } })).toEqual({ winter: SET, 'winter+future': other, 'summer+future+surroundings': OPEN });
+    expect(bakedSets({ baked: { with: layered } })).toEqual({ 'winter+future': other, 'summer+future+surroundings': OPEN });
+    expect(mediaDirs(bakedSets({ baked: { ...SET, with: layered } }))).toEqual([SET.dir, other.dir]);
     for (const baked of [undefined, {}, { dir: 'x' }, { dir: '', model: 'h' }, { dir: 1, model: 'h' }, { url: OPEN.url }, { url: './baked/', model: 'h' }, { url: 1, model: 'h' }]) expect(bakedSets({ baked })).toEqual({});
     expect(bakedSets(undefined)).toEqual({});
     expect(mediaDirs(bakedSets({ baked: { ...SET, seasons: { summer: other, spring: OPEN } } }))).toEqual([SET.dir, other.dir]);
@@ -869,6 +883,48 @@ describe('the house in baked light', () => {
     }
   });
 
+  test('Kihid with sets that hold a layer: a switch takes the set with it, each layer has one row, and Talv keeps its own', () => {
+    storage();
+    let remounts = 0;
+    const set = (dir: string) => ({ dir, model: 'hash' }), baked = { ...BOTH, with: { 'winter+future': set('wf'), 'summer+future': set('sf'), 'summer+future+surroundings': set('sfs') } };
+    const el = bare({ _heroLayers: {}, _isHero: true, _lost: {}, _config: { model: { ...model, surroundings: {} }, baked }, _style: 'baked', _shown: 'summer', _season: 'summer', _window: seasonWindow(new Date()), _renderLayers() {}, _remount() { remounts++; el._shown = el._look(); el._style = el._shown ? 'baked' : 'photo'; } });
+    // the engine names what the set holds, on
+    el._view = { layers: () => [{ id: 'trees', on: true }, ...['future', 'surroundings'].filter((id) => el._shown?.includes(id)).map((id) => ({ id, on: true }))], setLayer() {} };
+    const rows = () => Object.fromEntries(el._layers().map((l: { id: string; on: boolean }) => [l.id, l.on]));
+    const step = (id: string, on: boolean, shown: string | null) => { el._switchLayer(id, on); expect(el._shown).toBe(shown); };
+    step('future', true, 'summer+future');
+    expect(rows()).toEqual({ trees: true, future: true, surroundings: false, winter: false });
+    step('surroundings', true, 'summer+future+surroundings');
+    expect(rows()).toEqual({ trees: true, future: true, surroundings: true, winter: false });
+    step('surroundings', false, 'summer+future');
+    step('winter', true, 'winter+future');
+    expect(rows()).toEqual({ trees: true, future: true, surroundings: false, winter: true });
+    // no set of winter with the neighbours: Foto
+    step('surroundings', true, null);
+    step('surroundings', false, 'winter+future');
+    step('winter', false, 'summer+future');
+    step('future', false, 'summer');
+    expect(el._layers()).toHaveLength(4);
+    expect(remounts).toBe(8);
+    // another day's season on the slider keeps the switches
+    el._heroLayers = {};
+    el._switchLayer('future', true);
+    el._time = new Date(new Date().getFullYear(), 0, 15, 12);
+    el._checkSeason();
+    expect(el._shown).toBe('winter+future');
+  });
+
+  test('the front page never takes a set with a layer, whatever the 3D view has switched on', () => {
+    storage();
+    const baked = { ...SET, with: { 'winter+future': SUMMER } }, now = seasonWindow(new Date());
+    writeLayers({ future: { on: true, window: now } });
+    const el = (over: Record<string, unknown>) => bare({ _heroLayers: {}, _lost: {}, _config: { model, baked }, _season: 'winter', _window: now, ...over })._look();
+    expect(el({ _isHero: false, _bare: true })).toBe('winter');
+    expect(el({ _isHero: false, _bare: false })).toBe('winter+future');
+    // the module keeps a copy for a browser without storage
+    writeLayers({});
+  });
+
   test('a day of another season on the slider takes its house once it is let go, not under the finger', () => {
     storage();
     let remounts = 0;
@@ -929,6 +985,10 @@ describe('the house in baked light', () => {
     expect([unmounts, el._lost, el._retried.size]).toEqual([1, {}, 0]);
     conf({ ...SET, seasons: { summer: { ...SUMMER } } });
     expect(unmounts).toBe(1);
+    // and so does a set with a layer, new or changed
+    conf({ ...BOTH, with: { 'summer+future': { dir: 'a', model: 'hash' } } });
+    conf({ ...BOTH, with: { 'summer+future': { dir: 'b', model: 'hash' } } });
+    expect(unmounts).toBe(3);
   });
 
   test('a set that failed is tried again an hour later, and Foto stays until it answers', async () => {
@@ -1139,6 +1199,31 @@ describe('what changed with the engine', () => {
     clearInterval(m.el._seasonTimer);
     expect([m.el._shown, Object.keys(m.el._lost), m.el._has('winter')]).toEqual([null, ['summer'], true]);
     await vi.waitFor(() => expect([...kept.keys()]).toEqual(['house3d/w1/geo.json']));
+  });
+
+  test('Tulevik takes the set that holds it, with the camera, and its failing leaves the plain one and its files', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const baked = { ...SET, dir: 'house3d/w2', with: { 'winter+future': { dir: 'house3d/wf2', model: 'hash' } } }, kept = database(['house3d/w2/geo.json', 'house3d/wf2/geo.json']);
+    const view = { position: [1, 2, 3], target: [0, 0, 0] };
+    const m = mounting({ mode: () => 'open', view: () => view }, false, { baked });
+    m.resolve();
+    await m.done;
+    clearInterval(m.el._seasonTimer);
+    expect(m.options().off).toEqual(expect.arrayContaining(['future', 'surroundings']));
+    m.el._render = () => {};
+    m.el._switchLayer('future', true);
+    const next = m.again();
+    expect(m.options()).toMatchObject({ theme: 'baked', season: 'winter', mode: 'open', view });
+    expect(m.options().off).not.toContain('future');
+    m.reject();
+    await settle();
+    expect(m.options().theme).toBe('photo');
+    m.resolve();
+    await next;
+    clearInterval(m.el._seasonTimer);
+    expect([m.el._shown, Object.keys(m.el._lost), m.el._has('winter')]).toEqual([null, ['winter+future'], true]);
+    await vi.waitFor(() => expect([...kept.keys()]).toEqual(['house3d/w2/geo.json']));
+    m.el._writeLayers({});
   });
 
   test('a set that fails after its second try is left alone', async () => {

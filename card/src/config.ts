@@ -1,7 +1,7 @@
 // The card's config keys, kept as they were with v1 so the dashboard is unchanged, mapped to the
 // engine's createViewer options.
 import type { ViewerOptions, ViewState } from '@khelias/house3d/runtime';
-import type { SeasonName } from './season.js';
+import { lookOf, type Look, type SeasonName } from './season.js';
 import { SEASONAL } from './storage.js';
 import type { CardConfig, HassState, Style } from './types.js';
 
@@ -38,14 +38,13 @@ export interface Start {
 }
 
 /**
- * The season whose baked house the card shows, or null for Foto (ADR-022): the day's own, and winter's while Talv is
- * switched on. A set holds neither the surroundings nor the future items, so those switched on take Foto, as do a season
- * without a set and winter switched off in it. switches are the visitor's own (resolveLayers), season the day's.
+ * The baked house the card shows, or null for Foto (ADR-022): the day's season, winter while Talv is switched on, with
+ * Tulevik and the neighbours when those are. A look without a set takes Foto, as does winter switched off in it.
+ * switches are the visitor's own (resolveLayers), season the day's.
  */
-export function bakedSeason({ has, switches, season }: { has: (s: SeasonName) => boolean; switches: Record<string, boolean>; season: SeasonName }): SeasonName | null {
-  const winter = switches[SEASONAL], want = winter ? 'winter' : season;
-  if (switches['surroundings'] || switches['future'] || (want === 'winter' && winter === false)) return null;
-  return has(want) ? want : null;
+export function bakedLook({ has, switches, season }: { has: (l: Look) => boolean; switches: Record<string, boolean>; season: SeasonName }): Look | null {
+  const winter = switches[SEASONAL], of = winter ? 'winter' : season, want = lookOf(of, switches);
+  return (of === 'winter' && winter === false) || !has(want) ? null : want;
 }
 
 /**
