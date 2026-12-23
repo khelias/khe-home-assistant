@@ -235,7 +235,8 @@ changes arrive without a restart.
   updates `?v=` with `lovelace/resources/update`. Modules under `cards/parts/`
   must not use static `import`, so `?v=` propagates to every part.
 - **Colours:** follow `hass.themes.darkMode` (there is no custom HA theme; a
-  wall tablet switches via its OS dark schedule).
+  wall tablet switches via its OS dark schedule). The house page (ADR-023)
+  follows the light on its house instead, dark over Foto.
 - **Actions:** cards fire `hass-action` for HA's `handleAction` (confirmations
   included).
 - **Language:** every card takes `language` (`et` default; `en` in the public
@@ -286,7 +287,7 @@ uninstalled Bubble Card trial (ADR-004 to ADR-020).
 ### HA bump check
 
 Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
-013-018 and 020):
+013-018, 020 and 023):
 
 - **Actions:** tap an A3 tile, a mode button and the light slider; confirm HA
   acts (`hass-action` / `handleAction`).
@@ -318,6 +319,9 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
   confirm stills refresh without a flash (large still every 10 s in the
   network panel); blank stills with names mean `entity_picture` or
   `camera_proxy` changed.
+- **Maja proov (`khe-house-page`):** the page covers HA's bar but not the
+  sidebar or a dialog; its menu button (settings, last row) opens the sidebar
+  (`hass-toggle-menu`); a value's dialog opens over it.
 - **Teler:** compare the now card against `sensor.teleri_app` and
   `sensor.teleri_seansid`, today's total against the `_tana` counters, and
   sessions against the attribute; tap Lülita välja and cancel HA's

@@ -62,6 +62,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     return place === 'maja' ? { top: 76 + safe, bottom: front } : { top: place === 'toad' ? 64 + safe : 0, bottom: Math.max(0, height - Math.round(height * sheet) - 24) };
   }
 
+  // until the house says its look the page is dark, as the loading house and what it says of a failure are drawn for that
+  const UNSEEN = { look: 'baked', night: true };
+
   // the place an address names after its #
   const placeIn = hash => { const p = String(hash || '').replace(/^#/, ''); return PLACES.includes(p) ? p : null; };
 
@@ -143,7 +146,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._room = null;
       this._side = false;
       this._covered = false;
-      this._look = { look: 'baked', night: true };
+      this._look = UNSEEN;
       this._ui = {};
       this._loads = new Map();
       this._memos = new Map();
@@ -219,6 +222,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       // put back, the sheet starts at its top, and a finger's drag has ended
       clearTimeout(this._rest);
       this._covered = false;
+      this._look = UNSEEN;
       this._holding = this._down = false;
       this._hot = null;
       clearInterval(this._tick);

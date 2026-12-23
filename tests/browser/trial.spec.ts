@@ -33,6 +33,9 @@ const HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
   document.body.addEventListener('hass-toggle-menu', () => calls.push({ service: 'menu' }));
   window.sim = sim;
   document.body.append(el);
+  // a house that draws nothing and keeps what the page asks of it
+  if (new URLSearchParams(location.search).has('stub')) customElements.define('house3d-card', class extends HTMLElement { setConfig() {} set stage(s) { this.last = s; } get stage() { return this.last; } });
+  document.body.addEventListener('hass-more-info', ev => calls.push({ service: 'more-info', entity: ev.detail.entityId }));
   // the house itself only where a test is about it: it takes a software GPU a while
   if (new URLSearchParams(location.search).has('house')) import('./house3d-card.js');
 </script>`;
@@ -71,6 +74,16 @@ test('the house flies between the places and stands behind each', async ({ page 
     await expect(page.locator(`khe-house-page nav [data-k="go-${p}"]`)).toHaveAttribute('aria-current', '');
     expect(await page.evaluate(() => (window as any).page._house._stage?.mode ?? (window as any).page._house.stage?.mode)).toBe(['toad', 'kliima'].includes(p) ? 'open' : 'roof');
   }
+  // the page's own ground shows until the house does
+  expect(await page.evaluate(() => getComputedStyle((window as any).page._house.shadowRoot.querySelector('.wrap')).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  // a marker opens HA's dialog, a camera its picture over the house
+  await calls(page);
+  const camera = page_.ou.cameras.list[0].entity, light = page_.ou.pergola.light.entity;
+  await page.evaluate((id) => (window as any).page._house._open(id), light);
+  expect(await calls(page)).toMatchObject([{ service: 'more-info', entity: light }]);
+  await page.evaluate((id) => (window as any).page._house._open(id), camera);
+  await expect(page.locator('khe-house-page house3d-card .campanel')).toBeVisible();
+  expect(await calls(page)).toEqual([]);
 });
 
 for (const size of SIZES) {
@@ -88,8 +101,12 @@ for (const size of SIZES) {
         // nothing is wider than the place it stands in
         expect(await sheet.evaluate((el) => [...el.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > el.getBoundingClientRect().right + 1 && !e.closest('svg')).map((e) => e.className))).toEqual([]);
         // the last of it can be scrolled to, clear of the places' buttons
-        const last = sheet.locator('.sec').last();
-        await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+        const clear = () => sheet.evaluate((el) => {
+          for (const s of [el, el.parentElement!]) s.scrollTop = s.scrollHeight;
+          const end = [...el.querySelectorAll('.sec')].at(-1)!.getBoundingClientRect().bottom, nav = (el.getRootNode() as ShadowRoot).querySelector('nav')!.getBoundingClientRect();
+          return innerWidth < innerHeight ? nav.top - end : innerHeight - end;
+        });
+        await expect.poll(clear, { message: p }).toBeGreaterThanOrEqual(0);
       }
       await press(page, 'go-maja');
       await press(page, 'set');
@@ -100,9 +117,8 @@ for (const size of SIZES) {
   });
 }
 
-test('every control calls the service it says, asking first where today asks', async ({ page }) => {
-  await page.setViewportSize(SIZES[2]);
-  await open(page);
+/** Every button of the four places pressed in turn: what each asked for first, by its key. */
+async function pressAll(page: Page): Promise<Record<string, any>> {
   const did: Record<string, any> = {};
   for (const p of PLACES) {
     await press(page, `go-${p}`);
@@ -124,10 +140,26 @@ test('every control calls the service it says, asking first where today asks', a
       if (await page.evaluate((q) => (window as any).page._place !== q, p)) await press(page, `go-${p}`);
     }
   }
+  return did;
+}
+
+for (const size of SIZES) test(`every control calls the service it says, asking first where today asks, at ${size.width}x${size.height}`, async ({ page }) => {
+  await page.setViewportSize(size);
+  await open(page);
+  const did = await pressAll(page);
   const c = page_, own = (k: string): any => { expect(did, k).toHaveProperty(k); return did[k]; };
   // Toad: the light, the TV and the alarm, which HA's own dialog arms
   expect(own('light-on')).toMatchObject({ service: 'toggle', entity: c.toad.light.entity });
   for (const k of ['a00', 'a13']) expect(own(k).service).toBe('more-info');
+  expect(own('tvre')).toMatchObject({ service: 'more-info' });
+  const { tv } = c.toad, power = did['tvoff'] ?? own('tvon');
+  expect(power).toMatchObject('tvoff' in did ? { service: 'media_player.turn_off', confirm: tv.buttons.power_off.confirmation.text } : { service: 'media_player.turn_on' });
+  // a light's whites, but for the one it has now
+  for (const [k, { tone, tones }] of [['light', c.toad.light], ['pergola', c.ou.pergola.light]] as const) {
+    const asked = tones.map((t: string, i: number) => [did[`${k}-${i}`], t]).filter(([d]: any) => d);
+    expect(asked.length, k).toBeGreaterThanOrEqual(tones.length - 1);
+    for (const [d, t] of asked) expect(d).toMatchObject({ service: `${tone.split('.')[0]}.select_option`, target: tone, data: { option: t } });
+  }
   // Kliima: both price rules, the boost and the ventilation's modes ask as today
   expect(own('hauto')).toMatchObject({ service: 'toggle', entity: c.kliima.heating.auto.entity });
   expect(own('wauto')).toMatchObject({ service: 'toggle', entity: c.kliima.water.auto.entity });
@@ -142,6 +174,102 @@ test('every control calls the service it says, asking first where today asks', a
   expect(own('rule1')).toMatchObject({ service: 'toggle', entity: c.ou.rules[1].entity });
   expect(own('cam0')).toMatchObject({ service: 'navigate', path: c.ou.cameras.list[0].tap_action.navigation_path });
   expect(own('all')).toMatchObject({ service: 'navigate', path: '/energy' });
+});
+
+test('with nothing known nothing is written', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?gone');
+  const did = await pressAll(page);
+  // what is left leads to a page or to HA's dialog, which says why
+  const wrote = Object.entries(did).filter(([, d]) => !['more-info', 'navigate', 'url'].includes(d.service)).map(([k]) => k);
+  expect(wrote).toEqual([]);
+});
+
+test('the TV on: turning it off and each profile ask as today', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page);
+  const { tv } = page_.toad;
+  await page.evaluate((e) => { const w = window as any, s = w.sim.states; w.page.hass = { ...w.page.hass, states: { ...s, [e]: { ...s[e], state: 'on' } } }; }, tv.entity);
+  await press(page, 'go-toad');
+  await calls(page);
+  await press(page, 'tvoff');
+  for (const i of tv.profiles.keys()) await press(page, `tp${i}`);
+  const [off, ...profiles] = await calls(page);
+  expect(off).toMatchObject({ service: 'media_player.turn_off', confirm: tv.buttons.power_off.confirmation.text });
+  expect(profiles.map((p) => [p.service, p.confirm])).toEqual(tv.profiles.map((p: any) => [p.tap_action.perform_action, p.tap_action.confirmation.text]));
+});
+
+test('the front page leads on, and the bin is put away on its evening', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page);
+  const place = () => page.evaluate(() => (window as any).page._place);
+  for (const [k, to] of [['price', 'energia'], ...page_.front.values.map((_: unknown, i: number) => [`v${i}`, 'kliima'])]) {
+    await press(page, k);
+    expect(await place(), k).toBe(to);
+    await press(page, 'go-maja');
+  }
+  await press(page, 'p0');
+  expect(await calls(page)).toMatchObject([{ service: 'more-info', entity: page_.front.people[0].entity }]);
+  // any hour of any day is the bin's
+  const { bin } = page_.front, button = page.locator('khe-house-page [data-k="bin"]');
+  const bin_ = (state: string) => page.evaluate(([e, v]) => { const el = (window as any).page, s = (window as any).sim.states; el.hass = { ...el.hass, states: { ...s, [e!]: { ...s[e!], state: v } } }; }, [bin.entity, state]);
+  await bin_('on');
+  await expect(button).toHaveCount(0);
+  await bin_('off');
+  await page.evaluate(async (b) => {
+    const el = (window as any).page, hass = el.hass;
+    for (let day = 0; day < 7 && !el.shadowRoot.querySelector('[data-k="bin"]'); day++) {
+      el.setConfig({ ...el._config, front: { ...el._config.front, bin: { ...b, day, from: 0 } } });
+      el.hass = hass;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+  }, bin);
+  await button.click();
+  expect(await calls(page)).toMatchObject([{ service: 'input_boolean.turn_on', target: bin.entity }]);
+});
+
+test('the page is dark until its house says its look, after coming back too', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const ground = () => page.locator('khe-house-page .page').evaluate((el) => getComputedStyle(el).getPropertyValue('--ground').trim());
+  const dark = await ground();
+  await page.evaluate(() => { (window as any).page._house.dispatchEvent(new CustomEvent('house3d-look', { detail: { look: 'baked', night: false }, bubbles: true, composed: true })); });
+  await expect.poll(ground).not.toBe(dark);
+  await page.evaluate(() => { const el = (window as any).page; el.remove(); document.body.append(el); });
+  await expect.poll(ground).toBe(dark);
+});
+
+test("the settings lead to today's settings pages and to HA's own menu", async ({ page }) => {
+  await page.setViewportSize(SIZES[1]);
+  await open(page);
+  await press(page, 'set');
+  const links = page_.settings.links.map((l: any) => l.path);
+  for (const i of links.keys()) await press(page, `l${i}`);
+  expect((await calls(page)).map((c) => [c.service, c.path])).toEqual(links.map((p: string) => ['navigate', p]));
+  await press(page, 'menu');
+  expect(await calls(page)).toEqual([{ service: 'menu' }]);
+});
+
+test('a sheet over the whole house rests it, and a room is gone into and left', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const stage = (): Promise<any> => page.evaluate(() => (window as any).page._house.stage);
+  const scroll = (to: number) => page.locator('khe-house-page .scroll').evaluate((el, y) => { el.scrollTop = y; }, to);
+  const tap = (room: string | null) => page.evaluate((r) => { (window as any).page._house.dispatchEvent(new CustomEvent('house3d-room', { detail: { room: r }, bubbles: true, composed: true })); }, room);
+  await press(page, 'go-toad');
+  await scroll(1e5);
+  await expect.poll(async () => (await stage()).covered).toBe(true);
+  await scroll(0);
+  await expect.poll(async () => (await stage()).covered).toBe(false);
+  await tap('r1');
+  expect((await stage()).room).toBe('r1');
+  const { turn } = await stage();
+  await tap(null);
+  expect(await stage()).toMatchObject({ room: null, turn: turn + 1 });
+  // a room is a place of Toad alone
+  await press(page, 'go-kliima');
+  await tap('r1');
+  expect((await stage()).room).toBe(null);
 });
 
 test('the shift is written once the taps settle, and a slider when it is let go', async ({ page }) => {
