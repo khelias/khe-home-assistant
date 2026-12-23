@@ -155,7 +155,7 @@ from .security import (
     plan_slice,
     valve,
 )
-from .trial import trial
+from .trial import live, trial
 
 __all__ = [
     "ACTIVE_ALARMS",
@@ -294,6 +294,7 @@ __all__ = [
     "cameras",
     "energia",
     "kodu",
+    "live",
     "motion_names",
     "overview",
     "pergola",

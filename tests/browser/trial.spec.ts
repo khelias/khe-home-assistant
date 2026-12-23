@@ -239,12 +239,27 @@ test('the page is dark until its house says its look, after coming back too', as
   await expect.poll(ground).toBe(dark);
 });
 
+test('put back by the tab of HA it opens on its front, and with a place in the address there', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const back = (hash: string) => page.evaluate((h) => { const el = (window as any).page; el.remove(); history.replaceState(null, '', `/trial.html${h}`); document.body.append(el); return el._place; }, hash);
+  await press(page, 'go-energia');
+  expect(await back('#energia')).toBe('energia');
+  expect(await back('')).toBe('maja');
+  await expect(page.locator('khe-house-page nav [data-k="go-maja"]')).toHaveAttribute('aria-current', '');
+});
+
 test("the settings lead to today's settings pages and to HA's own menu", async ({ page }) => {
   await page.setViewportSize(SIZES[1]);
   await open(page);
   await press(page, 'set');
   const links = page_.settings.links.map((l: any) => l.path);
-  for (const i of links.keys()) await press(page, `l${i}`);
+  for (const i of links.keys()) {
+    await press(page, `l${i}`);
+    // the old pages are left with the panel closed
+    if (page_.settings.links[i].leaves) await press(page, 'set');
+  }
+  expect(links).toContain('/lovelace/kodu');
   expect((await calls(page)).map((c) => [c.service, c.path])).toEqual(links.map((p: string) => ['navigate', p]));
   await press(page, 'menu');
   expect(await calls(page)).toEqual([{ service: 'menu' }]);

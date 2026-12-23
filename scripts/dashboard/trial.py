@@ -1,4 +1,4 @@
-"""The trial dashboard: the 3D house as the page, five places round it (ADR-023)."""
+"""The 3D house as the page, five places round it (ADR-023), and the house's dashboard with it first."""
 
 import copy
 
@@ -6,6 +6,7 @@ from . import entities as E
 from .energia import parts
 from .kodu import FAULTS, LATE, system
 from .media import tv_card
+from .overview import overview
 from .primitives import DHW_START_TEXT, DHW_STOP_TEXT, dhw_action, roof_action, vent_modes
 from .security import (
     ALARM_DOING,
@@ -30,6 +31,7 @@ SETTINGS = [
     ("Kaamerad", "liikumistuvastus, põhivood", "kaamerad-seaded"),
     ("3D-mudel", "kellaaeg, aastaaeg, kihid, tulevik", E.HOUSE3D_PATH),
     ("Süsteem", "uuendused, võrk, telefon, börsi toorandmed", "susteem"),
+    ("Vanad lehed", "Kodu, Energia, Soojuspump ja teised", "kodu"),
 ]
 
 
@@ -361,7 +363,11 @@ def settings(h):
         "system": items["items"],
         "updates": items["updates"],
         "path": path("susteem"),
-        "links": [{"name": n, "sub": s, "path": path(p)} for n, s, p in SETTINGS],
+        # a settings page comes back to the panel it was opened from; the old pages are left for good
+        "links": [
+            {"name": n, "sub": s, "path": path(p), **({"leaves": True} if p == "kodu" else {})}
+            for n, s, p in SETTINGS
+        ],
     }
 
 
@@ -385,5 +391,20 @@ def trial(house, people, model, baked=None):
         "ou": ou(h),
         "settings": settings(h),
     }
-    view = {"title": "Maja", "path": "maja", "type": "panel", "cards": [page]}
-    return copy.deepcopy({"title": "Maja proov", "views": [view]})
+    view = {
+        "title": "Maja",
+        "path": "maja",
+        "icon": "mdi:home-outline",
+        "type": "panel",
+        "cards": [page],
+    }
+    return copy.deepcopy({"title": "Maja", "views": [view]})
+
+
+def live(house, people, model, baked=None):
+    """The house's own dashboard: the house page first, then the Overview's views. Without a model
+    there is no page to show, so the Overview stands alone. A fresh copy every call."""
+    config = overview(house, people, model, baked)
+    if model is not None:
+        config["views"][:0] = trial(house, people, model, baked)["views"]
+    return config

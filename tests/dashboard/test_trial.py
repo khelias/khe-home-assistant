@@ -131,6 +131,16 @@ class Trial(unittest.TestCase):
         self.assertEqual((view["type"], len(view["cards"])), ("panel", 1))
         self.assertEqual(PAGE["type"], "custom:khe-house-page")
 
+    def test_it_comes_first_in_the_houses_dashboard_and_the_overview_follows_whole(self):
+        live = D.live(HOUSE, PEOPLE, MODEL)
+        self.assertEqual(live["views"], TRIAL["views"] + OVERVIEW["views"])
+        paths = [v["path"] for v in live["views"]]
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertIn("/lovelace/kodu", linked(TRIAL))
+
+    def test_without_a_model_the_overview_stands_alone(self):
+        self.assertEqual(D.live(HOUSE, PEOPLE, None), D.overview(HOUSE, PEOPLE, None))
+
     def test_a_fresh_copy_every_call(self):
         D.trial(HOUSE, PEOPLE, MODEL)["views"][0]["cards"][0]["kliima"].clear()
         self.assertEqual(D.trial(HOUSE, PEOPLE, MODEL), TRIAL)

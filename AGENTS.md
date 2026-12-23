@@ -43,7 +43,7 @@ This file holds rules and pointers; the reference lives in:
   ([ADR-022](docs/decisions/022-the-house-in-baked-light.md)),
   one period and one unit for Energia, Soojuspump and Ventilatsioon
   ([ADR-020](docs/decisions/020-energia-one-period-and-one-unit.md)),
-  a trial dashboard where the 3D house is the page
+  the 3D house as the dashboard's first page
   ([ADR-023](docs/decisions/023-the-house-is-the-page.md))
   and the 3D card built from the engine's package and committed
   ([ADR-021](docs/decisions/021-the-card-is-a-committed-bundle.md))
@@ -95,8 +95,8 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    entity ids, primitives.py, view modules kodu/energia/climate/
                    security/media/settings, overview.py and trial.py, no I/O;
                    ADR-005 to ADR-020, ADR-023),
-                   ha-dashboard.py (reads the private inputs, saves overview(), with
-                   --trial the house page alone),
+                   ha-dashboard.py (reads the private inputs, saves live(): the
+                   house page, then overview()),
                    dashboard_demo.py (the demo's made-up entities, texts,
                    series and recorder profiles for the same config),
                    dashboard_demo_en.py (its
@@ -268,7 +268,8 @@ approval covers that task only.
   ([notes](docs/operational-notes.md#reloads-restarts-and-prices)).
 - **Helpers come up at their minimum.** Set the first value through the API;
   `initial:` would overwrite the household's choice on every restart.
-- **The dashboard is generated**: `dashboard.overview()` makes it
+- **The dashboard is generated**: `dashboard.live()` makes it, the house page
+  (ADR-023) and then `dashboard.overview()`
   (A3 views first, then Süsteem, settings and camera subviews, and the 3D view
   last), and `scripts/ha-dashboard.py` saves it
   ([notes](docs/operational-notes.md#a3-the-overviews-first-view)). HA adds sections to the stored

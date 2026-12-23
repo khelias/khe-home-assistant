@@ -1,6 +1,6 @@
-# ADR-023: A trial dashboard where the 3D house is the page
+# ADR-023: The 3D house is the page
 
-- **Status:** Accepted (2026-12-23), as a trial beside the Overview
+- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it
 - **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, and the theme a card follows), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (the layer switches)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md) (the history sheet), [ADR-020](020-energia-one-period-and-one-unit.md) (one period and one unit), [ADR-021](021-the-card-is-a-committed-bundle.md)
 
@@ -13,7 +13,10 @@ first: contents added to a finished page later had turned out ugly before.
 
 ## Decision
 
-1. **A second dashboard, `maja-proov`**, holds one card, `khe-house-page`. The Overview stays as it is.
+1. **The house's dashboard opens with it:** `dashboard.live()` is one view with one card, `khe-house-page`, then the Overview's
+   views as they were, linked from the page's settings ("Vanad lehed"). A first view reaches everyone who opens the dashboard,
+   where HA's default dashboard is each user's own setting, and the notifications' links and the settings subviews stay valid.
+   It was first a dashboard of its own, `maja-proov`, no longer saved and out of the sidebar.
 2. **Five places, one house:** Maja, Toad, Kliima, Energia, Õu. Each is a direction the camera flies to and contents over
    the house, in a sheet on a phone and in a panel beside the house on a wide screen. The place is in the address.
 3. **Nothing of the Overview's pages is lost.** `tests/dashboard/test_trial.py` compares every entity, statistic, attribute,
@@ -43,5 +46,6 @@ first: contents added to a finished page later had turned out ugly before.
 ## Consequences
 
 - A value added to a page of the Overview fails the trial's test until it is in the trial too, or named as left out.
-- Two dashboards are kept until the operator says, after a week's use, whether it goes on, changes or goes.
-- Undo: delete the dashboard `maja-proov` in HA, revert the commit, and move the resources' `?v=`.
+- The old pages (Kodu to Teler) are kept until the operator has used the new one for a week and on the tablet. The settings
+  subviews, the camera pages, Süsteem and the 3D view stay after that too.
+- Undo: save `dashboard.overview()` as the dashboard (the default of `local_config()` in `ha-dashboard.py`).

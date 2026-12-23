@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Generate and save the house's dashboard, the Overview ("Ülevaade"), whose first view is A3.
+"""Generate and save the house's dashboard ("Ülevaade"), whose first view is the 3D house (ADR-023).
 
 The dashboard is storage-mode config in HA's .storage (backed up nightly by
 backup.sh); this script is its source of truth. The config is built by
-dashboard.overview() (ADR-007): the A3 views first, then Süsteem, settings and camera subviews,
+dashboard.live(): the house page, then dashboard.overview() (ADR-007), the A3 views, Süsteem, settings and camera subviews,
 and the 3D view last; this script reads their private inputs,
 builds and saves. Edit there, run here, and HA picks the new config up live.
 
-Usage:  ha-dashboard.py            (saves the Overview to "lovelace")
-        ha-dashboard.py --trial    (saves dashboard.trial(), the house page, to a dashboard of its
-                                    own, "maja-proov", made when it is missing; ADR-023)
+Usage:  ha-dashboard.py            (saves dashboard.live() to "lovelace")
 Needs:  python3 with `websockets`, the HA long-lived token in
         ~/.config/khe/ha-token, optional family list in ~/.config/khe/ha-people.json,
         optional 3D house model (HOUSE3D_MODEL, below), which needs the engine package
@@ -28,7 +26,6 @@ import house3d_cli
 
 HA = "192.168.0.11:8123"
 URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
-TRIAL = {"url_path": "maja-proov", "title": "Maja proov", "icon": "mdi:home-outline"}
 
 
 # This repo is public, so nothing that identifies the house or the family is hard-coded here.
@@ -108,8 +105,8 @@ def house3d_baked(model, baked):
     return {"baked": {"dir": baked["dir"], "model": baked["model"]}}
 
 
-def local_config(build=dashboard.overview):
-    """The real dashboard: overview() with the local house files and the model; trial() the same way."""
+def local_config(build=dashboard.live):
+    """The real dashboard: live() with the local house files and the model; trial() takes the same."""
     house = _local("ha-house.json", {})
     model = house3d_card_model()
     baked = house3d_baked(model, _local("house3d-baked.json", None))
@@ -118,19 +115,17 @@ def local_config(build=dashboard.overview):
 
 
 def job(args):
-    """What the arguments ask to save, and where: main()'s own."""
-    if args == ["--trial"]:
-        config = local_config(dashboard.trial)
-        # the page is the house: without the model it would only say that it has none
-        if not config["views"][0]["cards"][0]["house"]["model"]:
-            sys.exit("ha-dashboard: the trial needs the house model, nothing saved")
-        return config, TRIAL["url_path"], TRIAL
+    """What there is to save, and where: main()'s own."""
     if args:
         sys.exit(__doc__)
-    return local_config(), URL
+    config = local_config()
+    # without the model the first page would go from a live dashboard, and the save would still say ok
+    if config["views"][0]["path"] != "maja":
+        sys.exit("ha-dashboard: the first page needs the house model, nothing saved")
+    return config, URL
 
 
-async def main(config, url_path, create=None):
+async def main(config, url_path):
     async with websockets.connect(f"ws://{HA}/api/websocket", max_size=2**24) as ws:
         await ws.recv()
         await ws.send(json.dumps({"type": "auth", "access_token": TOKEN}))
@@ -146,11 +141,6 @@ async def main(config, url_path, create=None):
                 if r.get("id") == mid[0]:
                     return r
 
-        if create:
-            r = await call(type="lovelace/dashboards/list")
-            if url_path not in [d["url_path"] for d in r["result"]]:
-                r = await call(type="lovelace/dashboards/create", **create, mode="storage")
-                print("create:", "ok" if r.get("success") else r.get("error"))
         r = await call(type="lovelace/config/save", url_path=url_path, config=config)
         print("save:", "ok" if r.get("success") else r.get("error"))
         r = await call(type="lovelace/config", url_path=url_path)

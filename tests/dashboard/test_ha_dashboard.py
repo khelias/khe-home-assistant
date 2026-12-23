@@ -71,17 +71,15 @@ class CarEntity(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.ha.with_car_entity(model_without_car_entity(), "test_stand_in")
 
-    def test_the_trial_is_saved_to_its_own_dashboard_and_the_overview_to_its_own(self):
-        page = {"views": [{"cards": [{"house": {"model": {"rooms": []}}}]}]}
-        self.ha.local_config = lambda build=None: page if build else "overview"
-        self.assertEqual(self.ha.job(["--trial"])[:2], (page, "maja-proov"))
-        self.assertEqual(self.ha.job([]), ("overview", "lovelace"))
+    def test_the_dashboard_is_saved_with_its_first_page_or_not_at_all(self):
+        config = {"views": [{"path": "maja"}, {"path": "kodu"}]}
+        self.ha.local_config = lambda: config
+        self.assertEqual(self.ha.job([]), (config, "lovelace"))
         with self.assertRaises(SystemExit):
             self.ha.job(["--other"])
-        # without the house there is no page to save over the one that stands
-        page["views"][0]["cards"][0]["house"]["model"] = None
+        del config["views"][0]
         with self.assertRaises(SystemExit):
-            self.ha.job(["--trial"])
+            self.ha.job([])
 
     def test_local_config_gives_the_3d_cars_entity_from_the_house_file(self):
         files = {"ha-house.json": {"car_entity": "switch.test_stand_in"}, "ha-people.json": []}
@@ -108,13 +106,15 @@ class Overview(unittest.TestCase):
         self.assertEqual(
             sorted(set(self.read)), ["ha-house.json", "ha-people.json", "house3d-baked.json"]
         )
-        self.assertEqual([v["path"] for v in config["views"]][0], "kodu")
+        self.assertEqual([v["path"] for v in config["views"]][:2], ["maja", "kodu"])
         self.assertEqual(config["views"][-1]["path"], "maja-3d")
 
     def test_the_hero_and_the_3d_view_both_carry_the_car_entity(self):
         self.ha.house3d_card_model = model_without_car_entity
         config = self.ha.local_config()
-        cards = config["views"][0]["sections"][0]["cards"]
+        page = config["views"][0]["cards"][0]
+        self.assertEqual(page["house"]["model"]["car"]["entity"], "switch.test_stand_in")
+        cards = config["views"][1]["sections"][0]["cards"]
         (hero,) = [c for c in cards if c["type"] == "custom:house3d-card"]
         self.assertEqual(hero["model"]["car"]["entity"], "switch.test_stand_in")
         self.assertEqual(card_car(config)["entity"], "switch.test_stand_in")
