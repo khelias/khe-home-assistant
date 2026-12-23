@@ -25,6 +25,7 @@ public; the dashboard comes from the generator, which names the real house's dev
 check.sh scans the demo build with the real model whenever one is at hand.
 """
 
+import gzip
 import hashlib
 import json
 import re
@@ -82,6 +83,12 @@ def demo_baked(demo=DEMO):
     return set_files(Path(demo) / BAKED)
 
 
+def baked_dir(demo=DEMO):
+    """Where the set lies in the build: its hash is a folder, not a query, so an address asked for
+    before or after its build is live is a miss and never another set's file, kept for a year."""
+    return f"{BAKED}/{set_hash(demo_baked(demo))[:10]}"
+
+
 def model_hash(model):
     """The engine's hash of a card model (`house3d hash`), worked out here: this build has no Node."""
     text = json.dumps(model, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -89,14 +96,14 @@ def model_hash(model):
 
 
 def baked_config(model, demo=DEMO):
-    """The 3D cards' `baked`: where the set lies beside the page, its own hash in every address, and
-    the model it was made from. A set of another model stops the build: the page would show Foto."""
+    """The 3D cards' `baked`: where the set lies beside the page (baked_dir) and the model it was
+    made from. A set of another model stops the build: the page would show Foto."""
     of = json.loads((Path(demo) / BAKED / "geo.json").read_text(encoding="utf-8"))["model"]
     if of != model_hash(model):
         sys.exit(
             "demo/baked is of another demo/model.json: bake it again (docs/operational-notes.md)"
         )
-    return {"url": f"./{BAKED}/{{file}}?v={set_hash(demo_baked(demo))[:10]}", "model": of}
+    return {"url": f"./{baked_dir(demo)}/{{file}}", "model": of}
 
 
 def demo_model():
@@ -158,9 +165,12 @@ def build_demo(outdir):
     (out / STILLS).mkdir(exist_ok=True)
     for f in demo_stills():
         shutil.copyfile(f, out / STILLS / f.name)
-    (out / BAKED).mkdir(exist_ok=True)
+    lit = out / baked_dir()
+    lit.mkdir(parents=True, exist_ok=True)
     for f in demo_baked():
-        shutil.copyfile(f, out / BAKED / f.name)
+        shutil.copyfile(f, lit / f.name)
+    # the geometry goes out packed: khe-homelab's nginx sends the .gz beside a file, and Cloudflare packs no .bin
+    (lit / "geo.bin.gz").write_bytes(gzip.compress((lit / "geo.bin").read_bytes(), 9, mtime=0))
     for name, text in data.items():
         (out / name).write_text(text, encoding="utf-8")
     print(f"built demo {out} (card {version}, cards v{cards}, demo {demo})")

@@ -245,7 +245,7 @@ test('in winter the house stands in its baked light, and a page over it stops it
 
 test('a baked file that is not there leaves the house in Foto', async ({ page, errors }) => {
   await page.clock.setFixedTime(WINTER);
-  await page.route('**/baked/geo.bin*', (r) => r.fulfill({ status: 404 }));
+  await page.route('**/baked/*/geo.bin', (r) => r.fulfill({ status: 404 }));
   await page.goto('/index.html');
   await drawn(card(page));
   expect(await card(page).evaluate((el: any) => el._style)).toBe('photo');

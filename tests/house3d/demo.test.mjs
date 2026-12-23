@@ -71,7 +71,7 @@ test('the shipped data: the house page first, what it leads to, 3D last, on the 
   const stills = Object.fromEntries(Object.keys(cams).map(id => [id, id])), { baked } = last.cards[0];
   assert.deepEqual(last.cards, [{ type: 'custom:house3d-card', views: cams, stills, tufts: false, baked }]);
   assert.deepEqual(first.cards.map(c => [c.type, c.house]), [['custom:khe-house-page', { views: cams, stills, tufts: false, baked }]]);
-  assert.match(baked.url, /^\.\/baked\/\{file\}\?v=[0-9a-f]{10}$/);
+  assert.match(baked.url, /^\.\/baked\/[0-9a-f]{10}\/\{file\}$/);
   for (const p of ['kodu', 'energia', 'soojuspump', 'ventilatsioon', 'pergola', 'valve', 'kaamerad', 'teler']) assert.ok(!dashboard.views.some(v => v.path === p), p);
   assert.ok(dashboard.views.some(v => v.subview && v.path.startsWith('kaamera-')));
 });

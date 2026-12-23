@@ -2,6 +2,7 @@
 
 Run from the repo root: python3 -I -m unittest discover -s tests/house3d -v
 """
+import gzip
 import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
@@ -139,7 +140,12 @@ class Demo(unittest.TestCase):
         self.assertEqual({f.name for f in (DEMO / "baked").iterdir()}, want)
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp)
-            self.assertEqual({f.name for f in (out / "baked").iterdir()}, want)
+            # in a folder named by the set's hash, with the geometry packed beside it
+            lit = out / baked["url"].removesuffix("/{file}")
+            self.assertEqual([f.name for f in (out / "baked").iterdir()], [lit.name])
+            self.assertEqual({f.name for f in lit.iterdir()}, want | {"geo.bin.gz"})
+            packed = (lit / "geo.bin.gz").read_bytes()
+            self.assertEqual(gzip.decompress(packed), (lit / "geo.bin").read_bytes())
             # the page and the 3D view both take it, in both languages
             for name in ("dashboard.json", "dashboard.en.json"):
                 views = json.loads((out / name).read_text(encoding="utf-8"))["views"]
