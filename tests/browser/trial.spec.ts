@@ -176,6 +176,20 @@ test('the shift is written once the taps settle, and a slider when it is let go'
   expect(await calls(page)).toEqual([]);
 });
 
+test("the places' buttons leave the people's and the settings free, beside HA's sidebar and on a phone on its side", async ({ page }) => {
+  for (const [width, height, left] of [[1480, 924, 0], [1480, 924, 256], [1024, 768, 0], [844, 390, 0]]) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await page.evaluate((l) => { document.body.style.paddingLeft = `${l}px`; window.dispatchEvent(new Event('resize')); }, left);
+    for (const p of [...PLACES, 'maja']) {
+      await press(page, `go-${p}`);
+      const [nav, who] = await Promise.all(['nav', '.who'].map((s) => page.locator(`khe-house-page ${s}`).boundingBox()));
+      const apart = nav!.x >= who!.x + who!.width || who!.x >= nav!.x + nav!.width || nav!.y >= who!.y + who!.height || who!.y >= nav!.y + nav!.height;
+      expect(apart, `${p} at ${width}x${height}, ${left} from the left`).toBe(true);
+    }
+  }
+});
+
 test('Escape closes the settings, but not under a dialog of HA that closes itself', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page);

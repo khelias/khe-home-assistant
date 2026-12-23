@@ -122,11 +122,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   .wide nav button::after{display:none}
   .wide nav button[aria-current]{background:var(--fill2)}
   /* where the places' buttons would lie on the people's, those go up beside the panel */
-  @media (max-height:520px),(max-width:1250px){.wide:not([data-place="maja"]) .who,.wide.side .who{left:auto;right:calc(var(--panel) + ${2 * EDGE}px);top:calc(var(--st) + ${EDGE}px);bottom:auto}}
-  @media (max-height:520px){
-    .wide nav{bottom:calc(var(--sb) + 12px)}
-    .wide nav button{height:44px;padding:0 12px;font-size:15px}
-  }
+  .wide.snug:not([data-place="maja"]) .who,.wide.snug.side .who{left:auto;right:calc(var(--panel) + ${2 * EDGE}px);top:calc(var(--st) + ${EDGE}px);bottom:auto}
+  .wide.low nav{bottom:calc(var(--sb) + 12px)}
+  .wide.low nav button{height:44px;padding:0 12px;font-size:15px}
   .frames{position:absolute;left:12px;top:calc(var(--st) + 100px);z-index:3;padding:12px 14px;border-radius:14px;background:var(--solid);font:13px/18px ui-monospace,Menlo,monospace;white-space:pre;pointer-events:none}
   @media (prefers-reduced-transparency:reduce){.sheet,.set,.wide nav{background:var(--solid) !important;-webkit-backdrop-filter:none;backdrop-filter:none}}
   @media (prefers-reduced-motion:reduce){.in{animation:none}}
@@ -285,7 +283,10 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const width = this._page.clientWidth, height = this._page.clientHeight;
       if (!width || !height) return;
       const wide = isWide(width, height);
+      // of the page's own size: HA's sidebar takes its part of the window
       this._page.classList.toggle('wide', wide);
+      this._page.classList.toggle('low', height <= 520);
+      this._page.classList.toggle('snug', height <= 520 || width <= 1250);
       this._page.style.setProperty('--top', `${Math.round(height * (this._views[this._place].sheet || 0))}px`);
       this._page.style.setProperty('--panel', `${panelOf(width)}px`);
       this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.scroll.firstElementChild).paddingTop) - 22) || 0 };
