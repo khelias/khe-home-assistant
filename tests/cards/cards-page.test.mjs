@@ -25,12 +25,12 @@ test('the next rain: when it begins, when it ends, dry hours, and nothing withou
   assert.equal(nextRain([], h, TZ), '');
 });
 
-test('the cheapest window by its sensor, today or tomorrow, null without one', () => {
+test('the washing\'s cheapest window by its sensor, today or tomorrow, null without one', () => {
   const conf = { entity: 'sensor.wash', hours: 4 }, of = s => cheapest({ 'sensor.wash': st(s) }, conf, h, NOW, TZ);
-  assert.equal(of('2026-11-12T19:00:00Z').text, 'odavaim kell 21–01');
+  assert.equal(of('2026-11-12T19:00:00Z').text, 'Pesu kell 21–01');
   assert.equal(of('2026-11-12T19:00:00Z').later, false);
   const next = of('2026-11-13T00:00:00Z');
-  assert.deepEqual([next.text, next.later, next.end - next.start], ['odavaim homme 02–06', true, 4 * HOUR]);
+  assert.deepEqual([next.text, next.later, next.end - next.start], ['Pesu homme 02–06', true, 4 * HOUR]);
   assert.equal(of('unavailable'), null);
   assert.equal(cheapest({}, conf, h, NOW, TZ), null);
 });

@@ -8,7 +8,7 @@ export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR
     const c = x.conf.ou.weather, w = x.w, h = w.house, L = x.look, rows = hoursOf(x, c.entity, c.hours), now = numOf(x.s[c.rain]) || 0;
     // the forecast's own hour counts too: the sensor has none of it until it falls here
     const rain = now || (rows.length ? rows[0].p : 0);
-    const j = rows.length ? x.at('rain') : null, whole = v => (Number.isInteger(+(v || 0).toFixed(1)) ? 0 : 1), mm = v => `${fmtN(v, whole(v), x.lang)} mm`;
+    const j = rows.length ? x.at('rain') : null, whole = v => (Number.isInteger(+(v || 0).toFixed(1)) ? 0 : 1), mm = v => (v > 0 && v < 0.05 ? `<${fmtN(0.1, 1, x.lang)} mm` : `${fmtN(v, whole(v), x.lang)} mm`);
     const [hour, much, cond] = j === null ? [] : forecastPoint(rows, j, x.lang, x.tz), dry = rain > 0 ? forecastSummary(rows.slice(1)).dry : null;
     const span = ([a, b]) => `${hourOfDay(rows[a + 1].t, x.tz)}–${hourOfDay(rows[b].t + HOUR, x.tz)}`;
     // while it falls the first dry hours after this one, else when it falls next
@@ -18,7 +18,7 @@ export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR
     const bars = rows.map((r, i) => ({ v: r.p, c: r.p > 0 || wetCondition(r.cond) ? 'var(--s1)' : 'var(--fill2)', dim: j !== null && i !== j }));
     const temps = `<div class="temps n" aria-hidden="true">${rows.filter((r, i) => i % 3 === 0).map(r => `<span><b>${r.temp === null ? '–' : `${fmtN(r.temp, 0, x.lang)}°`}</b><small>${esc(w.at(String(Number(hourOfDay(r.t, x.tz)))))}</small></span>`).join('')}</div>`;
     const chart = rows.length ? `<div class="col"><div class="plot" ${x.point('rain', rows.length, j, w.forecastAria(rows.length), j === null ? next : `${hour}, ${much}, ${cond}`)}>${L.bars(bars, BARS, { top })}</div>${temps}</div>` : '';
-    const cells = c.cells.map((o, i) => ({ name: o.name, value: x.read(o.entity, whole(numOf(x.s[o.entity]))), at: x.history(`oc${i}`, cellSheet({ ...o, history: MEAN }, x.s, x.lang)) }));
+    const cells = c.cells.map((o, i) => ({ name: o.name, value: numOf(x.s[o.entity]) === null ? x.read(o.entity) : mm(numOf(x.s[o.entity])), at: x.history(`oc${i}`, cellSheet({ ...o, history: MEAN }, x.s, x.lang)) }));
     return L.sec(head, chart, L.cells([...cells, { name: h.wettest, value: most ? mm(most.p) : '–', note: most ? w.at(String(Number(hourOfDay(most.t, x.tz)))) : '' }]));
   }
 
