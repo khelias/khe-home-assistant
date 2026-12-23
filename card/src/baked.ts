@@ -2,10 +2,11 @@
 // model (khe-house3d scripts/house3d-bake-light.sh), in HA's media folder, which answers a signed-in
 // user only, and only for an image's name: every file ends in .png whatever it holds
 // (scripts/house3d-media.py). config.baked, written by ha-dashboard.py while the set matches the
-// model, names winter's folder and the model's hash, and its `seasons` the other seasons' sets. A made-up
+// model, names winter's folder and the model's hash, its `seasons` the other seasons' sets, and its `with`
+// the sets that hold Tulevik, the neighbours or both besides, by their looks. A made-up
 // house's sets may lie in the open instead: the demo's config.baked gives their files' addresses
 // (scripts/house3d-build.py).
-import { SEASONS, type SeasonName } from './season.js';
+import { LOOKS, type Look } from './season.js';
 import type { BakedEntry, CardConfig, Hass } from './types.js';
 
 export interface MediaSet {
@@ -21,7 +22,7 @@ export interface OpenSet {
 }
 export type BakedSet = MediaSet | OpenSet;
 
-export type BakedSets = Partial<Record<SeasonName, BakedSet>>;
+export type BakedSets = Partial<Record<Look, BakedSet>>;
 
 function setOf(entry: BakedEntry | undefined): BakedSet | null {
   const { dir, url, model } = entry ?? {};
@@ -29,12 +30,13 @@ function setOf(entry: BakedEntry | undefined): BakedSet | null {
   if (typeof dir === 'string' && dir) return { dir, model };
   return typeof url === 'string' && url.includes('{file}') ? { url, model } : null;
 }
-/** config.baked by season, without what is no set. */
+/** config.baked by look, without what is no set. */
 export function bakedSets(c: Pick<CardConfig, 'baked'> | undefined): BakedSets {
-  const { seasons, ...winter } = c?.baked ?? {}, out: BakedSets = {};
-  for (const s of SEASONS) {
-    const set = setOf(s === 'winter' ? winter : seasons?.[s]);
-    if (set) out[s] = set;
+  const { seasons, with: layered, ...winter } = c?.baked ?? {}, out: BakedSets = {};
+  const plain: Partial<Record<string, BakedEntry>> = { ...seasons, winter };
+  for (const l of LOOKS) {
+    const set = setOf(l.includes('+') ? layered?.[l] : plain[l]);
+    if (set) out[l] = set;
   }
   return out;
 }

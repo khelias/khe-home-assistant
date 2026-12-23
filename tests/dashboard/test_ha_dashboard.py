@@ -166,6 +166,17 @@ class Overview(unittest.TestCase):
                 config = self.ha.local_config()
             self.assertIn("winter, autumn", err.getvalue())
             self.assertEqual(config["views"][0]["cards"][0]["house"].get("baked"), left)
+        # and so does each with a layer, its season's plain one or not
+        self.files["house3d-baked.json"] = {
+            **known,
+            "with": {"winter+future": fits, "summer+surroundings": stale},
+        }
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            config = self.ha.local_config()
+        self.assertIn("winter, summer+surroundings", err.getvalue())
+        self.assertEqual(
+            config["views"][0]["cards"][0]["house"]["baked"], {"with": {"winter+future": fits}}
+        )
         del self.files["house3d-baked.json"]
         self.assertNotIn('"baked"', json.dumps(self.ha.local_config()))
 

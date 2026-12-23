@@ -62,6 +62,21 @@ class SetTest(unittest.TestCase):
         self.assertEqual(media.with_set(both, files), {**second, "seasons": both["seasons"]})
         files, autumn = made("a", season="autumn")
         self.assertEqual(media.with_set({}, files), {"seasons": {"autumn": autumn}})
+        # one with a layer stands beside its season's plain one, whichever came first
+        files, both_layers = made("sl", season="summer", holds=["surroundings", "future"])
+        full = media.with_set(both, files)
+        self.assertEqual(full, {**both, "with": {"summer+future+surroundings": both_layers}})
+        files, future = made("wf", holds=["future"])
+        self.assertEqual(media.with_set({}, files), {"with": {"winter+future": future}})
+        full = media.with_set(full, files)
+        self.assertEqual(list(full["with"]), ["summer+future+surroundings", "winter+future"])
+        files, first = made("w")
+        self.assertEqual(
+            media.with_set(media.with_set({}, made("wf", holds=["future"])[0]), files),
+            {**first, "with": {"winter+future": future}},
+        )
+        with self.assertRaisesRegex(SystemExit, "the moon"):
+            media.with_set({}, made("x", holds=["the moon"])[0])
         with self.assertRaisesRegex(SystemExit, "monsoon"):
             media.with_set({}, made("x", season="monsoon")[0])
 

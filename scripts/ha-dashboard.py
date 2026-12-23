@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard
 import house3d_cli
-from house3d_set import by_season, seasons_of
+from house3d_set import by_look, looks_of
 
 HA = "192.168.0.11:8123"
 URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
@@ -39,7 +39,7 @@ URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
 #                                  "car_entity": "<domain>.<id>"}  (the 3D car's entity when the
 #                                  model's car has none; without one the card hides the car)
 #   ~/.config/khe/ha-people.json  [[entity_id, label], ...]
-#   ~/.config/khe/house3d-baked.json  where in HA's media each season's baked house lies and the model
+#   ~/.config/khe/house3d-baked.json  where in HA's media each baked house lies and the model
 #                                 it was made from, written by scripts/house3d-media.py (ADR-022)
 #   HOUSE3D_MODEL                 path to khe-meta's house/house-model.md (the 3D view's walls, rooms and
 #                                 devices); unset, the khe-meta checkout beside this repo is used
@@ -86,7 +86,7 @@ def with_car_entity(model, entity):
     return {**model, "car": {**car, "entity": entity}}
 
 
-# The 3D cards' baked sets (ADR-022), those made from this model; a card shows Foto in a season without one.
+# The 3D cards' baked sets (ADR-022), those made from this model; a card shows Foto for a look without one.
 def house3d_baked(model, baked):
     if model is None:
         return None
@@ -97,7 +97,7 @@ def house3d_baked(model, baked):
             file=sys.stderr,
         )
         return None
-    model_hash, sets = house3d_model_hash(), seasons_of(baked)
+    model_hash, sets = house3d_model_hash(), looks_of(baked)
     stale = [s for s, one in sets.items() if one["model"] != model_hash]
     if stale:
         print(
@@ -106,7 +106,7 @@ def house3d_baked(model, baked):
             file=sys.stderr,
         )
     fit = {s: one for s, one in sets.items() if s not in stale}
-    return {"baked": by_season(fit)} if fit else None
+    return {"baked": by_look(fit)} if fit else None
 
 
 def local_config(build=dashboard.live):

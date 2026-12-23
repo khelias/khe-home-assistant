@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_demo
 import dashboard_scenarios
 import house3d_cli
-from house3d_set import SEASONS, by_season, made_for, set_files, set_hash
+from house3d_set import SEASONS, by_look, made_for, set_files, set_hash
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "house3d"
@@ -109,7 +109,7 @@ def baked_config(model, demo=DEMO):
                 "bake it again (docs/operational-notes.md)"
             )
         sets[season] = {"url": f"./{baked_dir(files)}/{{file}}", "model": of}
-    return by_season(sets)
+    return by_look(sets)
 
 
 def demo_model():

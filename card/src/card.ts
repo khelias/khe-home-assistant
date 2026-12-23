@@ -4,13 +4,13 @@ import type { SunNow, SunPlace, Viewer, ViewState } from '@khelias/house3d/runti
 import { NotGiven, askBaked, bakedFiles, bakedSets, mediaDirs, sameSets, setStore, type BakedSet } from './baked.js';
 import { closeCamera, openCamera, runStill, stopStill, type Camera, type CameraHost } from './camera-panel.js';
 import { carHome, carMove, startCar } from './car.js';
-import { assetsUrl, bakedSeason, cardLayers, heroMount, layerDefault, lightDevice, skyOf, viewerOptions } from './config.js';
+import { assetsUrl, bakedLook, cardLayers, heroMount, layerDefault, lightDevice, skyOf, viewerOptions } from './config.js';
 import { besideBottoms, cornerMarkup, heroSize, loadHouse, stretchBox, stretchHeight, viewHeight } from './layout.js';
 import { loadEngine, type Engine } from './load.js';
 import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
 import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
 import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows } from './sheets.js';
-import { seasonName, seasonWindow, type SeasonName } from './season.js';
+import { seasonName, seasonWindow, type Look, type SeasonName } from './season.js';
 import { SEASONAL, readLayers, resolveLayers, storeLayer, writeLayers, type Switches } from './storage.js';
 import { applyStage, type Stage } from './stage.js';
 import { STYLE } from './style.js';
@@ -55,11 +55,11 @@ export class House3dCard extends Base implements CameraHost {
   declare _states: Map<string, HassState | undefined>;
   declare _room: string | null;
   declare _style: Style;
-  /** The season whose baked set is drawn, null in Foto. */
-  declare _shown: SeasonName | null;
-  /** When a season's baked set last failed to load (ms): it shows in Foto, and is tried again after BAKED_AGAIN, a set that is no good once (then Infinity). */
-  declare _lost: Partial<Record<SeasonName, number>>;
-  declare _retried: Set<SeasonName>;
+  /** The baked look that is drawn, null in Foto. */
+  declare _shown: Look | null;
+  /** When a look's baked set last failed to load (ms): it shows in Foto, and is tried again after BAKED_AGAIN, a set that is no good once (then Infinity). */
+  declare _lost: Partial<Record<Look, number>>;
+  declare _retried: Set<Look>;
   /** A time slider is held: a season with another look waits, as its mount would take the slider from under the finger. */
   declare _sliding: boolean;
   declare _heroLayers: Switches;
@@ -397,7 +397,7 @@ export class House3dCard extends Base implements CameraHost {
     this._season = seasonName(this._day(now));
     this._window = seasonWindow(now);
     const sets = bakedSets(this._config), look = this._look();
-    // the baked house has no neighbours, so what is switched on beside it (Tulevik) brings none along
+    // the baked house has no neighbours unless they are switched on, so Tulevik brings none along
     const alone = this._has(this._season);
     const start = heroMount(this._isHero || this._bare, look ? 'baked' : 'photo', resolveLayers(this._readLayers(), this._window), { [SEASONAL]: this._season === 'winter', ...(alone && { surroundings: false }) });
     const sr = this.shadowRoot;
@@ -548,13 +548,13 @@ export class House3dCard extends Base implements CameraHost {
     if (m === 'roof' && this._sheet !== 'feature' && this._sheet !== 'camera') this._openRoom(null);
   }
 
-  /** Whether a season has a set that loads. */
-  _has(s: SeasonName): boolean {
-    return !!bakedSets(this._config)[s] && !this._lost[s];
+  /** Whether a look has a set that loads. */
+  _has(l: Look): boolean {
+    return !!bakedSets(this._config)[l] && !this._lost[l];
   }
-  /** The baked season for the switches, the day shown and the sets at hand, null for Foto. */
-  _look(has = (s: SeasonName): boolean => this._has(s)): SeasonName | null {
-    return bakedSeason({ has, switches: resolveLayers(this._readLayers(), this._window), season: this._season });
+  /** The baked look for the switches, the day shown and the sets at hand, null for Foto. */
+  _look(has = (l: Look): boolean => this._has(l)): Look | null {
+    return bakedLook({ has, switches: resolveLayers(this._readLayers(), this._window), season: this._season });
   }
   /** The day whose season shows: the sliders', else today, since a story moves the clock alone. */
   _day(now: Date): Date {
@@ -864,11 +864,12 @@ export class House3dCard extends Base implements CameraHost {
     this.shadowRoot.querySelector('[data-act="layers"]')!.setAttribute('aria-expanded', 'true');
   }
 
-  // the view's layers, and with the baked look what it has not got: switched on, Foto draws it; winter takes its own set
+  // the view's layers, and with the baked look what its set has not got: switched on, another set or Foto draws it
   _layers(): { id: string; on: boolean }[] {
     const own: { id: string; on: boolean }[] = this._view!.layers(), m = this._config.model;
     if (this._style !== 'baked') return own;
-    return [...own, ...(m.surroundings ? [{ id: 'surroundings', on: false }] : []), ...(m.future?.items?.length ? [{ id: 'future', on: false }] : []), { id: SEASONAL, on: this._shown === 'winter' }];
+    const more = [...(m.surroundings ? ['surroundings'] : []), ...(m.future?.items?.length ? ['future'] : [])].filter((id) => !own.some((l) => l.id === id));
+    return [...own, ...more.map((id) => ({ id, on: false })), { id: SEASONAL, on: !!this._shown?.startsWith('winter') }];
   }
 
   // rows are replaced only when the set of layers changes, so a switch keeps its focus
@@ -894,7 +895,7 @@ export class House3dCard extends Base implements CameraHost {
 
   // a wall tablet that loaded while HA was starting gets its look without anyone reloading it
   _everyMinute(): void {
-    const sets = bakedSets(this._config), want = this._look((s) => !!sets[s]), lost = want && this._lost[want];
+    const sets = bakedSets(this._config), want = this._look((l) => !!sets[l]), lost = want && this._lost[want];
     if (want && lost && Date.now() - lost > BAKED_AGAIN && this._atRest()) void this._tryBaked(want, sets[want]!);
     this._checkSeason();
   }
@@ -902,13 +903,13 @@ export class House3dCard extends Base implements CameraHost {
     return !this._sheet && !!this._view && this._view.mode() === 'roof';
   }
   // Foto stays on screen until the set answers
-  async _tryBaked(season: SeasonName, set: BakedSet): Promise<void> {
+  async _tryBaked(look: Look, set: BakedSet): Promise<void> {
     const view = this._view;
-    this._lost[season] = Date.now();
+    this._lost[look] = Date.now();
     try { await askBaked(set, () => this._hass); } catch { return; }
     if (this._view !== view || !this._atRest()) return;
-    delete this._lost[season];
-    this._retried.add(season);
+    delete this._lost[look];
+    this._retried.add(look);
     if (this._look() !== this._shown) this._remount();
   }
 
