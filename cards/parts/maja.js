@@ -23,12 +23,13 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     return w.wetFrom(SNOW.has(first.cond) ? w.snow : RAIN.has(first.cond) ? w.rain : w.wet, at(first));
   }
 
-  // the cheapest window a sensor names by its start: { start, end, later, text }, `later` when it is not today; or null
+  // the washing's cheapest window, which a sensor names by its start: { start, end, later, text }, `later` when it is not
+  // today; or null. Other hours can be cheaper still: the washing starts only while someone is up
   function cheapest(states, conf, w, now, tz) {
     const st = conf && states[conf.entity], start = hasValue(st) ? Date.parse(st.state) : NaN;
     if (!Number.isFinite(start)) return null;
     const end = start + conf.hours * HOUR, later = zoneParts(now, tz).d !== zoneParts(start, tz).d;
-    return { start, end, later, text: w.cheapest(later ? w.tomorrow : '', `${hourOfDay(start, tz)}–${hourOfDay(end, tz)}`) };
+    return { start, end, later, text: w.washAt(later ? w.tomorrow : '', `${hourOfDay(start, tz)}–${hourOfDay(end, tz)}`) };
   }
 
   // the hours' prices as the look's bars: the hour now in ink, the cheapest window green; and where the bars start, so
@@ -98,7 +99,9 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     const open = x.on('price', () => x.go('energia'));
     const cheap = window ? `<span class="best">${esc(window.text)}</span>` : '';
     const price = `<button type="button" class="price press" ${open} aria-label="${esc(h.priceAria(now ? `${now} ${w.cents}` : w.notKnown, window ? window.text : ''))}"><span class="ph"><span class="v"><b class="n">${now || '–'}</b><i>${esc(w.cents)}</i></span>${x.wide ? '' : cheap}</span>${bars ? L.bars(bars.list, x.wide ? 64 : 46, { base: bars.base }) : ''}${x.wide ? cheap : ''}</button>`;
-    const values = f.values.map((v, i) => { const t = x.read(v.entity, v.decimals); return `<button type="button" class="val press" ${x.on(`v${i}`, () => x.go('kliima'))} aria-label="${esc(`${v.name} ${t}, ${h.opens(h.place.kliima)}`)}"><small>${esc(v.name)}</small><b class="n">${esc(t)}</b></button>`; }).join('');
+    // the hot water has a section of its own further down in Kliima
+    const water = x.conf.kliima?.water?.temp.entity;
+    const values = f.values.map((v, i) => { const t = x.read(v.entity, v.decimals); return `<button type="button" class="val press" ${x.on(`v${i}`, () => x.go('kliima', v.entity === water ? 'tank' : ''))} aria-label="${esc(`${v.name} ${t}, ${h.opens(h.place.kliima)}`)}"><small>${esc(v.name)}</small><b class="n">${esc(t)}</b></button>`; }).join('');
     const spent = x.wide && p.spent ? L.cells(p.spent.map(s => ({ name: s.name, value: (x.s[s.entity]?.attributes || {}).kulu || '–' })), 2) : '';
     return `<div class="right">${notes.length && !x.wide ? `<div class="notes">${notes.join('')}</div>` : ''}${price}${spent}${notes.length && x.wide ? `<div class="notes">${notes.join('')}</div>` : ''}</div><div class="vals">${values}</div>`;
   }

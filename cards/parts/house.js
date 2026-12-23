@@ -68,6 +68,11 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   // the place an address names after its #
   const placeIn = hash => { const p = String(hash || '').replace(/^#/, ''); return PLACES.includes(p) ? p : null; };
 
+  // how many of the page's own layers, its settings and a history sheet, lie over the place at this entry of the history
+  const OVER = 'kheOver', over = () => (history.state && history.state[OVER]) || 0;
+
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const PAGE_CSS = `
   :host{display:block;height:0}
   .page{position:fixed;inset:0 0 0 var(--left,0px);z-index:5;overflow:hidden;background:var(--ground);color:var(--ink);--st:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sb:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));
@@ -151,6 +156,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._turn = 0;
       this._room = null;
       this._side = false;
+      this._sheetAt = 0;
       this._covered = false;
       this._look = UNSEEN;
       this._ui = {};
@@ -197,7 +203,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     getCardSize() { return 12; }
     connectedCallback() {
       this._onSize ||= () => this._measure();
-      this._onHash ||= () => { const p = placeIn(location.hash); if (p && p !== this._place) this._go(p); };
+      this._onAt ||= ev => this._follow(ev.type === 'popstate');
       // Escape is the page's own only where nothing lies over it: HA's dialogs and the history sheet close themselves
       this._onKey ||= ev => {
         if (ev.key !== 'Escape' || !(this._side || this._room) || (this._sheet && this._sheet.el.open)) return;
@@ -214,12 +220,17 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       // the clock moves what is said of time while no state changes
       this._tick = setInterval(() => this._later(), 30e3);
       window.addEventListener('resize', this._onSize);
-      window.addEventListener('hashchange', this._onHash);
+      window.addEventListener('hashchange', this._onAt);
+      window.addEventListener('popstate', this._onAt);
       window.addEventListener('keydown', this._onKey);
       document.addEventListener('visibilitychange', this._onSeen);
       this._unsub ||= explore.subscribe(() => { this._sel = null; this._later(); });
       // put back without a place in the address, as by HA's own tab, it opens on its front
       this._place = placeIn(location.hash) || 'maja';
+      this._path = location.pathname;
+      // the settings stand only on an entry of their own, or a step back would leave the page from them
+      this._side = this._side && over() > 0;
+      this._unmark();
       if (this._config) this._watch();
       this._build();
       super.connectedCallback();
@@ -242,7 +253,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       // a step taken just before the page was left is still written
       for (const k of this._steps.keys()) this._flush(k);
       window.removeEventListener('resize', this._onSize);
-      window.removeEventListener('hashchange', this._onHash);
+      window.removeEventListener('hashchange', this._onAt);
+      window.removeEventListener('popstate', this._onAt);
+      this._arrived();
       window.removeEventListener('keydown', this._onKey);
       document.removeEventListener('visibilitychange', this._onSeen);
       if (this._ro) { this._ro.disconnect(); this._ro = null; }
@@ -322,10 +335,13 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };
     }
-    _go(place) {
+    // `write` is how the address takes it: an entry of its own, in place of the one there, or none when history moved the
+    // page; `to` names a control whose section the contents open at
+    _go(place, { write = 'pushState', to } = {}) {
+      if (write && this._held(() => this._go(place, { write, to }))) return;
       this._turn += 1;
       this._room = null;
-      const same = place === this._place && !this._side;
+      const side = this._side, moved = place !== this._place, same = !moved && !side;
       this._side = false;
       this._place = place;
       this._watch();
@@ -340,13 +356,79 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         void sheet.offsetWidth;
         sheet.classList.add('in');
       }
-      history.replaceState(history.state, '', `${location.pathname}${location.search}${place === 'maja' ? '' : `#${place}`}`);
+      const at = place === 'maja' ? '' : `#${place}`, url = `${location.pathname}${location.search}${at}`;
+      // from the settings the place takes their entry
+      if (write && moved) history[side ? 'replaceState' : write](null, '', url);
+      else if (write && side) this._stepBack(1);
+      // the place it stood in already, under an address that said another
+      else if (write && location.hash !== at) history.replaceState(history.state, '', url);
       this._drawNow();
       this._measure();
+      if (to) this._showAt(to);
     }
     // for what lies around the page: a place, with nothing of the page's own over it
-    goTo(place) { this._go(place); }
+    goTo(place) {
+      if (this._sheet && this._sheet.el.open) { this._sheet.el.close(); this._sheetGone(); }
+      this._go(place, { write: 'replaceState' });
+    }
+    // a control's section at the top of the contents, unless all of it can be seen already
+    _showAt(k) {
+      const { sheet, scroll, nav } = this._el, el = sheet.querySelector(`[data-k="${CSS.escape(k)}"]`), sec = el && el.closest('.sec');
+      if (!sec || !this._size) return;
+      const { wide, safe } = this._size;
+      // measured from the sheet, which is still on its way up
+      const top = sec.getBoundingClientRect().top - sheet.getBoundingClientRect().top + (wide ? 0 : sheet.offsetTop);
+      if (top + sec.offsetHeight <= (wide ? sheet.clientHeight : scroll.clientHeight - nav.offsetHeight)) return;
+      (wide ? sheet : scroll).scrollTo({ top: top - (wide ? 0 : safe) - 28, behavior: calm() ? 'auto' : 'smooth' });
+    }
+    // The page's places are entries in the browser's history, and so are the settings and a history sheet over them, which
+    // count themselves in their entry's state: a step back (a phone's gesture, the tablet's button) closes what lies on top,
+    // then goes to the place before.
+    _follow(stepped) {
+      // back from another of HA's pages, or on the way to one
+      if (location.pathname !== this._path) return;
+      const n = over(), p = placeIn(location.hash) || (location.hash ? null : 'maja');
+      // a dialog of HA's own that closed over another one, which still lies over the page
+      if (!(history.state && history.state.dialog)) {
+        if (this._sheetAt > n) { this._sheetAt = 0; this._sheet.el.close(); }
+        if (this._side && n < 1) this._openSide(false);
+        if (p && p !== this._place) this._go(p, { write: null });
+        this._unmark();
+      }
+      if (stepped) this._arrived();
+    }
+    // an entry of a layer that is no longer open, come back to by a step forward or from another page, is the place's own
+    _unmark() { if (over() && !this._side && !this._sheetAt) history.replaceState({ ...history.state, [OVER]: 0 }, ''); }
+    // What is closed on the page takes its own entry with it. The step back is made a moment later, so what is asked
+    // meanwhile waits for it, or it would be undone.
+    _stepBack(n) {
+      if (over() !== n) return;
+      this._waiting ||= [];
+      clearTimeout(this._late);
+      this._late = setTimeout(() => this._arrived(), 500);
+      history.back();
+    }
+    _arrived() {
+      clearTimeout(this._late);
+      const asked = this._waiting || [];
+      this._waiting = null;
+      for (const f of asked) f();
+    }
+    _held(f) { return !!this._waiting && !!this._waiting.push(f); }
+    _fire(detail) {
+      // a sheet's own button closes it first, and its close event comes only later
+      if (this._sheetAt && !this._sheet.el.open) this._sheetGone();
+      if (!this._held(() => this._fire(detail))) super._fire(detail);
+    }
+    _sheetGone() {
+      const n = this._sheetAt;
+      this._sheetAt = 0;
+      if (n) this._stepBack(n);
+    }
     _openSide(on) {
+      if (on && this._held(() => this._openSide(on))) return;
+      if (on && !this._side) history.pushState({ [OVER]: 1 }, '');
+      else if (!on && this._side) this._stepBack(1);
       this._side = on;
       this._drawNow();
       this._stage();
@@ -447,7 +529,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         // a state as the page writes it, and a switch for one
         read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
         toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
-        go: p => this._go(p), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
+        go: (p, to) => this._go(p, { to }), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
         fire: detail => this._fire(detail),
         more: entity => this._fire(actionDetail(entity, { action: 'more-info' })),
         credit: (this._house && this._house.credit) || '',
@@ -459,7 +541,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         },
         pending: (k, v) => this._pending(k, v), settle: (k, v, make) => this._settle(k, v, make), failed: k => !!this._steps.get(k)?.failed,
         still: entity => this._still(entity),
-        top: () => (this._size?.wide ? this._el.sheet : this._el.scroll).scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+        top: () => (this._size?.wide ? this._el.sheet : this._el.scroll).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }),
         load: (k, make, opts) => this._load(k, make, { hour: hourKeyOf(now, tz), ...opts }),
         memo: (k, deps, f) => {
           const m = this._memos.get(k);
@@ -504,7 +586,13 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     }
     _sheetVars() { return cssVars(a3Palette(this._dark())).replace(/^:host\{|\}$/g, ''); }
     _openSheet(spec) {
-      if (!this._sheet) { this._sheet = new Sheet(this); this._sheet.el.style.cssText = this._sheetVars(); }
+      if (this._held(() => this._openSheet(spec))) return;
+      if (!this._sheet) {
+        this._sheet = new Sheet(this);
+        this._sheet.el.style.cssText = this._sheetVars();
+        this._sheet.el.addEventListener('close', () => this._sheetGone());
+      }
+      if (!this._sheetAt) { this._sheetAt = over() + 1; history.pushState({ [OVER]: this._sheetAt }, ''); }
       this._sheet.open(spec);
     }
     // a slider follows the finger from where it is and writes when it lets go; a finger that scrolls the page passes over it
