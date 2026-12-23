@@ -319,7 +319,7 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
   confirm stills refresh without a flash (large still every 10 s in the
   network panel); blank stills with names mean `entity_picture` or
   `camera_proxy` changed.
-- **Maja proov (`khe-house-page`):** the page covers HA's bar but not the
+- **Maja, the first view (`khe-house-page`):** the page covers HA's bar but not the
   sidebar or a dialog; its menu button (settings, last row) opens the sidebar
   (`hass-toggle-menu`); a value's dialog opens over it.
 - **Teler:** compare the now card against `sensor.teleri_app` and
@@ -327,12 +327,13 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
   sessions against the attribute; tap Lülita välja and cancel HA's
   confirmation.
 
-## The house page, a trial dashboard
+## The house page
 
-`maja-proov` ([ADR-023](decisions/023-the-house-is-the-page.md)) is one card,
-`khe-house-page`, made by `dashboard.trial()` (`scripts/dashboard/trial.py`).
-`ha-dashboard.py --trial` creates the dashboard when it is missing and saves
-only it. The page is `cards/parts/house.js`, its places `maja.js`, `toad.js`,
+The dashboard's first view ([ADR-023](decisions/023-the-house-is-the-page.md))
+is one card, `khe-house-page`, made by `dashboard.trial()`
+(`scripts/dashboard/trial.py`); `dashboard.live()` puts it before the
+Overview's views and `ha-dashboard.py` saves them together.
+Without the house model it saves nothing, as the first page would go. The page is `cards/parts/house.js`, its places `maja.js`, `toad.js`,
 `kliima.js`, `energia.js` and `ou.js`, its look `look.js` and its periods
 `spans.js`; the 3D card under it runs with `bare: true`.
 

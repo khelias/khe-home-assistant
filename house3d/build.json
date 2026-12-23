@@ -1,5 +1,5 @@
 {
- "version": "9ff297bc29",
+ "version": "854c9f4cd1",
  "inputs": {
   "sources": {
    "card/src/baked.ts": "49d214df4555713ef0d878ba57707857ca506badf10e289532003ba3e717d006",
@@ -27,8 +27,8 @@
   },
   "packages": {
    "@khelias/house3d": {
-    "version": "0.4.0",
-    "integrity": "sha512-eft1HMGln07BdZKUpRuJzLgxhJ8d7JYRSWNJAqrPjPmU4dj0rV8/wc0O5ajC2psUcMj3hTN4aq+XKNO8upcxIQ=="
+    "version": "0.4.2",
+    "integrity": "sha512-sqKNuBDGcgvsCwa5j1CW9aOsAx2E7kyrFiJ/W8a+NlS9sgbbsOdqEGHlP5OJ2nWm3O+8rLlvVBoktfE4xcVDPg=="
    },
    "three": {
     "version": "0.187.0",
@@ -96,8 +96,8 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "bab068130510ce857dc1ba96b74f13e5b69daaa1c7d6b827b0c632faf53c763e",
-  "house3d/house3d.js": "b58f49a3d6fca8c288b345878a29d9c89d159a63f23fe86ac71770bd49704b3c",
+  "house3d/house3d-card.js": "bd78f6170f98720c8b4d92d3e29a41f56c1672d70519f582d86dcc4254af1022",
+  "house3d/house3d.js": "2386d2813ed6a74e1f45ca8e2e8bc1420c7e31ab93b28b0f8ffd99c47517787a",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
 }

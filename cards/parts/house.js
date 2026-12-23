@@ -213,7 +213,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       window.addEventListener('keydown', this._onKey);
       document.addEventListener('visibilitychange', this._onSeen);
       this._unsub ||= explore.subscribe(() => { this._sel = null; this._later(); });
-      this._place = placeIn(location.hash) || this._place;
+      // put back without a place in the address, as by HA's own tab, it opens on its front
+      this._place = placeIn(location.hash) || 'maja';
       if (this._config) this._watch();
       this._build();
       super.connectedCallback();
@@ -433,6 +434,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
         toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
         go: p => this._go(p), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
+        fire: detail => this._fire(detail),
         more: entity => this._fire(actionDetail(entity, { action: 'more-info' })),
         credit: (this._house && this._house.credit) || '',
         at: k => (this._hot && this._hot.k === k ? this._hot.j : this._sel && this._sel.k === k ? this._sel.j : null),
