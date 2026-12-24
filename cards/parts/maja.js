@@ -118,7 +118,7 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     return [
       `<button type="button" class="x press" ${x.on('x', () => x.side(false))} aria-label="${esc(w.close)}">${icon('close', 20, 'currentColor')}</button>`,
       L.sec(L.head(h.network), L.col(...rows)),
-      L.sec(L.head(h.settingsHead), L.col(...c.links.map((l, i) => L.link(l.name, l.sub, x.on(`l${i}`, l.leaves ? () => { x.side(false); x.fire(navigate(l.path)); } : navigate(l.path)))), L.link(h.menu, h.menuSub, x.on('menu', () => x.menu())))),
+      L.sec(L.head(h.settingsHead), L.col(L.ctl(h.marks, h.marksSub, x.marks(h.marks)), ...c.links.map((l, i) => L.link(l.name, l.sub, x.on(`l${i}`, l.leaves ? () => { x.side(false); x.fire(navigate(l.path)); } : navigate(l.path)))), L.link(h.menu, h.menuSub, x.on('menu', () => x.menu())))),
       L.say(x.credit)
     ];
   }

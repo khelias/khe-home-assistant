@@ -334,6 +334,20 @@ test('Kihid switches a layer off and the browser keeps it', async ({ page, error
   expect(errors.splice(0).filter((e) => !/404/.test(e))).toEqual([]);
 });
 
+test('winter without its snow, picked on the page, takes a house of its own', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00Z'));
+  await page.goto('/index.html');
+  const c = card(page), shown = () => c.evaluate((el: any) => [el.scene?.season, el._style, el._shown, !!el._view]);
+  await drawn(c);
+  expect(await shown()).toEqual(['winter', 'baked', 'winter', true]);
+  await page.locator('khe-house-page [data-k="go-ou"]').click();
+  await page.locator('khe-house-page').evaluate((el: any) => el._lower(true));
+  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
+  await page.locator('khe-house-page [data-k="m-bare"]').click();
+  await expect.poll(shown).toEqual(['bare', 'baked', 'bare', true]);
+});
+
 test('the picture for the next load lands in storage as a JPEG', async ({ page }) => {
   // reduced motion: no falling snow, so the view settles
   await page.emulateMedia({ reducedMotion: 'reduce' });

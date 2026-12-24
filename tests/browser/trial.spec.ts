@@ -567,9 +567,8 @@ test('the sheet goes down in every place, and Õu keeps the house\'s time, seaso
   const other = (await at('today')) === 'summer' ? 'autumn' : 'summer';
   await press(page, `m-${other}`);
   await expect.poll(() => at('season')).toBe(other);
-  // winter without its snow has a house of its own
   await press(page, 'm-bare');
-  await expect.poll(() => page.evaluate(() => { const h = (window as any).page._house; return [h.scene?.season, h._shown, !!h._view]; }), { timeout: 60000 }).toEqual(['bare', 'bare', true]);
+  await expect.poll(() => at('season')).toBe('bare');
   // another place stands in the present
   await press(page, 'go-kliima');
   expect([await at('when'), await at('season'), await at('low')]).toEqual([null, await at('today'), false]);
@@ -604,6 +603,24 @@ test('the sheet goes down in every place, and Õu keeps the house\'s time, seaso
   expect([await at('when'), await at('time'), await at('season')]).toEqual([null, null, await at('today')]);
   await expect(page.locator('khe-house-page .wx .t')).toBeVisible();
   await expect.poll(async () => (await at('layers')).find((l: any) => l.id === 'future').on).toBe(true);
+});
+
+test('the front marks the devices but the one whose value it says, and a switch in the settings takes them off for good', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  const marks = (): Promise<any> => page.evaluate(() => { const p = (window as any).page, { markers, unmarked } = p._house.stage; return [markers, unmarked === p._config.front.outdoor.entity]; });
+  await open(page, '?stub');
+  expect(await marks()).toEqual([true, true]);
+  await press(page, 'set');
+  await press(page, 'marks');
+  await expect(page.locator('khe-house-page [data-k="marks"]')).toHaveAttribute('aria-checked', 'false');
+  expect(await marks()).toEqual([false, true]);
+  await press(page, 'x');
+  // Toad marks them all the same
+  await press(page, 'go-toad');
+  await expect.poll(marks).toEqual([true, false]);
+  await open(page, '?stub');
+  await press(page, 'go-maja');
+  await expect.poll(marks).toEqual([false, true]);
 });
 
 test('a wide screen puts the panel aside by its button, and a phone on its side too', async ({ page }) => {

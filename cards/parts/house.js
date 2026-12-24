@@ -10,12 +10,21 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   // roof is off, and how much of a phone's height the sheet leaves to the house. `views` in the config changes any of them.
   const VIEWS = {
     // the whole plot, or where the part of the screen left to it is upright and would leave the house small, the buildings
-    maja: { home: true, azimuth: 27, elevation: 37, frame: 'buildings', margin: 0 },
+    maja: { home: true, azimuth: 27, elevation: 37, frame: 'buildings', margin: 0, markers: true },
     toad: { azimuth: 0, elevation: 86, frame: 'rooms', margin: 0.02, open: true, markers: true, sheet: 0.6 },
     kliima: { azimuth: 25, elevation: 46, frame: 'rooms', margin: 0, open: true, sheet: 0.557 },
     energia: { azimuth: 33, elevation: 21, frame: 'street', margin: 0, sheet: 0.535 },
     // with its sheet down the whole plot, on an upright screen without `trim` of each side, whose time, season and layers are set there
     ou: { azimuth: 150, elevation: 34, frame: 'pergola', margin: 0.22, sheet: 0.535, low: { elevation: 38, frame: 'plot', margin: 0, trim: 0.14 } }
+  };
+
+  // whether the devices are marked on the front's house, each browser's own choice; Toad always marks them
+  const MARKS = 'khe-house-devices';
+  let marked = true;
+  try { marked = localStorage.getItem(MARKS) !== 'off'; } catch { /* on, for as long as the page is open */ }
+  const mark = on => {
+    marked = on;
+    try { localStorage.setItem(MARKS, on ? 'on' : 'off'); } catch { /* as above */ }
   };
 
   // [x0, z0, x1, z1] round these rects
@@ -390,7 +399,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, low: this._low ? this._foot : 0, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
       h.stage = {
-        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
+        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._place === 'maja' ? this._config.front?.outdoor?.entity : null, covered: this._covered,
         inset,
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };
@@ -449,7 +458,11 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._later();
     }
     // a tablet on the wall left with its sheet down comes back to the present by itself
-    _idle() { if (this._low && !this._holding && Date.now() - (this._touched || 0) > IDLE) this._lower(false); }
+    _idle() {
+      if (this._holding || Date.now() - (this._touched || 0) <= IDLE) return;
+      if (this._low) this._lower(false);
+      this._house?.rest?.();
+    }
     // up again the house stands in the present, under what the page says of it
     _rise() {
       const { when } = this._ui;
@@ -646,6 +659,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
         read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
         toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
         go: (p, to) => this._go(p, { to }), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
+        // whether the front's house has its devices marked, and the switch for it
+        marks: name => { this._acts.set('marks', () => { mark(!marked); this._stage(); this._later(); }); return look.sw(marked, name, 'data-k="marks"'); },
         // the house's own switches: its scene, a layer, the moment it stands in and an item of Tulevik
         scene: () => this._house?.scene || null, layer: (id, on) => { this._house.showLayer(id, on); this._later(); }, roof: on => { this._ui.bare = !on; this._stage(); this._later(); }, moment: (when, held) => this._moment(when, held), item: id => this._house?.item(id) || null,
         fire: detail => this._fire(detail),

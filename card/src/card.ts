@@ -219,13 +219,21 @@ export class House3dCard extends Base implements CameraHost {
     const was = this._stage;
     this._stage = next;
     // the camera's picture stays in the part left free
-    const { right = 0, bottom = 0 } = next.inset;
+    const { left = 0, right = 0, bottom = 0 } = next.inset;
+    this.style.setProperty('--house3d-left', `${left}px`);
     this.style.setProperty('--house3d-right', `${right}px`);
     this.style.setProperty('--house3d-bottom', `${bottom}px`);
-    if (this._view && !this._view.failed) applyStage(this._view, next, was);
+    if (this._view && !this._view.failed) {
+      if (this._pushed && (was?.unmarked ?? null) !== (next.unmarked ?? null)) this._push();
+      applyStage(this._view, next, was);
+    }
     if (this._sheet === 'camera' && was?.turn !== next.turn) closeCamera(this);
   }
   get stage(): Stage | null { return this._stage; }
+  /** Nobody has touched the page for a while: a camera left open closes. */
+  rest(): void {
+    if (this._sheet === 'camera') closeCamera(this);
+  }
 
   // panel views set isPanel; the card then fills the screen below its own top edge. HA's header
   // height varies (view tabs, the phone's safe area), so it is measured rather than assumed,
@@ -750,7 +758,7 @@ export class House3dCard extends Base implements CameraHost {
     this._pushed = true;
     const now = new Date();
     // the state goes into the marker's accessible name; toMarker has no hass to format it
-    const markers = this._devices.map((d) => {
+    const markers = this._devices.filter((d) => d.entity !== this._stage?.unmarked).map((d) => {
       const st = this._states.get(d.entity);
       return { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
     });
