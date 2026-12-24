@@ -426,7 +426,7 @@ back when it answers; a set that then fails for another reason than silence is l
 
 After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 16, and puts the family's car in), for each season and what it holds:
 
-1. In `khe-house3d` at the release this repo pins (Node 26, `npm ci`, Blender, `basisu`), outside the
+1. In `khe-house3d` on `main` (its bake may be newer than the release this repo pins; Node 26, `npm ci`, Blender, `basisu`), outside the
    sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season> --with future,surroundings`
    (about ten minutes; `--with` names either layer or both, and a plain set goes without it). One after another: each run rebuilds the same `dist/`.
 2. `python3 scripts/house3d-media.py <set>` uploads it and writes it into the config file under its season and layers,
