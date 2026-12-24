@@ -567,6 +567,9 @@ test('the sheet goes down in every place, and Õu keeps the house\'s time, seaso
   const other = (await at('today')) === 'summer' ? 'autumn' : 'summer';
   await press(page, `m-${other}`);
   await expect.poll(() => at('season')).toBe(other);
+  // winter without its snow has a house of its own
+  await press(page, 'm-bare');
+  await expect.poll(() => page.evaluate(() => { const h = (window as any).page._house; return [h.scene?.season, h._shown, !!h._view]; }), { timeout: 60000 }).toEqual(['bare', 'bare', true]);
   // another place stands in the present
   await press(page, 'go-kliima');
   expect([await at('when'), await at('season'), await at('low')]).toEqual([null, await at('today'), false]);

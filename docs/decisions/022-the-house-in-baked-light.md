@@ -1,6 +1,6 @@
 # ADR-022: The house is drawn in baked light, Foto where that is missing
 
-- **Status:** Accepted (2026-12-22; amended 2026-12-23: a set for each season, and more with Tulevik and the neighbours; 2026-12-24: today's season follows the snow); on the house page the switches of decision 2 are in Õu ([ADR-023](023-the-house-is-the-page.md) decision 7)
+- **Status:** Accepted (2026-12-22; amended 2026-12-23: a set for each season, and more with Tulevik and the neighbours; 2026-12-24: today's season follows the snow, and winter without it has a set of its own); on the house page the switches of decision 2 are in Õu ([ADR-023](023-the-house-is-the-page.md) decision 7)
 - **Supersedes:** [ADR-019](019-the-hero-and-first-visit-show-foto.md)
 - **Amends:** [ADR-006](006-a3-front-page-live-hero.md) decision 2 (the live sun), [ADR-009](009-hero-shows-the-surroundings.md) (the neighbours)
 - **Related:** khe-house3d [ADR-003](https://github.com/khelias/khe-house3d/blob/main/docs/decisions/003-a-theme-drawn-from-baked-light.md) (the engine's `baked` theme), [ADR-021](021-the-card-is-a-committed-bundle.md)
@@ -16,10 +16,10 @@ against Foto's 5, on the tablet in under 1 s against 4 to 6, and turned at 60 fr
 
 1. **Every 3D card shows the baked house when it can.** That is when today's season has a set in Home Assistant
    made from the card's own model: winter (November to March), spring (to May), summer (to August) and autumn each
-   have their own. It shows Foto when the season has no set, the set is of another model or does not load, or Talv
+   have their own, and so has a snowless winter (`bare`: bare trees, a pale lawn, the festive lights). It shows Foto when the season has no set, the set is of another model or does not load, or Talv
    is switched off in winter; switched on in another season it shows winter's set. The season is that of the day shown:
    today's, the one the day slider stands on, or on the house page the one picked in Õu. Today is winter when snow lies, in
-   whatever month, and November to March without it show autumn (`snow` in the card's config, a sensor of the snow depth at
+   whatever month, and November to March without it are `bare` (`snow` in the card's config, a sensor of the snow depth at
    the house); another day, or a card with no such sensor (the demo), goes by the month. A scene (the demo's stories) moves the sun, not the season.
 2. **What the house does not have is a switch away.** Ümbrus (the neighbours) and Tulevik start off; switching either on takes
    the season's set that holds just those switched on, a set of its own, since snow, shadows and lamplight fall
@@ -48,8 +48,8 @@ night still follows the sun.
 
 ## Consequences
 
-- A change to the house model needs a new bake of every set, four a season and about ten minutes each on the laptop; until then the cards show Foto
+- A change to the house model needs a new bake of every set, four each for the four seasons and the snowless winter and about ten minutes each on the laptop; until then the cards show Foto
   (operational notes, "The house in baked light").
-- More hours of the day are a later part. The demo has the four plain sets alone, so its Ümbrus and Tulevik take Foto: twelve more
-  would add about 140 MB to this repo.
+- More hours of the day are a later part. The demo has the five plain sets alone, so its Ümbrus and Tulevik take Foto: fifteen more
+  would add about 175 MB to this repo.
 - Undo: delete `~/.config/khe/house3d-baked.json` and run `ha-dashboard.py`; the cards show Foto.

@@ -2,8 +2,8 @@
 // layers and the roof, or what a tapped item of Tulevik is. Loaded by cards/khe-cards.js with ?v=; zero imports.
 
 export default function init({ esc, icon, hh } = {}) {
-  // a day in the middle of each season
-  const DAYS = { winter: [0, 15], spring: [3, 20], summer: [6, 1], autumn: [9, 5] }, SEASONS = Object.keys(DAYS);
+  // a day in the middle of each season, and of the winter without snow
+  const DAYS = { winter: [0, 15], bare: [11, 10], spring: [3, 20], summer: [6, 1], autumn: [9, 5] }, SEASONS = Object.keys(DAYS);
   const LAYERS = ['future', 'surroundings', 'trees', 'car'];
   const QUARTERS = 95;
 

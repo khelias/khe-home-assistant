@@ -394,10 +394,10 @@ describe('layers, style and season', () => {
     expect(calls).toEqual([]);
   });
 
-  test('snow on the ground makes it winter in any month, and November to March without it is autumn', () => {
+  test('snow on the ground makes it winter in any month, and November to March without it are bare', () => {
     const on = (m: number, snow: boolean | null) => { const at = new Date(2026, m - 1, 10, 12); return [seasonName(at, snow), seasonWindow(at, snow)]; };
-    expect([on(12, true), on(12, false), on(12, null)]).toEqual([['winter', '2026-11'], ['autumn', 'bare-2026'], ['winter', '2026-11']]);
-    expect([on(3, false), on(4, true), on(4, false), on(10, true), on(7, false)]).toEqual([['autumn', 'bare-2025'], ['winter', '2025-11'], ['spring', 'spring-2026'], ['winter', '2026-11'], ['summer', 'summer-2026']]);
+    expect([on(12, true), on(12, false), on(12, null)]).toEqual([['winter', '2026-11'], ['bare', 'bare-2026'], ['winter', '2026-11']]);
+    expect([on(3, false), on(4, true), on(4, false), on(10, true), on(7, false)]).toEqual([['bare', 'bare-2025'], ['winter', '2025-11'], ['spring', 'spring-2026'], ['winter', '2026-11'], ['summer', 'summer-2026']]);
   });
 
   describe('the snow sensor', () => {
@@ -405,7 +405,7 @@ describe('layers, style and season', () => {
     const card = (over: Record<string, unknown> = {}) => {
       const remounts: unknown[] = [];
       const el = bare({ _heroLayers: {}, _isHero: true, _bare: true, _lost: {}, _devices: [], _states: new Map(), _pushed: true, _sunSet: true, _time: null, _sceneTime: undefined, _shown: 'winter', _season: 'winter', _window: seasonWindow(dec),
-        _config: { model, snow: 'binary_sensor.snow', baked: { ...SET, seasons: { autumn: SUMMER } } }, _view: { setLayer() {}, setTime() {}, setSky() {}, layers: () => [] }, _layers: () => [], _syncTime() {}, _tellLook() {}, ...over });
+        _config: { model, snow: 'binary_sensor.snow', baked: { ...SET, seasons: { bare: SUMMER } } }, _view: { setLayer() {}, setTime() {}, setSky() {}, layers: () => [] }, _layers: () => [], _syncTime() {}, _tellLook() {}, ...over });
       el._remount = () => { el._shown = el._look(); remounts.push(el._shown); };
       const say = (state?: string) => { el.hass = { states: state ? { 'binary_sensor.snow': { state } } : {} }; };
       return { el, remounts, say };
@@ -421,23 +421,23 @@ describe('layers, style and season', () => {
       say('off');
       say('unavailable');
       say('off');
-      expect([remounts, el.scene.season, el.scene.today]).toEqual([['autumn'], 'autumn', 'autumn']);
+      expect([remounts, el.scene.season, el.scene.today]).toEqual([['bare'], 'bare', 'bare']);
       say('on');
-      expect([remounts, el.scene.today]).toEqual([['autumn', 'winter'], 'winter']);
+      expect([remounts, el.scene.today]).toEqual([['bare', 'winter'], 'winter']);
     });
 
     test('an hour of today keeps today\'s season, a picked season its own, on the very day too', () => {
       const { el, remounts, say } = card();
       say('off');
       el.showMoment(new Date(2026, 11, 24, 22));
-      expect([remounts, el.scene.season]).toEqual([['autumn'], 'autumn']);
+      expect([remounts, el.scene.season]).toEqual([['bare'], 'bare']);
       el.showMoment(new Date(2026, 11, 24, 22), false, 'winter');
-      expect([remounts, el.scene.season, el.scene.today]).toEqual([['autumn', 'winter'], 'winter', 'autumn']);
+      expect([remounts, el.scene.season, el.scene.today]).toEqual([['bare', 'winter'], 'winter', 'bare']);
       say('on');
       say('off');
       expect([remounts.length, el.scene.season]).toEqual([2, 'winter']);
       el.showMoment(null);
-      expect([remounts.length, el.scene.season]).toEqual([3, 'autumn']);
+      expect([remounts.length, el.scene.season]).toEqual([3, 'bare']);
     });
 
     test('a day on the slider goes by its month', () => {
@@ -455,7 +455,7 @@ describe('layers, style and season', () => {
         el._setTime(at);
         vi.setSystemTime(new Date(2026, 11, 25, 0, 1));
         el._checkSeason();
-        expect([remounts, el.scene.season]).toEqual([['autumn'], 'autumn']);
+        expect([remounts, el.scene.season]).toEqual([['bare'], 'bare']);
       }
     });
   });
@@ -784,6 +784,9 @@ describe('the house in baked light', () => {
       expect(look(s, { surroundings: true, future: true }, [s, `${s}+future`, `${s}+surroundings`])).toBeNull();
     }
     expect(look('winter', { winter: false, future: true }, LOOKS)).toBeNull();
+    // Foto's garden is in leaf, so the snowless winter takes autumn's before it
+    expect([look('bare'), look('bare', {}, ['autumn', 'winter']), look('bare', { future: true }, ['bare', 'autumn+future']), look('bare', { winter: true }), look('bare', { winter: false }), look('bare', {}, ['winter'])])
+      .toEqual(['bare', 'autumn', 'autumn+future', 'winter', 'bare', null]);
     // winter's set alone, as before the others
     expect([look('winter', {}, ['winter']), look('summer', {}, ['winter']), look('summer', { winter: true }, ['winter'])]).toEqual(['winter', null, 'winter']);
   });

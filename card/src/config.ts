@@ -39,12 +39,15 @@ export interface Start {
 
 /**
  * The baked house the card shows, or null for Foto (ADR-022): the day's season, winter while Talv is switched on, with
- * Tulevik and the neighbours when those are. A look without a set takes Foto, as does winter switched off in it.
+ * Tulevik and the neighbours when those are. A look without a set takes Foto, as does winter switched off in it; the snowless winter
+ * takes autumn's first, since Foto's garden is in leaf then.
  * switches are the visitor's own (resolveLayers), season the day's.
  */
 export function bakedLook({ has, switches, season }: { has: (l: Look) => boolean; switches: Record<string, boolean>; season: SeasonName }): Look | null {
-  const winter = switches[SEASONAL], of = winter ? 'winter' : season, want = lookOf(of, switches);
-  return (of === 'winter' && winter === false) || !has(want) ? null : want;
+  const winter = switches[SEASONAL], of = winter ? 'winter' : season;
+  if (of === 'winter' && winter === false) return null;
+  const takes: SeasonName[] = of === 'bare' ? ['bare', 'autumn'] : [of];
+  return takes.map((s) => lookOf(s, switches)).find(has) ?? null;
 }
 
 /**

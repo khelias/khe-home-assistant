@@ -1,9 +1,9 @@
-// The four seasons of the house in baked light (ADR-022): each may have a set of its own, and one more for each
+// The seasons of the house in baked light (ADR-022), winter with its snow and without: each may have a set of its own, and one more for each
 // pick of Tulevik and the neighbours. The engine knows two, and
 // winter's months are its own seasonOn's.
 
-/** Winter runs from November to March, spring to May, summer to August; today, winter is when snow lies. */
-export const SEASONS = ['winter', 'spring', 'summer', 'autumn'] as const;
+/** Winter runs from November to March, spring to May, summer to August; today, winter is when snow lies, and without it those months are `bare`. */
+export const SEASONS = ['winter', 'bare', 'spring', 'summer', 'autumn'] as const;
 export type SeasonName = (typeof SEASONS)[number];
 
 /** The layers a set may hold besides the house, in the order a look names them. */
@@ -18,8 +18,7 @@ export const lookOf = (season: SeasonName, layers: Record<string, boolean>): Loo
 export function seasonName(at: Date, snow: boolean | null = null): SeasonName {
   const m = at.getMonth(), cold = m >= 10 || m <= 2;
   if (snow) return 'winter';
-  // the months of winter without its snow look like the end of autumn
-  if (snow === false && cold) return 'autumn';
+  if (snow === false && cold) return 'bare';
   return cold ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn';
 }
 
@@ -28,7 +27,5 @@ export function seasonWindow(at: Date, snow: boolean | null = null): string {
   const name = seasonName(at, snow), y = at.getFullYear(), m = at.getMonth();
   // the year the winter began: October's first snow belongs to the one ahead
   const from = m >= 6 ? y : y - 1;
-  // winter without its snow is not September's autumn, and runs over the new year
-  if (snow === false && (m >= 10 || m <= 2)) return `bare-${from}`;
-  return name === 'winter' ? `${from}-11` : `${name}-${y}`;
+  return name === 'winter' ? `${from}-11` : `${name}-${name === 'bare' ? from : y}`;
 }

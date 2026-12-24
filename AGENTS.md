@@ -148,7 +148,7 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
 - `node scripts/demo-stills.mjs` redraws the demo cameras' pictures, on a
   machine with a GPU: run it after a change to the demo house or to Foto's
   look.
-- The demo house's baked light is remade, all four seasons, after a change to it (the demo build stops until then), from khe-house3d
+- The demo house's baked light is remade, all four seasons and the snowless winter, after a change to it (the demo build stops until then), from khe-house3d
   ([notes](docs/operational-notes.md#the-house-in-baked-light-adr-022)).
 - `ruff check --fix scripts && ruff format scripts` before committing Python.
 - `python3 -I scripts/house3d-build.py --demo OUTDIR` builds the demo from the
