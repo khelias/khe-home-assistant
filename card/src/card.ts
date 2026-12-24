@@ -9,7 +9,7 @@ import { besideBottoms, cornerMarkup, heroSize, loadHouse, stretchBox, stretchHe
 import { loadEngine, type Engine } from './load.js';
 import { cameraRing, houseCentre, roomChips, showsLive, toMarker } from './markers.js';
 import { POSTER_W, posterKey, readPoster, toJpeg, writePoster } from './poster.js';
-import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows } from './sheets.js';
+import { dayDate, dayOfYear, featureSheet, featureText, hourText, layersSheet, modeSeg, roomSheet, sliderDate, sortLayers, switchRows, type PvAt } from './sheets.js';
 import { seasonName, seasonWindow, type Look, type SeasonName } from './season.js';
 import { SEASONAL, readLayers, resolveLayers, storeLayer, writeLayers, type Switches } from './storage.js';
 import { applyStage, type Stage } from './stage.js';
@@ -71,6 +71,8 @@ export class House3dCard extends Base implements CameraHost {
   declare _stage: Stage | null;
   /** The look last told in a house3d-look event. */
   declare _told: string;
+  /** The layers of the last view, for a bare card's scene while the next one loads. */
+  declare _known: { id: string; on: boolean }[] | null;
   declare _hero: { height: number | null; rows: number } | undefined;
   declare _box: number | null;
   declare _stretched: number | null;
@@ -124,6 +126,7 @@ export class House3dCard extends Base implements CameraHost {
     this._bare = false;
     this._stage = null;
     this._told = '';
+    this._known = null;
     this._time = null; // null: live
   }
 
@@ -175,6 +178,27 @@ export class House3dCard extends Base implements CameraHost {
     if (changed) this._push();
   }
   get hass(): Hass | undefined { return this._hass; }
+
+  /** What a page's own switches show of a bare card's scene, null until the house first stands; while another look loads, what was asked for. */
+  get scene(): { layers: { id: string; on: boolean }[]; season: SeasonName; today: SeasonName; at: Date | null } | null {
+    const asked = resolveLayers(this._readLayers(), this._window) as Record<string, boolean | undefined>;
+    const layers = this._view && !this._view.failed ? this._layers() : this._known?.map(({ id, on }) => ({ id, on: asked[id] ?? on }));
+    return layers ? { layers, season: seasonName(this._day(new Date())), today: seasonName(new Date()), at: this._time } : null;
+  }
+  /** A layer switched by the page, also while another look loads. */
+  showLayer(id: string, on: boolean): void {
+    this._switchLayer(id, on);
+  }
+  /** The moment the house stands in, null for now, or a story's own while one is told; `held` while a finger is on the page's slider. */
+  showMoment(at: Date | null, held = false): void {
+    this._sliding = held;
+    this._setTime(at ?? this._sceneTime ?? null);
+  }
+  /** What a tapped item of Tulevik is, at the sun's time. */
+  item(id: string): ReturnType<typeof featureText> | null {
+    const fut = this._config.model.future || {}, item = (fut.items || []).find((it) => it.id === id);
+    return item ? featureText(item, fut.as_of, this._pvAt(item, this._view ? this._view.sun() : null), this._lang) : null;
+  }
 
   /** Where a bare card's camera stands and what covers it; kept over a remount. */
   set stage(next: Stage) {
@@ -335,6 +359,7 @@ export class House3dCard extends Base implements CameraHost {
     this._glowTick(false);
     if (this._veil) { clearTimeout(this._veil.cap); this._veil = null; }
     if (this._seasonTimer) { clearInterval(this._seasonTimer); this._seasonTimer = null; }
+    if (this._bare && this._view && !this._view.failed) this._known = this._layers();
     if (this._view) { this._view.dispose(); this._view = null; }
     this._token = null;
     this._pushed = false;
@@ -490,6 +515,8 @@ export class House3dCard extends Base implements CameraHost {
     if (this._time) view.setTime(this._time);
     if (this._hass) this.hass = this._hass;
     this._tellLook();
+    // the page may have picked another day while this look loaded
+    if (this._bare) this._checkSeason();
     if (keep.layers) this._openLayers();
     if (keep.camera) openCamera(this, keep.camera.id, keep.camera.ring);
   }
@@ -765,7 +792,7 @@ export class House3dCard extends Base implements CameraHost {
   _tellLook(): void {
     if (!this._bare || !this._view || this._view.failed) return;
     const sun = this._view.sun(), detail = { look: this._style, night: !!sun && !!this._mod && this._mod.realLight(sun.alt).night > 0.5 };
-    const said = `${detail.look} ${detail.night}`;
+    const said = `${detail.look} ${detail.night} ${this._shown}`;
     if (said === this._told) return;
     this._told = said;
     this._tell('house3d-look', detail);
@@ -826,7 +853,8 @@ export class House3dCard extends Base implements CameraHost {
   // a future item's sheet: its facts, and for PV the clear-sky estimate at the sun's time
   _openFeature(id: string): void {
     const fut = this._config.model.future || {}, item = (fut.items || []).find((it) => it.id === id);
-    if (!item || !this._mod || this._bare) return;
+    if (!item || !this._mod) return;
+    if (this._bare) return this._tell('house3d-item', { id });
     if (this._sheet === 'camera') closeCamera(this);
     const sheet = this.shadowRoot.querySelector<HTMLElement>('.sheet')!;
     this._room = null;
@@ -841,13 +869,16 @@ export class House3dCard extends Base implements CameraHost {
 
   // the PV line, left out without a sun (no place) or for another kind
   _renderPv(sun: SunNow | null): void {
-    const el = this.shadowRoot.querySelector<HTMLElement>('.sheet .pv'), item = this._feature, mod = this._mod!;
+    const el = this.shadowRoot.querySelector<HTMLElement>('.sheet .pv'), item = this._feature;
     if (!el || !item) return;
-    const roofs = this._config.model.roofs || {};
-    if (item.kind !== 'pv' || !sun || !roofs[item.roof!] || !(item.kwp! > 0)) { el.hidden = true; return; }
-    const kw = mod.pvNow(item.kwp!, mod.roofNormal(this._config.model as never, item.roof!, item.pos), sun);
-    el.textContent = featureText(item, null, { kw, alt: sun.alt, time: sun.time, live: !this._time }, this._lang).pv;
-    el.hidden = false;
+    const pv = this._pvAt(item, sun);
+    el.hidden = !pv;
+    if (pv) el.textContent = featureText(item, null, pv, this._lang).pv;
+  }
+  _pvAt(item: FutureItem, sun: SunNow | null): PvAt | null {
+    const roofs = this._config.model.roofs || {}, mod = this._mod;
+    if (!mod || item.kind !== 'pv' || !sun || !roofs[item.roof!] || !(item.kwp! > 0)) return null;
+    return { kw: mod.pvNow(item.kwp!, mod.roofNormal(this._config.model as never, item.roof!, item.pos), sun), alt: sun.alt, time: sun.time, live: !this._time };
   }
 
   _openLayers(): void {
@@ -888,8 +919,8 @@ export class House3dCard extends Base implements CameraHost {
 
   _switchLayer(id: string, on: boolean): void {
     this._writeLayers(storeLayer(this._readLayers(), id, on, seasonWindow(new Date())));
-    if (this._look() !== this._shown) return this._remount();
-    this._view!.setLayer(id as never, on);
+    if (!this._view || this._look() !== this._shown) return this._remount();
+    this._view.setLayer(id as never, on);
     this._renderLayers();
   }
 

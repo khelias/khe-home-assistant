@@ -3,7 +3,7 @@
 // Loaded by cards/khe-cards.js with ?v=; zero imports. The places' contents are maja.js, toad.js, kliima.js, energia.js
 // and ou.js, each a function of the page's `x` (see _x) that returns markup, drawn again when a state or its data changes.
 
-export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet, cssVars, a3Palette, fetchShared, hourKeyOf, minuteKeyOf, tzOf, pointFrac, valueText, actionDetail, stateHistoryRequest, onTimes, mergeTimes, liveOn, FRESH, stepWrite, DAY, lookDark, lookVars, LOOK_CSS, tight, look, contents = {} } = {}) {
+export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard, Sheet, cssVars, a3Palette, fetchShared, hourKeyOf, minuteKeyOf, tzOf, pointFrac, valueText, actionDetail, stateHistoryRequest, onTimes, mergeTimes, liveOn, FRESH, stepWrite, DAY, lookDark, lookVars, LOOK_CSS, tight, look, momentOf, contents = {} } = {}) {
   const PLACES = ['maja', 'toad', 'kliima', 'energia', 'ou'];
 
   // Where the camera stands in each place: degrees round from the street and up, what it frames and how close, whether the
@@ -14,8 +14,12 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     toad: { azimuth: 0, elevation: 86, frame: 'rooms', margin: 0.02, open: true, markers: true, sheet: 0.6 },
     kliima: { azimuth: 25, elevation: 46, frame: 'rooms', margin: 0, open: true, sheet: 0.557 },
     energia: { azimuth: 33, elevation: 21, frame: 'street', margin: 0, sheet: 0.535 },
-    ou: { azimuth: 150, elevation: 34, frame: 'pergola', margin: 0.22, sheet: 0.535 }
+    // with its sheet down the whole plot, on an upright screen without `trim` of each side, whose time, season and layers are set there
+    ou: { azimuth: 150, elevation: 34, frame: 'pergola', margin: 0.22, sheet: 0.535, low: { elevation: 38, frame: 'plot', margin: 0, trim: 0.14 } }
   };
+
+  // [x0, z0, x1, z1] round these rects
+  const bounds = rects => [0, 1, 2, 3].map(i => Math[i < 2 ? 'min' : 'max'](...rects.map(r => r[i])));
 
   // the part of the house a view frames, [x0, z0, x1, z1, top, bottom] in the model's metres; undefined frames the plot
   function frameOf(frame, model = {}) {
@@ -30,8 +34,10 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     if (!house.length) return undefined;
     // more of the street side than of the yard behind, which lifts the house clear of the words at the screen's foot
     if (frame === 'buildings') return [Math.min(...rects.map(r => r[0])) + 1, Math.min(...rects.map(r => r[1])) - 9, Math.max(...rects.map(r => r[2])) - 1, Math.max(...rects.map(r => r[3])) - 6, 3, 0];
-    const [x0, z0, x1, z1] = [Math.min(...house.map(r => r[0])), Math.min(...house.map(r => r[1])), Math.max(...house.map(r => r[2])), Math.max(...house.map(r => r[3]))];
+    const [x0, z0, x1, z1] = bounds(house);
     const top = (model.ceiling || 2.6) + 0.2;
+    // [x0, z0, x1, z1] round the lot's corners
+    if (frame === 'plot') return [...bounds((model.site?.lot || []).map(p => [...p, ...p]).concat(rects)), 0, 0];
     if (frame === 'rooms') return [x0, z0, x1, z1, top, 0];
     if (frame === 'street') return [x0, z0, x1, z0 + (z1 - z0) * 0.3, top + 0.6, 0];
     if (frame === 'pergola') {
@@ -46,7 +52,11 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   // what a view hands the 3D card as the place its camera flies to
   function placeOf(view, model, upright = true) {
     if (view.home && !upright) return 'home';
-    const box = frameOf(view.frame, model);
+    let box = frameOf(view.frame, model);
+    if (box && upright && view.trim) {
+      const [x0, z0, x1, z1, ...up] = box, dx = (x1 - x0) * view.trim, dz = (z1 - z0) * view.trim;
+      box = [x0 + dx, z0 + dz, x1 - dx, z1 - dz, ...up];
+    }
     return { azimuth: view.azimuth, elevation: view.elevation, margin: view.margin, ...(box && { box }) };
   }
 
@@ -57,7 +67,9 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   const EDGE = 20, panelOf = width => Math.min(432, Math.round(width * 0.42));
 
   // what covers the house's edges, CSS pixels; `front` the height of what lies over its foot in Maja
-  function insetOf({ place, wide, width, height, sheet, front, safe = 0, side = false }) {
+  function insetOf({ place, wide, width, height, sheet, front, safe = 0, side = false, low = 0 }) {
+    // the sheet drawn down: `low` is the height left of it
+    if (low && !side) return wide ? { top: EDGE, bottom: 84 } : { top: 76 + safe, bottom: low };
     if (wide) return place === 'maja' && !side ? { top: EDGE, left: 150, right: 300, bottom: 84 } : { right: panelOf(width) + EDGE, bottom: place === 'toad' ? 84 : 0 };
     return place === 'maja' ? { top: 76 + safe, bottom: front } : { top: place === 'toad' ? 64 + safe : 0, bottom: Math.max(0, height - Math.round(height * sheet) - 24) };
   }
@@ -85,16 +97,36 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   .scroll::-webkit-scrollbar,.sheet::-webkit-scrollbar,.set::-webkit-scrollbar{display:none}
   .page[data-place="maja"] .scroll{overflow:hidden}
   .scroll button,.scroll [role="slider"],.sheet{pointer-events:auto}
-  .air{position:relative;height:var(--top);display:flex;justify-content:space-between;align-items:flex-start;box-sizing:border-box;padding:calc(var(--st) + 22px) 16px 0 20px;text-shadow:var(--halo)}
+  .air{position:relative;height:calc(var(--top) + var(--drop,0px));display:flex;justify-content:space-between;align-items:flex-start;box-sizing:border-box;padding:calc(var(--st) + 22px) 16px 0 20px;text-shadow:var(--halo)}
   .wx{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  /* the house in another moment: today's weather is not its own, an alarm is */
+  .then .wx > :not(.pills){visibility:hidden}
   .wx .t{display:block;font-size:34px;line-height:38px;font-weight:600;letter-spacing:-.02em}
   .wx .r{font-size:14px;line-height:18px;font-weight:500}
   .who{display:flex;gap:6px}
+  /* they stay at the top until the sheet takes them along */
+  .page:not(.wide) .air > *{position:sticky;top:calc(var(--st) + 22px)}
   .who button{position:relative;width:36px;height:36px;border-radius:18px;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
   .who button::before{content:"";position:absolute;inset:-4px -3px}
   .who button.away{opacity:.45}
-  .sheet{position:relative;box-sizing:border-box;min-height:calc(100% - var(--top));padding:12px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:40px}
-  .sheet::before{content:"";align-self:center;width:38px;height:4px;border-radius:2px;background:var(--bar);margin-bottom:-26px;flex:none}
+  .sheet{position:relative;box-sizing:border-box;flex:1 0 auto;padding:0 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+  /* the sheet rests at two heights, drawn down and half way, and from there on it scrolls as it likes */
+  .page:not(.wide) .scroll{scroll-snap-type:y mandatory}
+  .stop{position:absolute;left:0;width:1px;top:0;height:1px;scroll-snap-align:start;pointer-events:none;visibility:hidden}
+  .stop + .stop{top:var(--drop,0px);height:auto;bottom:0}
+  /* the end is a rest of its own: from the last part of a pixel Chromium throws the sheet back to the one before */
+  .stop + .stop + .stop{top:auto;height:1px;scroll-snap-align:end}
+  .wide .stop,.page[data-place="maja"] .stop{display:none}
+  .run{position:relative;display:flex;flex-direction:column;min-height:calc(100% + var(--drop,0px))}
+  .wide .run{position:static;display:block}
+  .grab{display:block;width:100%;height:30px;position:relative}
+  .grab::before{content:"";position:absolute;left:50%;top:12px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--bar)}
+  .grab::after{content:"";position:absolute;inset:0 -20px -6px}
+  .body{display:flex;flex-direction:column;gap:40px}
+  .mdl{position:absolute;left:20px;right:20px;top:30px;visibility:hidden}
+  .down .mdl{visibility:visible}
+  .down:not(.wide) .body{pointer-events:none}
+  .grip{display:none}
   /* WebKit on a phone scrolls no box that lets touches through (pointer-events:none, so the house behind can be tapped) unless
      what the finger is on scrolls too: the sheet does, by one pixel sideways (bugs.webkit.org/show_bug.cgi?id=183870) */
   .page:not(.wide) .sheet{overflow:scroll hidden;overscroll-behavior-x:none;scrollbar-width:none}
@@ -127,16 +159,27 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   .wide .who button{width:44px;height:44px;border-radius:22px}
   .wide .dim{right:auto;width:520px;height:260px;background:radial-gradient(ellipse at 0 0,var(--scrim) 0,var(--scrim0) 70%)}
   .wide .sheet,.wide .set{position:absolute;left:auto;right:${EDGE}px;top:calc(var(--st) + ${EDGE}px);bottom:calc(var(--sb) + ${EDGE}px);width:var(--panel);min-height:0;padding:28px 26px 40px;border-radius:30px;gap:42px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
-  .wide .sheet::before{display:none}
+  .wide .grab{display:none}
+  .wide .body{gap:42px}
+  .wide .mdl{position:static;visibility:visible;display:none}
+  .wide.down .sheet{top:auto;padding:20px}
+  .wide.down .body{display:none}
+  .wide.down .mdl{display:block}
+  .wide.down .sheet:not(.has){visibility:hidden}
+  .wide .grip{position:absolute;z-index:1;top:50%;right:calc(var(--panel) + ${EDGE + 12}px);width:44px;height:44px;margin-top:-22px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center}
+  .page[data-place="maja"] .grip,.side .grip{display:none}
+  .wide.down:not(:has(.sheet.has)) .grip{right:${EDGE}px}
+  .wide.down .grip svg{transform:scaleX(-1)}
   .page.wide.side .sheet{visibility:hidden}
   .wide .front{left:36px;right:36px;top:calc(var(--st) + 30px);bottom:auto;padding:0;display:block}
   .wide nav{left:50%;right:auto;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);gap:4px;padding:5px;border-radius:30px;background:var(--sheet) !important}
-  .wide:not([data-place="maja"]) nav,.wide.side nav{left:calc((100% - var(--panel) - ${EDGE}px) / 2)}
+  .wide:not([data-place="maja"]):not(.down) nav,.wide.down:has(.sheet.has) nav,.wide.side nav{left:calc((100% - var(--panel) - ${EDGE}px) / 2)}
   .wide nav button{flex:none;height:50px;padding:0 24px;border-radius:25px;font-size:17px;color:var(--ink);transition:background-color 200ms ease}
   .wide nav button::after{display:none}
   .wide nav button[aria-current]{background:var(--fill2)}
   /* where the places' buttons would lie on the people's, those go up beside the panel */
   .wide.snug:not([data-place="maja"]) .who,.wide.snug.side .who{left:auto;right:calc(var(--panel) + ${2 * EDGE}px);top:calc(var(--st) + ${EDGE}px);bottom:auto}
+  .wide.snug.down:not(.side) .who{right:${EDGE}px}
   .wide.low nav{bottom:calc(var(--sb) + 12px)}
   .wide.low nav button{height:44px;padding:0 12px;font-size:15px}
   .frames{position:absolute;left:12px;top:calc(var(--st) + 100px);z-index:3;padding:12px 14px;border-radius:14px;background:var(--solid);font:13px/18px ui-monospace,Menlo,monospace;white-space:pre;pointer-events:none}
@@ -144,7 +187,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
   @media (prefers-reduced-motion:reduce){.in{animation:none}}
   `;
 
-  const STEP_SETTLE = 1500, STEP_WAIT = 60e3, SLIDE_WAIT = 5e3, LOADS = 40;
+  const STEP_SETTLE = 1500, STEP_WAIT = 60e3, SLIDE_WAIT = 5e3, LOADS = 40, IDLE = 5 * 60e3;
 
   const percentile = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0;
 
@@ -158,6 +201,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._side = false;
       this._sheetAt = 0;
       this._covered = false;
+      this._low = false;
       this._look = UNSEEN;
       this._ui = {};
       this._loads = new Map();
@@ -218,7 +262,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       };
       this._reread();
       // the clock moves what is said of time while no state changes
-      this._tick = setInterval(() => this._later(), 30e3);
+      this._tick = setInterval(() => { this._idle(); this._later(); }, 30e3);
       window.addEventListener('resize', this._onSize);
       window.addEventListener('hashchange', this._onAt);
       window.addEventListener('popstate', this._onAt);
@@ -227,6 +271,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._unsub ||= explore.subscribe(() => { this._sel = null; this._later(); });
       // put back without a place in the address, as by HA's own tab, it opens on its front
       this._place = placeIn(location.hash) || 'maja';
+      this._rise();
       this._path = location.pathname;
       // the settings stand only on an entry of their own, or a step back would leave the page from them
       this._side = this._side && over() > 0;
@@ -235,6 +280,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._build();
       super.connectedCallback();
       this._measure();
+      // taken out of the page it lost its scroll, whose start is the sheet drawn down
+      if (this._el) this._el.scroll.scrollTop = this._drop || 0;
       if (/[?&]frames\b/.test(location.search) && !this._timed) { this._timed = true; void this._measureFrames(); }
     }
     // what was read more than five minutes ago is asked for again (ADR-015)
@@ -266,14 +313,17 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const w = this._w;
       this._root.innerHTML = `<div class="page" data-place="${this._place}"><div class="house"></div><div class="dim"></div>
         <div class="front"></div>
-        <div class="scroll"><div class="air"><div class="wx"></div><div class="who"></div></div><div class="sheet in"></div></div>
+        <div class="scroll"><div class="run"><div class="air"><div class="wx"></div><div class="who"></div></div><div class="sheet in"><button type="button" class="grab" data-k="grab"></button><div class="mdl"></div><div class="body"></div></div><i class="stop"></i><i class="stop"></i><i class="stop"></i></div></div>
+        <button type="button" class="grip press" data-k="grab">${icon('chevron', 20, 'currentColor')}</button>
         <aside class="set" hidden aria-label="${esc(w.settings)}"></aside>
         <nav aria-label="${esc(w.places)}">${PLACES.map(p => `<button type="button" data-k="go-${p}">${esc(w.house.place[p])}</button>`).join('')}</nav></div>`;
       const q = s => this._root.querySelector(s);
       this._page = q('.page');
-      this._el = { house: q('.house'), front: q('.front'), scroll: q('.scroll'), wx: q('.wx'), who: q('.who'), sheet: q('.sheet'), set: q('.set'), nav: q('nav') };
+      this._el = { house: q('.house'), front: q('.front'), scroll: q('.scroll'), air: q('.air'), wx: q('.wx'), who: q('.who'), sheet: q('.sheet'), body: q('.body'), low: q('.mdl'), grab: q('.grab'), grip: q('.grip'), set: q('.set'), nav: q('nav') };
       for (const p of PLACES) this._acts.set(`go-${p}`, () => this._go(p));
+      this._acts.set('grab', () => this._lower(!this._low));
       this._el.scroll.addEventListener('scroll', () => this._scrolled(), { passive: true });
+      for (const t of ['pointerdown', 'keydown']) this._page.addEventListener(t, () => { this._touched = Date.now(); }, true);
       this._page.addEventListener('pointerdown', ev => this._slide(ev));
       this._page.addEventListener('keydown', ev => { this._slideKey(ev); this._pointKey(ev); });
       this._page.addEventListener('pointerdown', ev => this._press(ev));
@@ -287,6 +337,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._ro = new ResizeObserver(() => this._measure());
       this._ro.observe(this._el.front);
       this._ro.observe(this._el.wx);
+      this._ro.observe(this._el.low);
       this._ro.observe(this);
     }
     // the 3D card is a resource of its own: the page is there without it, on its ground
@@ -295,6 +346,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         if (this._house) return;
         const h = document.createElement('house3d-card');
         h.addEventListener('house3d-look', ev => { ev.stopPropagation(); this._look = ev.detail; this._later(); });
+        h.addEventListener('house3d-item', ev => { ev.stopPropagation(); if (this._place === 'ou') { this._ui.item = ev.detail.id; this._drawNow(); this._measure(); this._lower(true); } });
         h.addEventListener('house3d-room', ev => { ev.stopPropagation(); this._tapRoom(ev.detail.room); });
         h.setConfig(this._houseConfig());
         this._house = h;
@@ -314,10 +366,18 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       // of the page's own size: HA's sidebar takes its part of the window
       this._page.classList.toggle('wide', wide);
       this._page.classList.toggle('low', height <= 520);
-      this._page.classList.toggle('snug', height <= 520 || width <= 1250);
-      this._page.style.setProperty('--top', `${Math.round(height * (this._views[this._place].sheet || 0))}px`);
+      this._page.classList.toggle('snug', height <= 520 || width <= 1370);
+      const top = Math.round(height * (this._views[this._place].sheet || 0)), safeFoot = wide ? 0 : parseFloat(getComputedStyle(this._el.nav).paddingBottom) || 0;
+      // what stays of the sheet when it is drawn down: its handle, with Õu's controls under it, over the places' buttons
+      const own = this._el.low.offsetHeight, foot = 58 + safeFoot + 30 + (own ? own + 14 : 0), drop = wide || !top ? 0 : Math.max(0, height - foot - top);
+      this._foot = foot;
+      const at = this._el.scroll.scrollTop;
+      this._page.style.setProperty('--top', `${top}px`);
+      this._page.style.setProperty('--drop', `${drop}px`);
+      if (drop !== this._drop) { const was = this._drop || 0; this._drop = drop; if (!this._low) this._el.scroll.scrollTop = drop + Math.max(0, at - was); }
       this._page.style.setProperty('--panel', `${panelOf(width)}px`);
-      this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.scroll.firstElementChild).paddingTop) - 22) || 0 };
+      this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.air).paddingTop) - 22) || 0 };
+      this._fade();
       this._stage();
       // the front page's values stand under the weather block on a wide screen
       const wx = wide ? this._el.wx.offsetHeight : 0;
@@ -326,11 +386,11 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     _stage() {
       const h = this._house, size = this._size;
       if (!h || !size) return;
-      const view = this._views[this._place], model = this._config.house.model;
-      const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, ...size });
+      const place = this._views[this._place], view = this._low ? { ...place, margin: place.margin + 0.06, ...place.low } : place, model = this._config.house.model;
+      const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, low: this._low ? this._foot : 0, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
       h.stage = {
-        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
+        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers, covered: this._covered,
         inset,
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };
@@ -342,14 +402,14 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       this._turn += 1;
       this._room = null;
       const side = this._side, moved = place !== this._place, same = !moved && !side;
+      if (!same) this._rise();
       this._side = false;
       this._place = place;
       this._watch();
       this._covered = false;
       const { sheet, scroll } = this._el;
-      if (same) (this._size?.wide ? sheet : scroll).scrollTo({ top: 0, behavior: 'smooth' });
+      if (same) { if (this._low) this._lower(false); else this._top(); }
       else {
-        scroll.scrollTop = 0;
         sheet.scrollTop = 0;
         // the contents come up with the flight
         sheet.classList.remove('in');
@@ -364,12 +424,43 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       else if (write && location.hash !== at) history.replaceState(history.state, '', url);
       this._drawNow();
       this._measure();
+      if (!same) scroll.scrollTop = this._drop || 0;
       if (to) this._showAt(to);
     }
     // for what lies around the page: a place, with nothing of the page's own over it
     goTo(place) {
       if (this._sheet && this._sheet.el.open) { this._sheet.el.close(); this._sheetGone(); }
       this._go(place, { write: 'replaceState' });
+    }
+    _glide(el, top) { el.scrollTo({ top, behavior: calm() ? 'auto' : 'smooth' }); }
+    _top() { if (this._size?.wide) this._glide(this._el.sheet, 0); else this._glide(this._el.scroll, this._drop || 0); }
+    // the sheet drawn down from the house, by a finger or its handle, and back up
+    _lower(on) {
+      if (this._size?.wide) this._lowered(on);
+      else this._glide(this._el.scroll, on ? 0 : this._drop || 0);
+    }
+    _lowered(on) {
+      if (on === this._low) return;
+      if (on) this._low = true;
+      else this._rise();
+      this._touched = Date.now();
+      this._turn += 1;
+      this._stage();
+      this._later();
+    }
+    // a tablet on the wall left with its sheet down comes back to the present by itself
+    _idle() { if (this._low && !this._holding && Date.now() - (this._touched || 0) > IDLE) this._lower(false); }
+    // up again the house stands in the present, under what the page says of it
+    _rise() {
+      const { when } = this._ui;
+      this._low = false;
+      Object.assign(this._ui, { item: null, bare: false, when: null });
+      if (when) this._house?.showMoment(null);
+    }
+    _moment(when, held = false) {
+      this._ui.when = when && (when.q != null || when.season) ? when : null;
+      this._house?.showMoment(momentOf(this._ui.when, Date.now()), held);
+      this._later();
     }
     // a control's section at the top of the contents, unless all of it can be seen already
     _showAt(k) {
@@ -378,8 +469,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const { wide, safe } = this._size;
       // measured from the sheet, which is still on its way up
       const top = sec.getBoundingClientRect().top - sheet.getBoundingClientRect().top + (wide ? 0 : sheet.offsetTop);
-      if (top + sec.offsetHeight <= (wide ? sheet.clientHeight : scroll.clientHeight - nav.offsetHeight)) return;
-      (wide ? sheet : scroll).scrollTo({ top: top - (wide ? 0 : safe) - 28, behavior: calm() ? 'auto' : 'smooth' });
+      if (top + sec.offsetHeight <= (wide ? sheet.clientHeight : scroll.clientHeight - nav.offsetHeight + (this._drop || 0))) return;
+      this._glide(wide ? sheet : scroll, top - (wide ? 0 : safe) - 28);
     }
     // The page's places are entries in the browser's history, and so are the settings and a history sheet over them, which
     // count themselves in their entry's state: a step back (a phone's gesture, the tablet's button) closes what lies on top,
@@ -447,10 +538,27 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
     // a sheet over the whole house: the house stops drawing once the finger rests, and goes on as soon as it shows again
     _scrolled() {
       clearTimeout(this._rest);
-      const full = () => !this._size?.wide && this._el.scroll.scrollTop >= Math.round((this._size?.height || 0) * (this._views[this._place].sheet || 1)) - 4;
+      this._drawn();
+      const full = () => !this._size?.wide && this._el.scroll.scrollTop >= (this._drop || 0) + Math.round((this._size?.height || 0) * (this._views[this._place].sheet || 1)) - 4;
       const set = on => { if (on !== this._covered) { this._covered = on; this._stage(); } };
       if (this._covered && !full()) set(false);
       else this._rest = setTimeout(() => set(full()), 250);
+    }
+    // how far down the sheet is, 0 half way and 1 at the foot: its contents go as the strip comes
+    _fade() {
+      const { scroll, body, low } = this._el, drop = this._drop || 0;
+      const d = drop ? Math.max(0, Math.min(1, 1 - scroll.scrollTop / drop)) : 0;
+      if (d !== this._d) {
+        this._d = d;
+        body.style.opacity = d ? Math.max(0, 1 - 1.8 * d) : '';
+        low.style.opacity = d ? Math.max(0, 2.2 * d - 1.2) : '';
+      }
+      return d;
+    }
+    // the house takes the room as the sheet passes the middle
+    _drawn() {
+      const d = this._fade();
+      if (this._drop && (this._low ? d < 0.35 : d > 0.65)) this._lowered(!this._low);
     }
     set hass(hass) {
       // what goes on between two states is not in the history that was read
@@ -481,11 +589,19 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const x = this._x(), el = this._el, side = contents.maja;
       this._page.dataset.place = this._place;
       this._page.classList.toggle('side', this._side);
+      this._page.classList.toggle('down', this._low);
+      this._page.classList.toggle('then', !!this._ui.when);
+      const own = this._views[this._place].low && contents.mudel ? contents.mudel.low(x) : [];
+      el.sheet.classList.toggle('has', own.length > 0);
+      this._slots(el.low, own);
+      el.body.inert = this._low;
+      for (const b of [el.grab, el.grip]) { b.setAttribute('aria-label', this._low ? this._w.house.raise : this._w.house.lower); b.setAttribute('aria-expanded', String(!this._low)); }
       for (const b of el.nav.children) b.toggleAttribute('aria-current', !this._side && b.dataset.k === `go-${this._place}`);
       this._patch(el.wx, side.weather(x));
       this._patch(el.who, side.people(x));
       if (this._place === 'maja') this._patch(el.front, side.front(x));
-      else if (contents[this._place]) this._slots(el.sheet, contents[this._place].sections(x));
+      // drawn down they are not seen, and keep what they last said
+      else if (contents[this._place] && !(this._low && el.body.firstChild)) this._slots(el.body, contents[this._place].sections(x));
       el.set.hidden = !this._side;
       // where the page stands, for what lies around it: replaceState tells no one
       const at = `${this._place} ${this._side}`;
@@ -530,6 +646,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
         toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
         go: (p, to) => this._go(p, { to }), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
+        // the house's own switches: its scene, a layer, the moment it stands in and an item of Tulevik
+        scene: () => this._house?.scene || null, layer: (id, on) => { this._house.showLayer(id, on); this._later(); }, roof: on => { this._ui.bare = !on; this._stage(); this._later(); }, moment: (when, held) => this._moment(when, held), item: id => this._house?.item(id) || null,
         fire: detail => this._fire(detail),
         more: entity => this._fire(actionDetail(entity, { action: 'more-info' })),
         credit: (this._house && this._house.credit) || '',
@@ -541,7 +659,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         },
         pending: (k, v) => this._pending(k, v), settle: (k, v, make) => this._settle(k, v, make), failed: k => !!this._steps.get(k)?.failed,
         still: entity => this._still(entity),
-        top: () => (this._size?.wide ? this._el.sheet : this._el.scroll).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }),
+        top: () => this._top(),
         load: (k, make, opts) => this._load(k, make, { hour: hourKeyOf(now, tz), ...opts }),
         memo: (k, deps, f) => {
           const m = this._memos.get(k);
@@ -600,13 +718,17 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       const el = ev.target.closest('.sl');
       if (!el || ev.button) return;
       const x0 = ev.clientX, y0 = ev.clientY, was = Number(el.getAttribute('aria-valuenow')), box = el.getBoundingClientRect();
-      let pct = was, on = ev.pointerType === 'mouse';
-      const show = v => { pct = Math.max(1, Math.min(100, Math.round(v))); el.style.setProperty('--p', pct / 100); el.lastElementChild.textContent = `${pct}%`; };
-      const at = e => ((e.clientX - box.left) / box.width) * 100;
+      const { text, live, done, undo } = this._sliderOf(el.dataset.sl), [min, max] = this._ends(el);
+      let pct = was, on = ev.pointerType === 'mouse', said = false;
+      const put = v => { el.style.setProperty('--p', v / max); for (const t of el.querySelectorAll('span')) t.textContent = text(v); };
+      const show = v => { const to = Math.max(min, Math.min(max, Math.round(v))); if (to !== pct && live) { said = true; live(to); } pct = to; put(pct); };
+      const at = e => ((e.clientX - box.left) / box.width) * max;
       if (on) el.setPointerCapture?.(ev.pointerId);
       const move = e => {
         if (!on) {
-          if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+          const dx = Math.abs(e.clientX - x0), dy = Math.abs(e.clientY - y0);
+          if (Math.hypot(dx, dy) < 6) return;
+          if (dy > dx) return end(e, false);
           on = true;
         }
         if (!this._holding) { this._hold(true); el.setPointerCapture?.(ev.pointerId); }
@@ -619,15 +741,16 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
         if (save) {
           show(at(e));
           el.setAttribute('aria-valuenow', pct);
-          const f = this._sliders.get(el.dataset.sl), slot = el.closest('.slot');
-          if (f) this._fire(f(pct));
+          const slot = el.closest('.slot');
+          this._hold(false);
+          done(pct);
           // a light that did not take it says its own again
-          setTimeout(() => { if (slot) slot._html = null; this._later(); }, SLIDE_WAIT);
+          if (!live) setTimeout(() => { if (slot) slot._html = null; this._later(); }, SLIDE_WAIT);
         } else {
-          el.style.setProperty('--p', was / 100);
-          el.lastElementChild.textContent = `${was}%`;
+          put(was);
+          this._hold(false);
+          if (said) undo();
         }
-        this._hold(false);
       };
       const up = e => end(e, true), cancel = e => end(e, false);
       el.addEventListener('pointermove', move);
@@ -635,11 +758,17 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       el.addEventListener('pointercancel', cancel);
     }
     _slideKey(ev) {
-      const el = ev.target.closest('.sl'), d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[ev.key];
+      const el = ev.target.closest('.sl'), d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key];
       if (!el || !d) return;
       ev.preventDefault();
-      const f = this._sliders.get(el.dataset.sl);
-      if (f) this._fire(f(Math.max(1, Math.min(100, Number(el.getAttribute('aria-valuenow')) + d))));
+      const { step, done } = this._sliderOf(el.dataset.sl), [min, max] = this._ends(el);
+      done(Math.max(min, Math.min(max, Number(el.getAttribute('aria-valuenow')) + d * step)));
+    }
+    _ends(el) { return ['aria-valuemin', 'aria-valuemax'].map(a => Number(el.getAttribute(a))); }
+    // a slider is per cent of a service, written when it is let go, or an object of its own with what it does under the finger
+    _sliderOf(k) {
+      const f = this._sliders.get(k);
+      return typeof f === 'object' ? f : { step: 5, text: v => `${v}%`, done: v => { if (f) this._fire(f(v)); } };
     }
     // a chart is pointed at by a mouse over it or a finger along it, and a tap keeps a slot until the next on the same one
     _slotOf(k, el, ev) {
@@ -733,7 +862,7 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       return s;
     }
     _stillsOn() {
-      const on = this._place === 'ou' && !!this._page.querySelector('[data-still]');
+      const on = this._place === 'ou' && !this._low && !!this._page.querySelector('[data-still]');
       if (on && !this._stillTick) { this._stillTick = setInterval(() => this._loadStills(), 1000); this._loadStills(); }
       else if (!on && this._stillTick) { clearInterval(this._stillTick); this._stillTick = null; }
     }
@@ -786,8 +915,8 @@ export default function init({ esc, hasValue, explore, cameraUrl, KheCard, Sheet
       for (const p of ['toad', 'kliima', 'energia', 'ou', 'maja']) {
         await time(p, 1500, () => this._go(p));
         if (p === 'maja') continue;
-        const el = this._size?.wide ? this._el.sheet : this._el.scroll, from = performance.now(), far = el.scrollHeight - el.clientHeight;
-        await time(`${p}, scroll`, 1500, () => { const go = t => { const f = Math.min(1, (t - from) / 1500); el.scrollTop = far * Math.sin(f * Math.PI); if (f < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); });
+        const el = this._size?.wide ? this._el.sheet : this._el.scroll, from = performance.now(), near = this._size?.wide ? 0 : this._drop || 0, far = el.scrollHeight - el.clientHeight - near;
+        await time(`${p}, scroll`, 1500, () => { const go = t => { const f = Math.min(1, (t - from) / 1500); el.scrollTop = near + far * Math.sin(f * Math.PI); if (f < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); });
         await wait(300);
       }
       const v = view(), box = document.createElement('div');

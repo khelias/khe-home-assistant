@@ -334,7 +334,7 @@ is one card, `khe-house-page`, made by `dashboard.trial()`
 (`scripts/dashboard/trial.py`); `dashboard.live()` puts it before the
 Overview's views and `ha-dashboard.py` saves them together.
 Without the house model it saves nothing, as the first page would go. The page is `cards/parts/house.js`, its places `maja.js`, `toad.js`,
-`kliima.js`, `energia.js` and `ou.js`, its look `look.js` and its periods
+`kliima.js`, `energia.js` and `ou.js`, Õu's strip `mudel.js`, its look `look.js` and its periods
 `spans.js`; the 3D card under it runs with `bare: true`.
 
 - **A value added to an Overview page** goes into the trial too, or into
@@ -344,6 +344,8 @@ Without the house model it saves nothing, as the first page would go. The page i
   tablet's browser lends its own tools.
 - **The camera's places** are `VIEWS` in `house.js`; `views` in the card's
   config changes any of them.
+- **The sheet's two rests** on a phone are scroll snap stops (`.stop`), `--drop` apart; `_low` is the
+  state both screens share. The strip in Õu asks the 3D card through `scene`, `showLayer`, `showMoment` and `item`.
 - **HA's own menu** opens from the settings panel, since the page covers HA's
   bar.
 
@@ -415,7 +417,7 @@ and the viewer API are in
 
 The 3D cards draw the house from a set of files baked in Blender, one set a season: winter (November to
 March), spring (to May), summer (to August) and autumn, and three more a season that hold Tulevik, the
-neighbours or both, which the 3D view's switches ask for. The sets hold the real
+neighbours or both, which the switches in Õu and on the 3D view ask for. The sets hold the real
 house: they lie in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
 signed-in users only), never in git or `www/`.
 `ha-dashboard.py` names them in the cards' config from `~/.config/khe/house3d-baked.json` and leaves out

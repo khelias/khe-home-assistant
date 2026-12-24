@@ -14,7 +14,7 @@ OVERVIEW = D.overview(HOUSE, PEOPLE, MODEL)
 TRIAL = D.trial(HOUSE, PEOPLE, MODEL)
 PAGE = TRIAL["views"][0]["cards"][0]
 
-# the pages the trial replaces; the settings, the camera pages, Süsteem and the 3D view stay, linked
+# the pages the trial replaces; the settings, the camera pages and Süsteem stay, linked, and the 3D view stays
 PAGES = set(D.OLD_PAGES)
 
 # what today's pages name and the trial does not, each with why
@@ -110,7 +110,8 @@ class Trial(unittest.TestCase):
 
     def test_every_page_that_stays_is_linked(self):
         stays = {f"/lovelace/{v['path']}" for v in OVERVIEW["views"] if v["path"] not in PAGES}
-        self.assertEqual(stays - linked(TRIAL), set())
+        # the 3D view's switches are in Õu, its page only in HA's own tabs until the old pages go
+        self.assertEqual(stays - linked(TRIAL), {f"/lovelace/{E.HOUSE3D_PATH}"})
 
     def test_it_is_one_panel_of_its_own(self):
         (view,) = TRIAL["views"]

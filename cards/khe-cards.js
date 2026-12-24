@@ -9,12 +9,12 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 48;
+export const KHE_CARDS_VERSION = 49;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
 // the house page's (ADR-023): its look, its places' contents, then the page, each wired with all before it
-const PAGE_PARTS = ['look', 'maja', 'toad', 'spans', 'kliima', 'energia', 'ou', 'house'];
+const PAGE_PARTS = ['look', 'maja', 'toad', 'spans', 'kliima', 'energia', 'ou', 'mudel', 'house'];
 const ALL_PARTS = [...CORE_PARTS, ...LEAF_PARTS, ...PAGE_PARTS];
 
 async function importRetry(urlFor, { tries = 2, delay = 1500 } = {}) {
@@ -136,7 +136,7 @@ export const {
   MEASURES, slotName, ExploreCard, PeriodCard, SplitCard, SpanCard, TrendCard, PaybackCard, spanView, spanMarkup, partRequests, partSlots, payRequests, paySlots, payView, trendRequests, trendSlots, trendView, trendMarkup, periodRequests, periodSlots, periodHeadline, periodCompare, periodView, periodStats, periodMarkup, periodPoint, splitRequests, splitRows, splitShown, splitNote
 } = leaves.period.exports;
 
-export const { TOKENS, lookDark, lookVars } = leaves.look.exports;
+export const { TOKENS, lookDark, lookVars, look } = leaves.look.exports;
 
 export const {
   nextRain, cheapest, priceList, openDoors, binDue, alerts
@@ -147,6 +147,8 @@ export const {
 } = leaves.toad.exports;
 
 export const { trendAsks, runsOf } = leaves.spans.exports;
+
+export const { momentOf, houseStrip } = leaves.mudel.exports;
 
 export const {
   PLACES, VIEWS, frameOf, placeOf, isWide, insetOf, placeIn, HousePage

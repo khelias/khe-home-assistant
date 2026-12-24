@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ALARMS, FAULTS, NOW, TZ, calm, cards, st } from './cards-harness.mjs';
 
 const {
-  HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, cheapest, daySpans, doorsNow, frameOf, insetOf, isWide, lookDark, lookVars, motionSpans,
+  HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, cheapest, daySpans, doorsNow, frameOf, houseStrip, insetOf, isWide, look, lookDark, lookVars, momentOf, motionSpans,
   nextRain, openDoors, placeIn, placeOf, priceList, runsOf, sessionsRequest, trendAsks, periodSpan, words
 } = cards;
 const w = words('et'), h = { ...w.house, tomorrow: w.tomorrow };
@@ -187,4 +187,43 @@ test('data once in stands while a new hour\'s answer fails, which is asked for a
   load(2);
   await settle();
   assert.deepEqual([load(2).res, asked], [11, 6]);
+});
+
+test('the moment picked: now is null, an hour is today\'s, a season its middle day at the hour it is', () => {
+  const now = new Date(2026, 11, 24, 12, 50).getTime(), of = when => { const d = momentOf(when, now); return d && [d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]; };
+  assert.equal(of({}), null);
+  assert.equal(of(undefined), null);
+  assert.deepEqual(of({ q: 0 }), [11, 24, 0, 0]);
+  assert.deepEqual(of({ q: 88 }), [11, 24, 22, 0]);
+  assert.deepEqual(of({ season: 'summer' }), [6, 1, 12, 45]);
+  assert.deepEqual(of({ q: 88, season: 'spring' }), [3, 20, 22, 0]);
+});
+
+test('Õu\'s strip: the scene in both languages, nothing before the house stands, an item in its place', () => {
+  const layers = ['markers', 'trees', 'car', 'surroundings', 'future', 'winter'].map(id => ({ id, on: id === 'trees' }));
+  for (const lang of ['et', 'en']) {
+    const w = words(lang), x = { now: NOW, w, look, ui: {}, scene: () => ({ layers, season: 'winter', today: 'winter' }), on: k => `data-k="${k}"`, slide() {}, set() {}, layer() {}, moment() {} };
+    const [strip] = houseStrip(x);
+    for (const t of [w.house.model.now, ...Object.values(w.house.model.seasons), w.house.model.layers.future, w.house.model.layers.surroundings, w.house.model.roof]) assert.ok(strip.includes(t), t);
+    // the devices are Toad's, and the season has its own choice
+    assert.ok(!/undefined|m-markers/.test(strip));
+    assert.equal(strip.split('"m-winter"').length, 2);
+    assert.deepEqual(houseStrip({ ...x, scene: () => null }), []);
+    const it = { title: 'Tub <1>', sub: 'Plan', facts: ['A & B'], empty: null, pv: null };
+    const [card] = houseStrip({ ...x, ui: { item: 'tub' }, item: () => it });
+    assert.ok(/Tub &(lt|#60);1/.test(card) && /A &(amp|#38); B/.test(card) && !card.includes('m-time'));
+  }
+});
+
+test('the sheet drawn down leaves the house all but its foot', () => {
+  assert.deepEqual(insetOf({ place: 'ou', wide: false, width: 390, height: 844, sheet: 0.535, front: 0, low: 266 }), { top: 76, bottom: 266 });
+  assert.equal(insetOf({ place: 'ou', wide: true, width: 1480, height: 924, sheet: 0.535, front: 0, low: 84 }).right, undefined);
+  // the lot whole on a wide screen, without its corners on an upright one
+  const model = { rooms: [{ rects: [[0, 0, 10, 8]] }], site: { lot: [[-10, -10], [30, -10], [30, 40], [-10, 40]] } }, view = { ...VIEWS.ou, ...VIEWS.ou.low };
+  assert.deepEqual(placeOf(view, model, false).box, [-10, -10, 30, 40, 0, 0]);
+  const box = placeOf(view, model).box;
+  assert.ok(box[0] > -10 && box[2] < 30 && box[1] > -10 && box[3] < 40);
+  assert.deepEqual(placeOf(view, { rooms: model.rooms }, false).box.slice(0, 4), [0, 0, 10, 8]);
+  // the settings over it take their side again
+  assert.ok(insetOf({ place: 'ou', wide: true, width: 1480, height: 924, sheet: 0.535, front: 0, side: true, low: 84 }).right > 300);
 });

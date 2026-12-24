@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { House3dCard } from '../../card/src/card.js';
 import { viewerOptions } from '../../card/src/config.js';
+import { seasonName, seasonWindow } from '../../card/src/season.js';
 import { applyStage, type Stage, type Staged } from '../../card/src/stage.js';
 import { loadModel } from './helpers.js';
 
@@ -71,7 +72,7 @@ describe('a stage on the engine', () => {
 describe('a bare card', () => {
   const card = (fields: Record<string, unknown> = {}) => {
     const told: [string, unknown][] = [], e = engine();
-    const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, sun: () => ({ alt: -10 }) }, _config: { model, bare: true }, _style: 'baked', _told: '', _mod: { realLight: (alt: number) => ({ night: alt < 0 ? 1 : 0 }) },
+    const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, layers: () => [], sun: () => ({ alt: -10 }) }, _config: { model, bare: true }, _style: 'baked', _told: '', _mod: { realLight: (alt: number) => ({ night: alt < 0 ? 1 : 0 }) },
       style: { setProperty() {} }, _tell: (t: string, d: unknown) => told.push([t, d]), ...fields });
     return { el, told, e };
   };
@@ -125,6 +126,49 @@ describe('a bare card', () => {
     el._stage = stage({ place: PLACE });
     expect(el._atHome()).toBe(true);
     expect(bare({ _bare: false, _isHero: true })._posterKey()).toBe('house3d-poster:hero');
+  });
+
+  test('its scene is what the page\'s switches show, and stays while another look loads', () => {
+    const now = seasonName(new Date()), other = now === 'summer' ? 'autumn' : 'summer';
+    const { el } = card({ _known: null, _heroLayers: {}, _lost: {}, _time: null, _sceneTime: undefined, _season: now, _window: seasonWindow(new Date()), _shown: null, _style: 'photo' });
+    let remounts = 0;
+    const view = { ...el._view, layers: () => [{ id: 'trees', on: true }, { id: 'future', on: false }], setLayer() {} };
+    Object.assign(el, { _view: null, _remount() { remounts++; } });
+    expect(el.scene).toBeNull();
+    // a wish made before the house first stood is kept
+    el.showLayer('future', true);
+    expect(el._heroLayers['future']).toMatchObject({ on: true });
+    Object.assign(el, { _heroLayers: {}, _view: view });
+    remounts = 0;
+    expect(el.scene).toEqual({ layers: [{ id: 'trees', on: true }, { id: 'future', on: false }], season: now, today: now, at: null });
+    el._glowTick = () => undefined;
+    el._view = { ...view, dispose() {} };
+    el._unmount();
+    el.showLayer('future', true);
+    expect(remounts).toBe(1);
+    expect(el.scene.layers.find((l: { id: string }) => l.id === 'future').on).toBe(true);
+    el._setTime = (t: Date | null) => { el._time = t; };
+    el.showMoment(new Date(new Date().getFullYear(), other === 'summer' ? 6 : 9, 1, 22));
+    expect([el.scene.season, el.scene.today, el._sliding]).toEqual([other, now, false]);
+    el.showMoment(null, true);
+    expect([el.scene.season, el._sliding]).toEqual([now, true]);
+    // a story's hour comes before the clock's
+    const story = new Date();
+    el._sceneTime = story;
+    el.showMoment(null);
+    expect(el.scene.at).toBe(story);
+  });
+
+  test('an item of Tulevik is told to the page, with what it would make at the sun\'s time', () => {
+    const items = [{ id: 'pv', kind: 'pv', name: 'Panels', roof: 'r', pos: [0, 0], kwp: 5, facts: ['a'] }, { id: 'tub', kind: 'tub', name: 'Tub', pos: [0, 0], facts: [] }];
+    const { el, told } = card({ _config: { model: { ...model, roofs: { r: {} }, future: { items } }, bare: true }, _mod: { pvNow: () => 3.2, roofNormal: () => [0, 1, 0] }, _lang: 'en', _time: null });
+    el._view.sun = () => ({ alt: 30, time: new Date() });
+    el._openFeature('tub');
+    el._openFeature('none');
+    expect(told).toEqual([['house3d-item', { id: 'tub' }]]);
+    expect(el.item('pv')).toMatchObject({ title: 'Panels', facts: ['a'], pv: expect.stringContaining('3.2') });
+    expect(el.item('tub')).toMatchObject({ title: 'Tub', pv: null, empty: expect.any(String) });
+    expect(el.item('none')).toBeNull();
   });
 
   test('its rooms go without their names at any width', () => {

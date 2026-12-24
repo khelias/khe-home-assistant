@@ -1255,6 +1255,21 @@ describe('what changed with the engine', () => {
     }
   });
 
+  test('a day the page picked while a look loaded takes its own look once that is in', async () => {
+    const july = new Date(new Date().getFullYear(), 6, 15, 12);
+    for (const [picked, times] of [[july, 1], [null, 0]] as const) {
+      const m = mounting({ setInset() {} }, false, { baked: BOTH });
+      let remounts = 0;
+      Object.assign(m.el, { _bare: true, _known: null, _syncTime() {}, _tellLook() {}, _remount() { remounts++; } });
+      if (picked) m.el.showMoment(picked);
+      expect(remounts).toBe(0);
+      m.resolve();
+      await m.done;
+      clearInterval(m.el._seasonTimer);
+      expect(remounts).toBe(times);
+    }
+  });
+
   test('a mount on a touch screen starts the light tier, on a laptop the engine\'s own', async () => {
     for (const coarse of [true, false]) {
       const m = mounting({}, coarse);

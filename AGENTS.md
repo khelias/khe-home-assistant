@@ -67,7 +67,7 @@ cards/             the dashboard's own Lovelace cards (khe-cards.js entry point
                    Ventilatsioon's reading, Pergola's forecast
                    (ADR-014), Valve's motion with the house plan (ADR-015),
                    Kaamerad's stills (ADR-016) and Teler's now and watch time
-                   (ADR-017), the house page and its five places (ADR-023),
+                   (ADR-017), the house page, its five places and Õu's strip (ADR-023),
                    with the history sheet, their words in Estonian and
                    English by their `language` config (ADR-012); A3 draws with
                    them; deploy copies cards/ recursively to www/khe-cards/
@@ -75,8 +75,8 @@ config/            what deploy copies into HA's /config
   configuration.yaml
   packages/        one package per device or concern
   tuya_local_devices/  device definitions copied into tuya-local at HA start
-demo/              the public demo: the house page and what it links to on
-                   made-up data (ADR-012, ADR-023), on a simulated hass
+demo/              the public demo: the house page, what it links to and the 3D
+                   view on made-up data (ADR-012, ADR-023), on a simulated hass
                    (sim.js) with a simulated recorder (recorder.js); the
                    sections view and its cards in cards.js, charts.js,
                    icons.js, the page in demo.js and index.html, its UI

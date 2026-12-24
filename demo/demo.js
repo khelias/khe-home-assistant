@@ -1,5 +1,5 @@
-// A mock Home Assistant dashboard on the made-up demo house: the house page (ADR-023) and what it
-// links to, made by the house's own generator (dashboard.json, scripts/dashboard_demo.py), on one
+// A mock Home Assistant dashboard on the made-up demo house: the house page (ADR-023), what it
+// links to and the 3D view, made by the house's own generator (dashboard.json, scripts/dashboard_demo.py), on one
 // simulated hass (demo/sim.js, starting from states.json) with a simulated recorder
 // (demo/recorder.js, recorder.json, ADR-012). The page and the 3D view are the real cards
 // (khe-cards.js, house3d-card.js); the settings and the cameras' views demo/cards.js draws. Taps run as HA runs them: more-info

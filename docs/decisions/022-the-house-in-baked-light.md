@@ -1,6 +1,6 @@
 # ADR-022: The house is drawn in baked light, Foto where that is missing
 
-- **Status:** Accepted (2026-12-22; amended 2026-12-23: a set for each season, and more with Tulevik and the neighbours); decision 2 narrowed by [ADR-023](023-the-house-is-the-page.md): the trial dashboard has no layer switches
+- **Status:** Accepted (2026-12-22; amended 2026-12-23: a set for each season, and more with Tulevik and the neighbours); on the house page the switches of decision 2 are in Õu ([ADR-023](023-the-house-is-the-page.md) decision 7)
 - **Supersedes:** [ADR-019](019-the-hero-and-first-visit-show-foto.md)
 - **Amends:** [ADR-006](006-a3-front-page-live-hero.md) decision 2 (the live sun), [ADR-009](009-hero-shows-the-surroundings.md) (the neighbours)
 - **Related:** khe-house3d [ADR-003](https://github.com/khelias/khe-house3d/blob/main/docs/decisions/003-a-theme-drawn-from-baked-light.md) (the engine's `baked` theme), [ADR-021](021-the-card-is-a-committed-bundle.md)
@@ -18,10 +18,10 @@ against Foto's 5, on the tablet in under 1 s against 4 to 6, and turned at 60 fr
    made from the card's own model: winter (November to March), spring (to May), summer (to August) and autumn each
    have their own. It shows Foto when the season has no set, the set is of another model or does not load, or Talv
    is switched off in winter; switched on in another season it shows winter's set. The season is that of the day shown:
-   today's, or the one the day slider stands on. A scene (the demo's stories) moves the sun, not the season.
+   today's, the one the day slider stands on, or on the house page the one picked in Õu. A scene (the demo's stories) moves the sun, not the season.
 2. **What the house does not have is a switch away.** Ümbrus (the neighbours) and Tulevik start off; switching either on takes
    the season's set that holds just those switched on, a set of its own, since snow, shadows and lamplight fall
-   differently on the house then, and Foto where there is no such set, until it is off again or the season ends. In a set the
+   differently on the house then, and Foto where there is no such set, until it is off again or the season ends (on the house page also until it loads again, ADR-023). In a set the
    neighbours are plain blocks. The street and the cameras' view fans are in no set. So from April to October the
    neighbours are off to start with too, where Foto had shown them. The fans have no switch of their own there and show whenever Foto does.
 3. **The look picker goes**, and a look stored by a browser is ignored. Lihtne and Päris stay in the engine.
