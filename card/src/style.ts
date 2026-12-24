@@ -114,7 +114,8 @@ button:focus-visible, .credit summary:focus-visible { outline: 2px solid var(--a
 :host([hero]) .campanel { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: 600px; }
 :host([hero]) .campanel .pic { --pic-max: calc(var(--house3d-height, 480px) - 150px); min-height: min(236px, var(--pic-max)); max-height: var(--pic-max); }
 :host([bare]) .wrap { border: 0; border-radius: 0; background: none; box-shadow: none; }
-:host([bare]) .campanel { left: 12px; right: calc(12px + var(--house3d-right, 0px)); bottom: calc(12px + var(--house3d-bottom, 0px)); width: auto; max-width: 520px; }
+:host([bare]) .campanel { left: calc(12px + var(--house3d-left, 0px)); right: calc(12px + var(--house3d-right, 0px)); bottom: calc(12px + var(--house3d-bottom, 0px)); width: auto; max-width: 520px; }
+:host([bare]) .campanel .pic { max-height: calc(100dvh - var(--house3d-bottom, 0px) - 98px); }
 @media (prefers-reduced-transparency: reduce) {
   .bar, .sheet, .campanel, .credit span { background: rgba(26, 30, 42, 0.97); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 /* the engine's overlay: v1's colours, and the dark ground under a house still loading its look */

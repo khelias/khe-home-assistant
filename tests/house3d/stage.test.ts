@@ -70,6 +70,24 @@ describe('a stage on the engine', () => {
 });
 
 describe('a bare card', () => {
+  test('left alone, a camera left open closes, and nothing else does', () => {
+    for (const [sheet, after] of [['camera', null], ['feature', 'feature']] as const) {
+      const el = bare({ _sheet: sheet, _cam: 'camera.gate', shadowRoot: { querySelector: () => null } });
+      el.rest();
+      expect(el._sheet).toBe(after);
+    }
+  });
+
+  test('a device whose value the page says has no marker, until another place asks for them all', () => {
+    const sets: string[][] = [], e = engine(), devices = [{ entity: 'sensor.out', icon: 'sensor' }, { entity: 'camera.gate', icon: 'camera' }];
+    const el = bare({ _bare: true, _stage: null, _pushed: true, _devices: devices, _states: new Map(), _rooms: new Set(), _lang: 'et', _config: { model: { rooms: [] }, bare: true }, _pushCar() {}, _glowTick() {}, _stateText: () => '', style: { setProperty() {} },
+      _view: { ...e.view, failed: false, setMarkers: (m: { id: string }[]) => sets.push(m.map((x) => x.id)), setRoomChips() {} } });
+    el.stage = stage({ markers: true, unmarked: 'sensor.out' });
+    el.stage = stage({ markers: true, unmarked: 'sensor.out', turn: 1 });
+    el.stage = stage({ markers: true, turn: 2 });
+    expect(sets).toEqual([['camera.gate'], ['sensor.out', 'camera.gate']]);
+  });
+
   const card = (fields: Record<string, unknown> = {}) => {
     const told: [string, unknown][] = [], e = engine();
     const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, layers: () => [], sun: () => ({ alt: -10 }) }, _config: { model, bare: true }, _style: 'baked', _told: '', _mod: { realLight: (alt: number) => ({ night: alt < 0 ? 1 : 0 }) },

@@ -28,7 +28,8 @@ first: contents added to a finished page later had turned out ugly before.
    subviews, the camera pages and Süsteem stay in the Overview, linked; the 3D view stays there without a link, since
    Õu has its switches (amended 2026-12-24).
 4. **The front page shows values, not buttons.** It speaks when something needs doing: a fault, an armed alarm, a door left
-   open, the bin's evening.
+   open, the bin's evening. The house on it marks the devices seen from outside, the cameras and the pergola, as the old
+   front page did; a switch in the settings takes them off, for that browser (amended 2026-12-24, the operator's call).
 5. **The page card owns the whole view.** ADR-002 turned that down, since a view of one card loses HA's sections and
    `visibility`. Here one canvas has to live on across the places, and what shows only at times is the page's own rule.
    The card is still zero-import modules under `cards/parts/`, one per place, and reuses the A3 cards' data code: only the
