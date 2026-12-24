@@ -830,7 +830,7 @@ test('split: what a row shows in each unit', () => {
 test('split card: it follows the period, links its rows and says when there is nothing', async () => {
   const conf = { ...SPLIT, fresh: 'binary_sensor.fresh' };
   const c = await cardOf(SplitCard, conf, on('month', at(2026, 10, 1), 'eur'));
-  assert.match(html(c), /Kes võttis · oktoober 2026/);
+  assert.match(html(c), /Kuhu kulus · oktoober 2026/);
   assert.match(html(c), /aria-label="Boiler, [\d,]+ €, \d+ %"/);
   assert.match(html(c), /Ülejäänud maja/);
   press(c, 'r0');
