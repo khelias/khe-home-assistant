@@ -61,7 +61,7 @@ Android tablets were not measured.
 ## Consequences
 
 - Undo: revert the commit that brought this ADR (card, tests, demo, docs)
-  and the README picture's after it, bump the Lovelace resource's `?v=` and run khe-sites' `deploy.yml`.
+  and the README picture's after it, and bump the Lovelace resource's `?v=`; `demo.yml` publishes the demo.
 - The loading picture in Foto waits for its textures and models (the
   engine's `onLook()`), so it shows the look the household chose; on every
   load the first live frame, drawn before they arrive again, is plainer than

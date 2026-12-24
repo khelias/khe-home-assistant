@@ -12,7 +12,7 @@ made-up demo house (`scripts/dashboard_demo.py`; the test house until
 `dashboard_config.py`, the demo catalogue's names and state words, the test
 house's room, device and future-item names, some 140 in `demo/` and some 45
 in `house3d/house3d-card.js`, with every number and date formatted for
-`et-EE`. khe-sites wraps the demo with the khe.ee site header, whose et/en
+`et-EE`. The khe.ee page around the demo has the site header, whose et/en
 switcher defaults to English, so most visitors saw an English header over an
 Estonian dashboard.
 
@@ -56,7 +56,7 @@ household reads Estonian.
   dashboard's generator: every inline string becomes a lookup, and the
   house's own dashboard becomes harder to read and to change for a reader
   it never has.
-- **Translating in khe-sites.** khe-sites publishes the demo; it does not
+- **Translating in khe-sites.** khe-sites has the page around the demo; it does not
   know the dashboard's strings, and a translation there breaks silently
   when the generator changes. The repo that makes the strings owns their
   English.

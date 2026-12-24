@@ -64,7 +64,7 @@ class Demo(unittest.TestCase):
             self.assertNotIn("room_names", model)
 
     def test_demo_needs_no_node_and_no_packages(self):
-        # khe-sites builds the demo in a bare checkout with python3 alone
+        # demo.yml builds the demo in a bare checkout with python3 alone
         with tempfile.TemporaryDirectory() as tmp:
             self.build(tmp, env={**os.environ, "PATH": "/nonexistent", "HOUSE3D_NODE": "/nonexistent"})
 
