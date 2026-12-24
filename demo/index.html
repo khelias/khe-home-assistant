@@ -41,9 +41,7 @@
   --state-media-color: #4caf50;
   --ha-font: Roboto, Noto, system-ui, -apple-system, "Segoe UI", sans-serif;
   --bar-h: 56px;
-  /* the height of a host page's own bar above the app bar: khe.ee sets it for its site header */
-  --host-h: 0px;
-  --top: calc(var(--host-h) + var(--bar-h) + 1px + env(safe-area-inset-top, 0px));
+  --top: calc(var(--bar-h) + 1px + env(safe-area-inset-top, 0px));
 }
 /* ?light: Home Assistant's default light theme */
 :root.light {
@@ -65,7 +63,7 @@ a { color: var(--primary-color); }
 :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 
 /* the top app bar: menu, dashboard title, icon-only view tabs */
-.toolbar { position: fixed; top: var(--host-h); left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 4px;
+.toolbar { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 4px;
   height: var(--bar-h); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--app-header-background-color); border-bottom: 1px solid var(--divider-color); }
 .icon-button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
@@ -93,9 +91,9 @@ a { color: var(--primary-color); }
 /* the house page covers the app bar, as in HA, and starts under the host page's bar and a playing scenario's:
    the transform makes the view what its fixed page is measured from, the container what its button is */
 .on-page .toolbar { display: none; }
-.on-page .view.view-panel { top: calc(var(--host-h) + var(--scene-h, 0px)); transform: translate(0); container-type: size; }
+.on-page .view.view-panel { top: var(--scene-h, 0px); transform: translate(0); container-type: size; }
 .on-page.in-scene .view.view-panel { --safe-area-inset-top: 0px; }
-.on-page .scene { top: var(--host-h); padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+.on-page .scene { top: 0; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 /* the scenarios over the front page, clear of what it says: under its buttons, on a wide screen between its two columns */
 .scene-open { display: flex; position: absolute; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 72px); right: 16px; align-items: center; gap: 6px;
   height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: rgba(22, 26, 32, .78); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }

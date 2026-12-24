@@ -160,23 +160,11 @@ test('a story draws its own walk alone, and starts from a quiet house', async ({
   expect(await trail()).toEqual(walked);
 });
 
-test("the page starts under khe.ee's header", async ({ page }) => {
-  await stub(page);
-  for (const size of SIZES) {
-    await page.setViewportSize(size);
-    await page.goto('/index.html');
-    await expect(places(page)).toHaveCount(5);
-    await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
-    await expect.poll(() => page.locator('khe-house-page').evaluate((el) => { const r = el.shadowRoot!.querySelector('.house')!.getBoundingClientRect(); return [r.top, r.bottom]; })).toEqual([57, size.height]);
-  }
-});
-
 test('a story moves between the places, waits where the visitor went, and ends', async ({ page }) => {
   await stub(page);
   await page.clock.install({ time: new Date('2026-12-23T10:00:00Z') });
   await page.setViewportSize(SIZES[0]);
   await page.goto('/index.html');
-  await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
   await expect(places(page)).toHaveCount(5);
   const scenes = () => page.locator('khe-house-page').evaluate((el: any) => el.shadowRoot.querySelector('house3d-card').scenes);
   const tell = async () => { await page.locator('.scene-open').click(); await page.locator('[data-scenario="0"]').click(); await page.clock.runFor(100); };
@@ -212,10 +200,9 @@ test('a story started before the page was ever shown still has its own sky', asy
 
 test('the scenarios stand where the page has room, by the size of the page', async ({ page }) => {
   await stub(page);
-  // wide by the page's own rule, and narrow by the window's with khe.ee's header over it
-  await page.setViewportSize({ width: 800, height: 900 });
+  // wide by the page's own rule, and narrow by the window's
+  await page.setViewportSize({ width: 800, height: 843 });
   await page.goto('/index.html');
-  await page.evaluate(() => document.documentElement.style.setProperty('--host-h', '57px'));
   await expect.poll(() => page.locator('khe-house-page').evaluate((el) => el.shadowRoot!.querySelector('.page')!.classList.contains('wide'))).toBe(true);
   await expect.poll(() => page.locator('.scene-open').evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); })).toBe(400);
 });
