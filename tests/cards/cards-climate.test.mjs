@@ -327,7 +327,7 @@ test('payback: the heat for a kWh, net of the hour that went backwards', () => {
   near(sumOf(res.slots, 'back'), hours - 2);
   near(sumOf(res.slots, 'used'), hours * 0.05);
   near(sumOf(res.slots, 'eur'), 0.05 * ((hours - 62) * 0.1 + 62 * 0.3));
-  assert.deepEqual(view.head, ['19,9', 'kWh tagasi 1 kWh elektriga']);
+  assert.deepEqual(view.head, ['19,9', 'kWh soojust 1 kWh elektrist']);
   assert.deepEqual(view.stats.map(s => [s.k, s.v]), [['Tagasi', '743 kWh'], ['Elekter', '37,3 kWh'], ['€', '4,35 €']]);
   assert.match(pay('day', at(2026, 10, 7)).view.head[0], /^18,3$/);
 });
