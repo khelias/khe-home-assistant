@@ -395,6 +395,7 @@ def trial(house, people, model, baked=None, old=True):
             "views": camera_views(h),
             "stills": camera_stills(h),
             "weather": E.WEATHER,
+            "snow": E.SNOW,
             "tufts": False,
             **(baked or {}),
         },

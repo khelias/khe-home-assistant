@@ -1,0 +1,56 @@
+# The rain and the snow at the house, from Open-Meteo's current values.
+#
+# met.no is a grid forecast and it missed a real shower over the house on
+# 2026-09-20: partlycloudy and 0.0 mm for the next six hours while it was
+# raining on the terrace. Open-Meteo's 15 minute nowcast is radar assimilated
+# over Europe, so that is what the pergola's roof rule triggers on; the met.no
+# condition stays there as a second trigger for weather that arrives more
+# slowly. The coordinates come from zone.home, so they never land in this
+# public repo.
+rest:
+  - resource_template: >-
+      https://api.open-meteo.com/v1/forecast?latitude={{ state_attr('zone.home','latitude') | round(4) }}&longitude={{ state_attr('zone.home','longitude') | round(4) }}&current=precipitation,snow_depth&minutely_15=precipitation&forecast_minutely_15=8&timezone=auto
+    scan_interval: 300
+    sensor:
+      - name: "Sademed praegu"
+        unique_id: open_meteo_precipitation_now
+        value_template: "{{ value_json.current.precipitation }}"
+        unit_of_measurement: mm
+        device_class: precipitation
+        state_class: measurement
+      - name: "Sademed kahe tunniga"
+        unique_id: open_meteo_precipitation_2h
+        value_template: "{{ value_json.minutely_15.precipitation | sum | round(1) }}"
+        unit_of_measurement: mm
+        device_class: precipitation
+        state_class: measurement
+      # metres in the answer; without a value the sensor is unavailable rather
+      # than saying the snow is gone
+      - name: "Lume paksus"
+        unique_id: open_meteo_snow_depth
+        availability: "{{ value_json is defined and is_number(value_json.current.get('snow_depth')) }}"
+        value_template: "{{ (value_json.current.snow_depth | float * 100) | round }}"
+        unit_of_measurement: cm
+        device_class: distance
+        state_class: measurement
+        icon: mdi:snowflake
+
+# Whether snow lies, for the 3D house's season (ADR-022): from 2 cm, and until
+# under 1 cm, so a depth going back and forth does not swap the house each
+# time. It keeps its word while the depth is unknown.
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.lume_paksus
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: "{{ has_value('sensor.lume_paksus') }}"
+    binary_sensor:
+      - name: "Lumi maas"
+        unique_id: snow_on_the_ground
+        icon: mdi:snowflake
+        state: >
+          {% set depth = states('sensor.lume_paksus') | float %}
+          {{ depth >= 2 or (depth >= 1 and is_state('binary_sensor.lumi_maas', 'on')) }}

@@ -114,9 +114,10 @@ store). Device ids, local keys (`.storage`) and LAN addresses (khe-meta
   leaves unavailable orphans. Delete orphans from the entity registry and
   rename the new entities back.
 - **Rain rule uses Open-Meteo, not met.no:** met.no missed a 6 h local shower
-  on 2026-09-20 between grid points. `config/packages/pergola.yaml` reads
+  on 2026-09-20 between grid points. `config/packages/open_meteo.yaml` reads
   Open-Meteo's 15-minute nowcast through `resource_template` using `zone.home`
-  coordinates so coordinates stay out of git.
+  coordinates so coordinates stay out of git. The same request brings the snow
+  depth, a weather model's and not a measurement of the yard.
 
 ### Price control (`config/packages/heating_price.yaml`)
 
@@ -425,6 +426,10 @@ each one whose model has changed since; for a look without a set the cards show 
 shows Foto too and says why in the browser's console. A file with no progress in the whole set for 10 s
 is asked for once more before that. In Foto the card asks for the set's `geo.json` once an hour and goes
 back when it answers; a set that then fails for another reason than silence is left until a reload.
+
+Today's season follows the snow: `binary_sensor.lumi_maas` (`config/packages/open_meteo.yaml`) turns on at 2 cm and off
+under 1 cm. On, the house stands in winter in any month; off, November to March show autumn. When the sky and the sensor
+disagree, `sensor.lume_paksus` has the depth it went by.
 
 After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 16, and puts the family's car in), for each season and what it holds:
 

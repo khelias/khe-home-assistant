@@ -15,31 +15,6 @@ shell_command:
     cmp -s "$f" "$t" || { cp -f "$f" "$t" && changed=1; }; done;
     echo $changed'
 
-# met.no is a grid forecast and it missed a real shower over the house on
-# 2026-09-20: partlycloudy and 0.0 mm for the next six hours while it was
-# raining on the terrace. Open-Meteo's 15 minute nowcast is radar assimilated
-# over Europe, so that is what the roof rule triggers on; the met.no condition
-# stays as a second trigger for weather that arrives more slowly. The
-# coordinates come from zone.home, so they never land in this public repo.
-# Not pergola specific: move these out if anything else starts using them.
-rest:
-  - resource_template: >-
-      https://api.open-meteo.com/v1/forecast?latitude={{ state_attr('zone.home','latitude') | round(4) }}&longitude={{ state_attr('zone.home','longitude') | round(4) }}&current=precipitation&minutely_15=precipitation&forecast_minutely_15=8&timezone=auto
-    scan_interval: 300
-    sensor:
-      - name: "Sademed praegu"
-        unique_id: open_meteo_precipitation_now
-        value_template: "{{ value_json.current.precipitation }}"
-        unit_of_measurement: mm
-        device_class: precipitation
-        state_class: measurement
-      - name: "Sademed kahe tunniga"
-        unique_id: open_meteo_precipitation_2h
-        value_template: "{{ value_json.minutely_15.precipitation | sum | round(1) }}"
-        unit_of_measurement: mm
-        device_class: precipitation
-        state_class: measurement
-
 # Two switches, not one: the roof rule is weather protection and the light
 # rule is comfort. Turning the lights off for an evening should not also leave
 # the roof open in the rain.
