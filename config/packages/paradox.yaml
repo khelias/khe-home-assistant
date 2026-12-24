@@ -1,7 +1,5 @@
-# Paradox SP6000 through PAI. Zone 1 is the house smoke detectors, wired into
-# the panel. With the monitoring contract ended they sound locally and reach
-# nobody, so this automation is the only thing that carries a fire out of the
-# building.
+# The alarm panel through PAI: a notification for a fire, an alarm, a panic
+# button, tampering and the panel's power.
 #
 # Standing rule from the HA plan: automations notify, they do not write. This
 # one deliberately does not disarm, unlock or call anything.
@@ -128,8 +126,7 @@ automation:
   # publishes each as its own partition flag. A silent panic deliberately does
   # not sound the siren and may not move the partition to `triggered`, so the
   # state-based automation above would miss exactly the case where somebody
-  # pressed the button on purpose and cannot shout. Before the monitoring
-  # contract ended a silent panic went to the centre; now it goes here.
+  # pressed the button on purpose and cannot shout.
   # Same notification tag as the alarm, so a panic that also trips the siren
   # collapses into one notification instead of two.
   - alias: "Valve: paanikanupp"
