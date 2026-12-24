@@ -12,7 +12,7 @@ English (ADR-003, ADR-012): they walk the Estonian output and look every visible
 word up in dashboard_demo_en, and one it lacks fails the build as an uncatalogued id does; the
 house's own cards get `language: en` and draw their own words.
 
-Stdlib only and no I/O: khe-sites runs the demo build in CI without a venv or khe-meta. The real
+Stdlib only and no I/O: demo.yml runs the demo build without a venv or khe-meta. The real
 ids that name the house's own devices are spelled once, in dashboard.entities, and taken from
 there, so the privacy scan (check.sh) passes over this file.
 """

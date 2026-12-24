@@ -157,11 +157,11 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
   dashboard, states,
   series and recorder profiles, in Estonian and as `*.en.json` in English,
   which the demo shows with `?lang=en` ([ADR-003](docs/decisions/003-demo-in-english.md),
-  [ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)). khe-sites
-  runs it and publishes the result at <https://khe.ee/ha/> on its next
-  deploy: a push to khe-sites, its weekly schedule, or
-  `gh workflow run deploy.yml -R khelias/khe-sites`, which the agent runs
-  itself after a demo change lands on `main`.
+  [ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)). `demo.yml`
+  publishes it on a push to `main` that changes it, at `khe.ee/ha/demo/`, which
+  khe-sites' <https://khe.ee/ha/> shows in a window. That page has the header,
+  the language buttons and the consent banner, so the demo opened alone under
+  `/ha/demo/` goes there, and a link that leaves the demo has `target="_top"`.
 - The engine is [khe-house3d](https://github.com/khelias/khe-house3d), taken
   as the npm package `@khelias/house3d`, pinned exactly with the `three` it is
   tested with ([estate

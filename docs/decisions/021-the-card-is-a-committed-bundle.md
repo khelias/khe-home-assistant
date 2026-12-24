@@ -9,8 +9,9 @@ The 3D engine is the npm package `@khelias/house3d` (estate ADR-053), which
 says the HA card is one static bundle. Before, this repo held a copied tree
 of the engine that the browser read file by file, and the card was a plain
 JavaScript file beside it. Two self-hosted runners serve it: the deploy
-copies `house3d/` into Home Assistant, and khe-sites builds the public demo
-with Python alone, on Node 24, without installing anything here.
+copies `house3d/` into Home Assistant, and khe-sites built the public demo
+with Python alone, on Node 24, without installing anything here (since 2026-12-24
+`demo.yml` builds it on a GitHub-hosted runner, still with Python alone).
 
 ## Decision
 

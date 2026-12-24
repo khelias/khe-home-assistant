@@ -7,6 +7,10 @@
      and upgrade-insecure-requests, which would break a local http.server: so a local run
      enforces what khe.ee does. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self' blob:; connect-src 'self' https://cloudflareinsights.com">
+<!-- khe.ee shows this page in a window on /ha/, which has the site's header, language buttons and
+     consent banner, so a visit straight here goes there, with its language, theme and view. -->
+<script>if (window.top === window && location.pathname.startsWith('/ha/demo/')) location.replace('/ha/' + location.search + location.hash);</script>
+<meta name="robots" content="noindex">
 <title>Koduautomaatika demo | KHE</title>
 <meta name="description" content="Väljamõeldud maja Home Assistanti töölaua koopias: 3D-vaade ja simuleeritud seadmed.">
 <meta name="theme-color" content="#1c1c1c">
@@ -392,7 +396,7 @@ dialog.confirm::backdrop { background: rgba(0, 0, 0, .5); }
     <button type="button" data-act="scenarios" aria-haspopup="dialog"><span class="sc-icon"></span><span data-t="scenarios">Stsenaariumid</span></button></nav>
   <div class="d-about">
     <p data-t="about">Olekud lähtestuvad, kui lehe uuesti laadid; päris majas tulevad need Home Assistantist.</p>
-    <p><a href="https://github.com/khelias/khe-home-assistant" data-t="source">Lähtekood GitHubis</a></p>
+    <p><a href="https://github.com/khelias/khe-home-assistant" target="_top" data-t="source">Lähtekood GitHubis</a></p>
   </div>
 </dialog>
 <dialog class="drawer end scenarios" aria-labelledby="sc-title">

@@ -363,6 +363,19 @@ test('a baked set Home Assistant does not give leaves the hero in Foto', async (
   await expect(hero.locator('canvas')).toHaveCount(1);
 });
 
+test('under /ha/demo/ the demo alone goes to the page around it, and stays put in its window', async ({ page }) => {
+  // khe.ee's addresses, served from the build at the root
+  await page.route('**/ha/demo/**', async (r) => r.fulfill({ response: await r.fetch({ url: r.request().url().replace('/ha/demo/', '/') }) }));
+  await page.route(/\/ha\/\?/, (r) => r.fulfill({ contentType: 'text/html', body: '<iframe src="/ha/demo/?lang=en#kliima"></iframe>' }));
+  await stub(page);
+  await page.goto('/ha/demo/?lang=en&light#kliima');
+  await expect(page).toHaveURL(/\/ha\/\?lang=en&light#kliima$/);
+  const demo = page.frameLocator('iframe');
+  await expect(demo.locator('.scene-open')).toHaveText('Scenarios');
+  await expect(demo.locator('.d-about a')).toHaveAttribute('target', '_top');
+  await expect(demo.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+});
+
 test('the English demo speaks English', async ({ page }) => {
   await page.goto('/index.html?lang=en#maja-3d');
   const c = card(page);

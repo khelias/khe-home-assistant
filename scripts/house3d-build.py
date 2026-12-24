@@ -7,7 +7,7 @@ Usage:  house3d-build.py --demo OUTDIR                  build the HA dashboard d
         house3d-build.py --scan [--count] [ALLOW]... MODEL PATH...
                                                         house3d scan, exit 1 on any hit
 
-The demo build reads only committed files, so it needs python3 alone (khe-sites runs it in a bare
+The demo build reads only committed files, so it needs python3 alone (demo.yml runs it in a bare
 checkout): the card and the engine as `npm run build` wrote them into house3d/ (their version is
 house3d/build.json's), demo/model.json, the made-up demo house's card model written by the same
 build, never a model argument or HOUSE3D_MODEL, and writes every .html, .js, .css and .svg of
@@ -20,7 +20,7 @@ languages), and the same in English with the demo house's model as dashboard.en.
 states.en.json, series.en.json, scenarios.en.json and model.en.json. In the demo's files
 __HOUSE3D_VERSION__ becomes the card's version, __KHE_CARDS_VERSION__ the dashboard cards'
 version and __DEMO_VERSION__ a hash of the demo's files, the generated JSON files and those two
-versions. khe-sites publishes it at khe.ee/ha/demo/, in a window on khe.ee/ha/. The demo house is
+versions. demo.yml publishes it at khe.ee/ha/demo/, in a window on khe-sites' khe.ee/ha/. The demo house is
 public; the dashboard comes from the generator, which names the real house's devices, so
 check.sh scans the demo build with the real model whenever one is at hand.
 """
