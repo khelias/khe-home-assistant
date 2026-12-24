@@ -93,6 +93,12 @@ export class House3dCard extends Base implements CameraHost {
   declare _seasonTimer: ReturnType<typeof setInterval> | null;
   /** The season of the day shown. */
   declare _season: SeasonName;
+  /** The season a page picked with its moment. */
+  declare _picked: SeasonName | null;
+  /** Whether the time set is an hour of the day it was set on. */
+  declare _ofToday: boolean;
+  /** Whether snow lies, as config.snow last said; null until it has. */
+  declare _snow: boolean | null;
   declare _window: string;
   declare _glowTimer: ReturnType<typeof setInterval> | null;
   declare _ro: ResizeObserver | null;
@@ -128,6 +134,9 @@ export class House3dCard extends Base implements CameraHost {
     this._told = '';
     this._known = null;
     this._time = null; // null: live
+    this._picked = null;
+    this._ofToday = false;
+    this._snow = null;
   }
 
   setConfig(config: CardConfig): void {
@@ -164,6 +173,8 @@ export class House3dCard extends Base implements CameraHost {
   set hass(hass: Hass) {
     this._hass = hass;
     if (this._overlay) this._overlay.hass = hass;
+    const snow = this._readSnow(hass);
+    if (snow !== this._snow) { this._snow = snow; this._checkSeason(); }
     if (!this._view) return;
     if (!this._sunSet) this._applySun(hass);
     this._applySky();
@@ -183,16 +194,19 @@ export class House3dCard extends Base implements CameraHost {
   get scene(): { layers: { id: string; on: boolean }[]; season: SeasonName; today: SeasonName; at: Date | null } | null {
     const asked = resolveLayers(this._readLayers(), this._window) as Record<string, boolean | undefined>;
     const layers = this._view && !this._view.failed ? this._layers() : this._known?.map(({ id, on }) => ({ id, on: asked[id] ?? on }));
-    return layers ? { layers, season: seasonName(this._day(new Date())), today: seasonName(new Date()), at: this._time } : null;
+    return layers ? { layers, season: this._seasonShown(new Date()), today: seasonName(new Date(), this._snow), at: this._time } : null;
   }
   /** A layer switched by the page, also while another look loads. */
   showLayer(id: string, on: boolean): void {
     this._switchLayer(id, on);
   }
-  /** The moment the house stands in, null for now, or a story's own while one is told; `held` while a finger is on the page's slider. */
-  showMoment(at: Date | null, held = false): void {
+  /**
+   * The moment the house stands in, null for now, or a story's own while one is told; `held` while a finger is on the
+   * page's slider, `season` the one picked with it, else the moment's own.
+   */
+  showMoment(at: Date | null, held = false, season: SeasonName | null = null): void {
     this._sliding = held;
-    this._setTime(at ?? this._sceneTime ?? null);
+    this._setTime(at ?? this._sceneTime ?? null, at && season);
   }
   /** What a tapped item of Tulevik is, at the sun's time. */
   item(id: string): ReturnType<typeof featureText> | null {
@@ -419,8 +433,8 @@ export class House3dCard extends Base implements CameraHost {
     this._veil = { first: false, lookSettled: false, cap: 0 };
     this._glowing = false;
     const now = new Date();
-    this._season = seasonName(this._day(now));
-    this._window = seasonWindow(now);
+    this._season = this._seasonShown(now);
+    this._window = seasonWindow(now, this._snow);
     const sets = bakedSets(this._config), look = this._look();
     // the baked house has no neighbours unless they are switched on, so Tulevik brings none along
     const alone = this._has(this._season);
@@ -587,6 +601,16 @@ export class House3dCard extends Base implements CameraHost {
   _day(now: Date): Date {
     return this._time && this._time !== this._sceneTime ? this._time : now;
   }
+  /** That season: the one picked, else today's by the snow on the ground, and another day's by its month. */
+  _seasonShown(now: Date): SeasonName {
+    const day = this._day(now);
+    return this._picked || seasonName(day, day === now || this._ofToday ? this._snow : null);
+  }
+  // a sensor that is away for a while leaves the season as it was
+  _readSnow(hass: Hass): boolean | null {
+    const said = this._config?.snow && hass.states[this._config.snow]?.state;
+    return said === 'on' || said === 'off' ? said === 'on' : this._snow;
+  }
 
   /**
    * A page's scene (the demo's scenarios) shows a fixed instant for a while, before the engine mounts too.
@@ -651,8 +675,11 @@ export class House3dCard extends Base implements CameraHost {
     return sliderDate(q, d);
   }
 
-  _setTime(t: Date | null): void {
+  _setTime(t: Date | null, season: SeasonName | null = null): void {
     this._time = t;
+    this._picked = season;
+    // said when it is set, or an hour left standing would change its season at midnight; the slider's 24:00 is today's too
+    this._ofToday = !!t && [0, 1].some((ms) => new Date(+t - ms).toDateString() === new Date().toDateString());
     if (!t) this._sliding = false;
     this._view?.setTime(t);
     this._applySky();
@@ -918,7 +945,7 @@ export class House3dCard extends Base implements CameraHost {
   }
 
   _switchLayer(id: string, on: boolean): void {
-    this._writeLayers(storeLayer(this._readLayers(), id, on, seasonWindow(new Date())));
+    this._writeLayers(storeLayer(this._readLayers(), id, on, seasonWindow(new Date(), this._snow)));
     if (!this._view || this._look() !== this._shown) return this._remount();
     this._view.setLayer(id as never, on);
     this._renderLayers();
@@ -944,13 +971,13 @@ export class House3dCard extends Base implements CameraHost {
     if (this._look() !== this._shown) this._remount();
   }
 
-  // once a minute while mounted (a tablet mounted on 31 October) and on every time set: the
+  // once a minute while mounted (a tablet mounted on 31 October), when snow comes or goes and on every time set: the
   // season of the day shown, the sliders' or today's, takes its own set or switches its layer to that season's
   // default, unless a switch flipped in today's window holds it; today's window ending drops
   // that switch even while a kept slider day stays in its season
   _checkSeason(now: Date = new Date()): void {
     if (!this._view) return;
-    const on = seasonName(this._day(now)), win = seasonWindow(now);
+    const on = this._seasonShown(now), win = seasonWindow(now, this._snow);
     if (on === this._season && win === this._window) return;
     const before = [this._season, this._window] as const;
     this._season = on;

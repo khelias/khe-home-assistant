@@ -74,6 +74,8 @@ export interface CardConfig {
   lights?: string;
   tufts?: unknown;
   weather?: string;
+  /** A binary sensor that is on while snow lies: today is winter then, and not without it (ADR-022). Without one the month says. */
+  snow?: string;
   overlay?: { type?: unknown };
   views?: Record<string, string>;
   stills?: Record<string, string>;

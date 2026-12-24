@@ -541,6 +541,7 @@ def house3d_view(h, model, baked=None):
                 "views": camera_views(h),
                 "stills": camera_stills(h),
                 "weather": E.WEATHER,
+                "snow": E.SNOW,
                 # grass tufts stay off on the full 3D view to reduce GPU load
                 "tufts": False,
                 **(baked or {}),

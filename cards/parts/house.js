@@ -459,7 +459,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
     }
     _moment(when, held = false) {
       this._ui.when = when && (when.q != null || when.season) ? when : null;
-      this._house?.showMoment(momentOf(this._ui.when, Date.now()), held);
+      this._house?.showMoment(momentOf(this._ui.when, Date.now()), held, this._ui.when?.season);
       this._later();
     }
     // a control's section at the top of the contents, unless all of it can be seen already

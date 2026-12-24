@@ -8,7 +8,7 @@
 // read the v1 engine's canvas CSS; the engine's touch-action is khe-house3d's to test.
 import { isLit, seasonOn, seasonWindow as engineWindow, sunAt } from '@khelias/house3d/runtime';
 import { LOOKS, SEASONS, seasonName, seasonWindow, type Look, type SeasonName } from '../../card/src/season.js';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { NotGiven, askBaked, bakedFiles, bakedSets, bakedSource, mediaDirs, mediaId, sameSets, setStore, type Store } from '../../card/src/baked.js';
 import { House3dCard } from '../../card/src/card.js';
 import { carHome, carMove, startCar } from '../../card/src/car.js';
@@ -392,6 +392,72 @@ describe('layers, style and season', () => {
     el._writeLayers(storeLayer({}, 'winter', false, seasonWindow(new Date(2026, 10, 1, 0, 1))));
     el._checkSeason(new Date(2026, 10, 1, 0, 2));
     expect(calls).toEqual([]);
+  });
+
+  test('snow on the ground makes it winter in any month, and November to March without it is autumn', () => {
+    const on = (m: number, snow: boolean | null) => { const at = new Date(2026, m - 1, 10, 12); return [seasonName(at, snow), seasonWindow(at, snow)]; };
+    expect([on(12, true), on(12, false), on(12, null)]).toEqual([['winter', '2026-11'], ['autumn', 'bare-2026'], ['winter', '2026-11']]);
+    expect([on(3, false), on(4, true), on(4, false), on(10, true), on(7, false)]).toEqual([['autumn', 'bare-2025'], ['winter', '2025-11'], ['spring', 'spring-2026'], ['winter', '2026-11'], ['summer', 'summer-2026']]);
+  });
+
+  describe('the snow sensor', () => {
+    const dec = new Date(2026, 11, 24, 13);
+    const card = (over: Record<string, unknown> = {}) => {
+      const remounts: unknown[] = [];
+      const el = bare({ _heroLayers: {}, _isHero: true, _bare: true, _lost: {}, _devices: [], _states: new Map(), _pushed: true, _sunSet: true, _time: null, _sceneTime: undefined, _shown: 'winter', _season: 'winter', _window: seasonWindow(dec),
+        _config: { model, snow: 'binary_sensor.snow', baked: { ...SET, seasons: { autumn: SUMMER } } }, _view: { setLayer() {}, setTime() {}, setSky() {}, layers: () => [] }, _layers: () => [], _syncTime() {}, _tellLook() {}, ...over });
+      el._remount = () => { el._shown = el._look(); remounts.push(el._shown); };
+      const say = (state?: string) => { el.hass = { states: state ? { 'binary_sensor.snow': { state } } : {} }; };
+      return { el, remounts, say };
+    };
+    beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(dec); storage(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    test('it changes the house as the snow comes and goes, and one that is away changes nothing', () => {
+      const { el, remounts, say } = card();
+      say();
+      say('unknown');
+      expect(remounts).toEqual([]);
+      say('off');
+      say('unavailable');
+      say('off');
+      expect([remounts, el.scene.season, el.scene.today]).toEqual([['autumn'], 'autumn', 'autumn']);
+      say('on');
+      expect([remounts, el.scene.today]).toEqual([['autumn', 'winter'], 'winter']);
+    });
+
+    test('an hour of today keeps today\'s season, a picked season its own, on the very day too', () => {
+      const { el, remounts, say } = card();
+      say('off');
+      el.showMoment(new Date(2026, 11, 24, 22));
+      expect([remounts, el.scene.season]).toEqual([['autumn'], 'autumn']);
+      el.showMoment(new Date(2026, 11, 24, 22), false, 'winter');
+      expect([remounts, el.scene.season, el.scene.today]).toEqual([['autumn', 'winter'], 'winter', 'autumn']);
+      say('on');
+      say('off');
+      expect([remounts.length, el.scene.season]).toEqual([2, 'winter']);
+      el.showMoment(null);
+      expect([remounts.length, el.scene.season]).toEqual([3, 'autumn']);
+    });
+
+    test('a day on the slider goes by its month', () => {
+      const { el, say } = card();
+      say('off');
+      el._setTime(new Date(2026, 0, 15, 12));
+      expect(el.scene.season).toBe('winter');
+    });
+
+    test('an hour of today, 24:00 too, keeps its season over midnight', () => {
+      for (const at of [new Date(2026, 11, 24, 22), new Date(2026, 11, 25, 0)]) {
+        const { el, remounts, say } = card();
+        vi.setSystemTime(dec);
+        say('off');
+        el._setTime(at);
+        vi.setSystemTime(new Date(2026, 11, 25, 0, 1));
+        el._checkSeason();
+        expect([remounts, el.scene.season]).toEqual([['autumn'], 'autumn']);
+      }
+    });
   });
 
   test('the time sliders\' day sets the winter layer, Praegu brings today\'s back, a switch holds', () => {
