@@ -931,7 +931,7 @@ DEMO_VIEWS = {
 
 def demo_config(model, baked=None, old=False):
     """The house's dashboard for the demo house, every id and private label replaced: the house
-    page and what it links to (ADR-023). `baked` is the made-up house's set, as the 3D cards take
+    page, what it links to and the 3D view (ADR-023). `baked` is the made-up house's set, as the 3D cards take
     it; `old` adds the pages the house page replaced, which the tests read while the house has them."""
     baked = {"baked": baked} if baked else None
     config = _walk(dc.live(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model), baked, old=old))

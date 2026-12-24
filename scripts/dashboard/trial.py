@@ -23,8 +23,8 @@ from .security import (
     system_cells,
 )
 
-# the Overview's pages the house page replaces; the settings, the cameras' pages, Süsteem and the 3D
-# view stay, linked from it
+# the Overview's pages the house page replaces; the settings, the cameras' pages and Süsteem stay,
+# linked from it, and the 3D view, whose switches are in Õu
 OLD_PAGES = (
     "kodu",
     "energia",
@@ -42,7 +42,6 @@ SETTINGS = [
     ("Pergola", "vihmareegel, õhtune valgus", "pergola-seaded"),
     ("Teleri valgus", "heledus, ajad ja reeglid", E.TV_SETTINGS_PATH),
     ("Kaamerad", "liikumistuvastus, põhivood", "kaamerad-seaded"),
-    ("3D-mudel", "kellaaeg, aastaaeg, kihid, tulevik", E.HOUSE3D_PATH),
     ("Süsteem", "uuendused, võrk, telefon, börsi toorandmed", "susteem"),
     ("Vanad lehed", "Kodu, Energia, Soojuspump ja teised", "kodu"),
 ]

@@ -55,7 +55,6 @@ EN = {
     "Kõik mõõtjad": "All meters",
     "HA energiavaade": "HA's energy view",
     "NVR-i ketas": "NVR disk",
-    "3D-mudel": "3D model",
     "häire": "alarm",
     "sisenemise viivitus": "entry delay",
     "valvesse minek": "arming",
@@ -70,7 +69,6 @@ EN = {
     "vihmareegel, õhtune valgus": "rain rule, evening light",
     "heledus, ajad ja reeglid": "brightness, times and rules",
     "liikumistuvastus, põhivood": "motion detection, main streams",
-    "kellaaeg, aastaaeg, kihid, tulevik": "time, season, layers, plans",
     "uuendused, võrk, telefon, börsi toorandmed": "updates, network, phone, raw price data",
     # only with the old pages, which the tests read and the demo leaves out
     "Vanad lehed": "Old pages",

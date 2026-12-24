@@ -105,7 +105,7 @@ for (const size of SIZES) {
         expect(await sheet.evaluate((el) => [...el.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > el.getBoundingClientRect().right + 1 && !e.closest('svg')).map((e) => e.className))).toEqual([]);
         // the last of it can be scrolled to, clear of the places' buttons
         const clear = () => sheet.evaluate((el) => {
-          for (const s of [el, el.parentElement!]) s.scrollTop = s.scrollHeight;
+          for (const s of [el, el.closest('.scroll')!]) s.scrollTop = s.scrollHeight;
           const end = [...el.querySelectorAll('.sec')].at(-1)!.getBoundingClientRect().bottom, nav = (el.getRootNode() as ShadowRoot).querySelector('nav')!.getBoundingClientRect();
           return innerWidth < innerHeight ? nav.top - end : innerHeight - end;
         });
@@ -127,7 +127,7 @@ async function pressAll(page: Page): Promise<Record<string, any>> {
     await press(page, `go-${p}`);
     await page.waitForTimeout(300);
     await calls(page);
-    const keys = await page.locator('khe-house-page .sheet').evaluate((el) => [...el.querySelectorAll<HTMLButtonElement>('button[data-k]:not(:disabled)')].map((b) => b.dataset.k!));
+    const keys = await page.locator('khe-house-page .sheet').evaluate((el) => [...el.querySelectorAll<HTMLButtonElement>('.body button[data-k]:not(:disabled)')].map((b) => b.dataset.k!));
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) {
       // a choice can take others away: those of the next choice are pressed as they come
@@ -280,12 +280,14 @@ test('a finger pulls the sheet up from anywhere on it', async ({ page, browserNa
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   for (const at of ['.big b', '.plot']) {
-    await scroll.evaluate((el) => { el.scrollTop = 0; });
+    await page.evaluate(() => (window as any).page._lower(false));
+    await expect.poll(() => page.evaluate(() => { const p = (window as any).page; return p._el.scroll.scrollTop - p._drop; })).toBe(0);
+    const from = await scroll.evaluate((el) => el.scrollTop);
     const box = (await sheet.locator(at).first().boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     for (let i = 1; i <= 15; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 10 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect.poll(() => scroll.evaluate((el) => el.scrollTop), { message: at }).toBeGreaterThan(80);
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop), { message: at }).toBeGreaterThan(from + 80);
   }
 });
 
@@ -298,7 +300,7 @@ test('a sheet over the whole house rests it, and a room is gone into and left', 
   await press(page, 'go-toad');
   await scroll(1e5);
   await expect.poll(async () => (await stage()).covered).toBe(true);
-  await scroll(0);
+  await scroll(await page.evaluate(() => (window as any).page._drop));
   await expect.poll(async () => (await stage()).covered).toBe(false);
   await tap('r1');
   expect((await stage()).room).toBe('r1');
@@ -344,12 +346,13 @@ test('the shift is written once the taps settle, and a slider when it is let go'
 });
 
 test("the places' buttons leave the people's and the settings free, beside HA's sidebar and on a phone on its side", async ({ page }) => {
-  for (const [width, height, left] of [[1480, 924, 0], [1480, 924, 256], [1024, 768, 0], [844, 390, 0]]) {
+  for (const [width, height, left] of [[1480, 924, 0], [1480, 924, 256], [1280, 800, 0], [1024, 768, 0], [844, 390, 0]]) {
     await page.setViewportSize({ width, height });
     await open(page);
     await page.evaluate((l) => { document.body.style.paddingLeft = `${l}px`; window.dispatchEvent(new Event('resize')); }, left);
-    for (const p of [...PLACES, 'maja']) {
-      await press(page, `go-${p}`);
+    for (const [p, down] of [...PLACES.flatMap((p) => [[p, false], [p, true]]), ['maja', false]] as [string, boolean][]) {
+      if (down) await page.locator('khe-house-page .grip').click();
+      else await press(page, `go-${p}`);
       const [nav, who] = await Promise.all(['nav', '.who'].map((s) => page.locator(`khe-house-page ${s}`).boundingBox()));
       const apart = nav!.x >= who!.x + who!.width || who!.x >= nav!.x + nav!.width || nav!.y >= who!.y + who!.height || who!.y >= nav!.y + nav!.height;
       expect(apart, `${p} at ${width}x${height}, ${left} from the left`).toBe(true);
@@ -508,7 +511,7 @@ test('the front page\'s hot water opens Kliima at the hot water, the others at i
   await expect.poll(async () => (await page.locator('khe-house-page [data-k="tank"]').boundingBox())!.y).toBeGreaterThan(0);
   await press(page, 'go-maja');
   await press(page, 'v1');
-  expect(await page.locator('khe-house-page .scroll').evaluate((el) => el.scrollTop)).toBe(0);
+  await expect.poll(() => page.evaluate(() => { const p = (window as any).page; return p._el.scroll.scrollTop - p._drop; })).toBe(0);
 });
 
 test('a drizzle too small to round is not called 0 mm', async ({ page }) => {
@@ -529,4 +532,153 @@ test('what is wrong or armed pushes the front page\'s values down instead of cov
   const gap = () => page.locator('khe-house-page').evaluate((el) => { const q = (s: string) => el.shadowRoot!.querySelector(s)!.getBoundingClientRect(); return q('.vals').top - q('.wx').bottom; });
   await expect(page.locator('khe-house-page .pills button').first()).toBeVisible();
   await expect.poll(gap).toBeGreaterThanOrEqual(8);
+});
+
+test('the sheet goes down in every place, and Õu keeps the house\'s time, season and layers there', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?house');
+  const at = (f: string): Promise<any> => page.evaluate((k) => { const p = (window as any).page; return ({ low: p._low, up: p._el.scroll.scrollTop - p._drop, when: p._ui.when ?? null, inset: p._house?.stage?.inset.bottom, layers: p._house?.scene?.layers, time: p._house?._time?.getHours() ?? null, season: p._house?.scene?.season, today: p._house?.scene?.today } as any)[k]; }, f);
+  await expect.poll(() => at('layers'), { timeout: 60000 }).toBeTruthy();
+  const sheet = page.locator('khe-house-page .sheet'), strip = page.locator('khe-house-page .mdl');
+  for (const p of PLACES) {
+    await press(page, `go-${p}`);
+    await expect.poll(() => at('up')).toBe(0);
+    const inset = await at('inset');
+    await sheet.locator('.grab').click();
+    await expect.poll(() => at('low'), { message: p }).toBe(true);
+    await expect.poll(() => at('inset')).toBeLessThan(inset - 60);
+    if (p === 'ou') continue;
+    await expect(strip).toBeHidden();
+    // the place's own button brings it back up
+    await press(page, `go-${p}`);
+    await expect.poll(() => at('up')).toBe(0);
+    await expect.poll(() => at('low')).toBe(false);
+  }
+  await expect(strip).toBeVisible();
+  // clear of the places' buttons
+  expect(await strip.evaluate((el) => (el.getRootNode() as ShadowRoot).querySelector('nav')!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  const slider = strip.locator('.sl'), box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + 20, { steps: 4 });
+  await page.mouse.up();
+  expect(await at('time')).toBeGreaterThanOrEqual(17);
+  await expect(page.locator('khe-house-page .wx .t')).toBeHidden();
+  const other = (await at('today')) === 'summer' ? 'autumn' : 'summer';
+  await press(page, `m-${other}`);
+  await expect.poll(() => at('season')).toBe(other);
+  // another place stands in the present
+  await press(page, 'go-kliima');
+  expect([await at('when'), await at('season'), await at('low')]).toEqual([null, await at('today'), false]);
+  await press(page, 'go-ou');
+  await expect.poll(() => at('up')).toBe(0);
+  await sheet.locator('.grab').click();
+  await expect.poll(() => at('low')).toBe(true);
+  await press(page, `m-${other}`);
+  await press(page, 'm-future');
+  await expect(strip.locator('[data-k="m-future"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => { const h = (window as any).page._house; h.dispatchEvent(new CustomEvent('house3d-item', { detail: { id: h._config.model.future.items[0].id }, bubbles: true, composed: true })); });
+  await expect(strip.locator('.item h2')).not.toBeEmpty();
+  await press(page, 'm-shut');
+  await expect(strip.locator('.ctrl')).toBeVisible();
+  // a story told meanwhile gives its own hour back to the house
+  await page.evaluate(() => { const h = (window as any).page._house; h.setScene({ time: new Date(new Date().setHours(3, 0, 0, 0)) }); });
+  await press(page, 'm-now');
+  expect(await at('time')).toBe(3);
+  await page.evaluate(() => (window as any).page._house.clearScene());
+  await press(page, `m-${other}`);
+  // left alone it comes back up by itself, not before
+  await page.evaluate(() => (window as any).page._idle());
+  expect(await at('low')).toBe(true);
+  await page.evaluate(() => { const p = (window as any).page; p._touched = Date.now() - 6 * 60e3; p._idle(); });
+  await expect.poll(() => at('low')).toBe(false);
+  expect(await at('season')).toBe(await at('today'));
+  await sheet.locator('.grab').click();
+  await expect.poll(() => at('low')).toBe(true);
+  // up again the house stands in the present; a layer stays as it was switched
+  await sheet.locator('.grab').click();
+  await expect.poll(() => at('low')).toBe(false);
+  expect([await at('when'), await at('time'), await at('season')]).toEqual([null, null, await at('today')]);
+  await expect(page.locator('khe-house-page .wx .t')).toBeVisible();
+  await expect.poll(async () => (await at('layers')).find((l: any) => l.id === 'future').on).toBe(true);
+});
+
+test('a wide screen puts the panel aside by its button, and a phone on its side too', async ({ page }) => {
+  for (const size of [SIZES[2], { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await open(page, '?stub');
+    const grip = page.locator('khe-house-page .grip'), sheet = page.locator('khe-house-page .sheet'), inset = (): Promise<any> => page.evaluate(() => (window as any).page._house.stage.inset);
+    await expect(grip).toBeHidden();
+    await press(page, 'go-kliima');
+    expect((await inset()).right).toBeGreaterThan(100);
+    await grip.click();
+    await expect(sheet).toBeHidden();
+    expect((await inset()).right ?? 0).toBe(0);
+    await grip.click();
+    await expect(sheet).toBeVisible();
+    // another place comes with its panel
+    await grip.click();
+    await press(page, 'go-ou');
+    await expect(sheet).toBeVisible();
+  }
+});
+
+test('a finger drawn up or down over a slider leaves it as it was', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touch by CDP');
+  await page.setViewportSize(SIZES[2]);
+  await open(page);
+  await press(page, 'go-ou');
+  await calls(page);
+  const box = (await page.locator('khe-house-page [data-sl="pergola"]').boundingBox())!, x = box.x + box.width / 2, y = box.y + 20;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i, y: y + i * 6 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(await calls(page)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).page._holding)).toBe(false);
+});
+
+test('put back by HA the sheet stands as the page opens, and an item tapped with the sheet up brings it down', async ({ page }) => {
+  await page.setViewportSize(SIZES[1]);
+  await open(page, '?house');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const at = (): Promise<any> => page.evaluate(() => { const p = (window as any).page; return { low: p._low, up: Math.round(p._el.scroll.scrollTop - p._drop), when: p._ui.when ?? null, item: p._ui.item ?? null }; });
+  const ready = () => expect.poll(() => page.evaluate(() => !!(window as any).page._house?._view), { timeout: 60000 }).toBe(true);
+  await press(page, 'go-ou');
+  await ready();
+  await page.evaluate(() => { const h = (window as any).page._house; h.dispatchEvent(new CustomEvent('house3d-item', { detail: { id: h._config.model.future.items[0].id }, bubbles: true, composed: true })); });
+  await expect(page.locator('khe-house-page .item h2')).toBeVisible();
+  await expect.poll(async () => { const { low, up } = await at(); return low && up < 0; }).toBe(true);
+  await press(page, 'm-shut');
+  await page.evaluate(() => (window as any).page._moment({ q: 88 }));
+  // what is wrong is still said over the house in another hour
+  expect(await page.evaluate(() => { const p = (window as any).page, el = document.createElement('span'); el.className = 'pills'; p._page.classList.add('then'); p._el.wx.append(el); const v = getComputedStyle(el).visibility; el.remove(); return v; })).toBe('visible');
+  await page.evaluate(() => { const p = (window as any).page; p.remove(); document.body.append(p); });
+  await expect.poll(at).toEqual({ low: false, up: 0, when: null, item: null });
+  await ready();
+  expect(await page.evaluate(() => (window as any).page._house._time)).toBe(null);
+});
+
+test('the strip on a wide screen and on a phone on its side: whole, clear of the places, the time ending with it', async ({ page }) => {
+  for (const size of [SIZES[2], { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await open(page, '?house');
+    await expect.poll(() => page.evaluate(() => !!(window as any).page._house?.scene), { timeout: 60000 }).toBe(true);
+    await press(page, 'go-ou');
+    const grip = page.locator('khe-house-page .grip'), sheet = page.locator('khe-house-page .sheet'), strip = page.locator('khe-house-page .mdl');
+    await grip.click();
+    await expect(strip.locator('.sl')).toBeVisible();
+    await expect(sheet.locator('.body')).toBeHidden();
+    const [box, nav, way] = await Promise.all([sheet, page.locator('khe-house-page nav'), grip].map(async (l) => (await l.boundingBox())!));
+    const apart = (a: any, b: any) => a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+    expect([box!.y >= 0, box!.y + box!.height <= size.height, apart(box, nav), apart(box, way)], `${size.width}x${size.height}`).toEqual([true, true, true, true]);
+    await press(page, 'm-summer');
+    await press(page, 'm-winter');
+    await strip.locator('.sl').press('ArrowRight');
+    expect(await page.evaluate(() => (window as any).page._house._time !== null)).toBe(true);
+    await grip.click();
+    await expect(sheet.locator('.body')).toBeVisible();
+    expect(await page.evaluate(() => (window as any).page._house._time)).toBe(null);
+  }
 });

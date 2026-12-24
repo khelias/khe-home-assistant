@@ -65,6 +65,8 @@ export default function init({ icon, esc } = {}) {
   .sl{position:relative;height:44px;border-radius:16px;background:var(--fill);overflow:hidden;touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none}
   .sl i{position:absolute;inset:0;background:var(--lit);transform-origin:0 0;transform:scaleX(var(--p,0))}
   .sl span{position:absolute;right:16px;top:12px;font-size:15px;line-height:20px;font-weight:600;pointer-events:none}
+  /* the same words once more in the dark, cut to what the light covers */
+  .sl .on{inset:0;padding:12px 16px;text-align:right;color:#14202e;clip-path:inset(0 calc(100% - 100% * var(--p,0)) 0 0)}
   .btn{flex:1;min-height:48px;padding:0 18px;border-radius:16px;font-size:15px;font-weight:600;text-align:center;background:var(--fill)}
   .btn[aria-pressed="true"]{background:var(--lit);color:#14202e}
   .step{display:flex;align-items:center;gap:2px;flex:none;border-radius:16px;background:var(--fill)}
@@ -136,7 +138,7 @@ export default function init({ icon, esc } = {}) {
   }
 
   // a slider the page wires by its data-sl key
-  const slider = (pct, label, key) => `<div role="slider" tabindex="0" class="sl" data-sl="${esc(key)}" data-k="sl-${esc(key)}" aria-label="${esc(label)}" aria-valuemin="1" aria-valuemax="100" aria-valuenow="${pct}" style="--p:${pct / 100}"><i></i><span class="n">${pct}%</span></div>`;
+  const slider = (v, label, key, { min = 1, max = 100, text = `${v}%` } = {}) => `<div role="slider" tabindex="0" class="sl" data-sl="${esc(key)}" data-k="sl-${esc(key)}" aria-label="${esc(label)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${v}" aria-valuetext="${esc(text)}" style="--p:${v / max}"><i></i><span class="n">${esc(text)}</span><span class="n on" aria-hidden="true">${esc(text)}</span></div>`;
 
   const btn = (t, at, { on, off = false } = {}) => `<button type="button" class="btn press" ${at}${on === undefined ? '' : ` aria-pressed="${!!on}"`}${off ? ' disabled' : ''}>${esc(t)}</button>`;
   const step = (name, sub, value, { less, more, down, up }) => ctl(name, sub, `<span class="step"><button type="button" class="press" aria-label="${esc(less)}" ${down || 'disabled'}>−</button><span class="n">${esc(value)}</span><button type="button" class="press" aria-label="${esc(more)}" ${up || 'disabled'}>+</button></span>`);

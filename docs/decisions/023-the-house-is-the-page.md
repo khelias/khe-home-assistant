@@ -1,7 +1,7 @@
 # ADR-023: The 3D house is the page
 
-- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it
-- **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, and the theme a card follows), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (the layer switches)
+- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers
+- **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, and the theme a card follows), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (where the layer switches are)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md) (the history sheet), [ADR-020](020-energia-one-period-and-one-unit.md) (one period and one unit), [ADR-021](021-the-card-is-a-committed-bundle.md)
 
 ## Context
@@ -21,10 +21,12 @@ first: contents added to a finished page later had turned out ugly before.
    the house, in a sheet on a phone and in a panel beside the house on a wide screen. The place is in the address, and
    each place opened is a step in the browser's history, as the Overview's tabs are (amended 2026-12-23; the address was
    first only rewritten, so a step back left the page). The settings and a history sheet are steps of their own, which
-   Back closes first.
+   Back closes first. The sheet can be drawn down, and the panel put aside by its button, in every place that has one, so
+   the house has the screen (amended 2026-12-24).
 3. **Nothing of the Overview's pages is lost.** `tests/dashboard/test_trial.py` compares every entity, statistic, attribute,
    action and confirmation of the pages it replaces with the trial, and names what is left out with its reason. The settings
-   subviews, the camera pages, Süsteem and the 3D view stay in the Overview, linked.
+   subviews, the camera pages and Süsteem stay in the Overview, linked; the 3D view stays there without a link, since
+   Õu has its switches (amended 2026-12-24).
 4. **The front page shows values, not buttons.** It speaks when something needs doing: a fault, an armed alarm, a door left
    open, the bin's evening.
 5. **The page card owns the whole view.** ADR-002 turned that down, since a view of one card loses HA's sections and
@@ -34,16 +36,23 @@ first: contents added to a finished page later had turned out ugly before.
 6. **The colours follow the light on the house**, not HA's theme: the words lie on the picture. Over Foto they are always
    light on dark layers.
 7. **The 3D card gets a bare mode** (`bare: true`): no buttons, sheets or credit of its own, moved by the page through its
-   `stage`, and no room names: they lay over the house, and the family knows its rooms. The layer switches, Tulevik, the time and the day stay on the Overview's 3D view.
+   `stage`, and no room names: they lay over the house, and the family knows its rooms. The time of day, the season,
+   Tulevik, Ümbrus, the trees, the car and the roof are in Õu, in the strip left of its sheet when it is drawn down, where
+   what they change is seen; so is what a tapped item of Tulevik is (amended 2026-12-24; they first stayed on the
+   Overview's 3D view, and the way there led out of the page). The season is one of four and has no day slider, as only
+   the season changes the look. The moment picked ends when the sheet comes up, the place changes or nobody has touched
+   the page for five minutes, since over the page's live values the house shows now. A layer stays as it was switched
+   until its season ends or the page loads again.
 8. **The last movement is drawn on the house's floor** in Toad instead of on a plan of its own.
 9. **The demo opens with it too** (amended 2026-12-23, the operator's call; it first left the trial out). khe.ee/ha shows the
-   house page and what it links to: `dashboard.live(old=False)`, the switch that also takes the old pages from the house
+   house page, what it links to and the 3D view by its address: `dashboard.live(old=False)`, the switch that also takes the old pages from the house
    when their time is up. A scenario names the place it is told in and moves on between them.
 
 ## Alternatives considered
 
 - **Today's cards over the 3D house**: their glass boxes cover what the page is for.
 - **A view per place with the house in each**: every move would mount the house again.
+- **A sixth place for the time and the layers**: six buttons crowd a phone, and most of what they change is in the yard.
 - **Three buttons on the front page** (Kiirsoojendus, Boost, the TV): in 30 days of history they were pressed a few times,
   at no hour or reading that could tell when to offer them.
 - **Homeslice, Floor3DX, NeonPlan 3D, Sweet Home**: by their descriptions none draws a baked house.
@@ -52,5 +61,5 @@ first: contents added to a finished page later had turned out ugly before.
 
 - A value added to a page of the Overview fails the trial's test until it is in the trial too, or named as left out.
 - The old pages (Kodu to Teler) are kept until the operator has used the new one for a week and on the tablet. The settings
-  subviews, the camera pages, Süsteem and the 3D view stay after that too.
+  subviews, the camera pages and Süsteem stay after that too; the 3D view, no longer linked, is part of that question.
 - Undo: save `dashboard.overview()` as the dashboard (the default of `local_config()` in `ha-dashboard.py`).
