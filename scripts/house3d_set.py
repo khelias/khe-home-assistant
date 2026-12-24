@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-SEASONS = ("winter", "spring", "summer", "autumn")
+SEASONS = ("winter", "bare", "spring", "summer", "autumn")
 LAYERS = ("future", "surroundings")
 
 

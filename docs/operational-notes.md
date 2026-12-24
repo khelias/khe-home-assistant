@@ -417,7 +417,7 @@ and the viewer API are in
 ### The house in baked light (ADR-022)
 
 The 3D cards draw the house from a set of files baked in Blender, one set a season: winter (November to
-March), spring (to May), summer (to August) and autumn, and three more a season that hold Tulevik, the
+March), the winter without snow (`bare`), spring (to May), summer (to August) and autumn, and three more a season that hold Tulevik, the
 neighbours or both, which the switches in Õu and on the 3D view ask for. The sets hold the real
 house: they lie in HA's media folder (`house3d/<hash>/` in `/media`, a volume in khe-homelab's compose file;
 signed-in users only), never in git or `www/`.
@@ -428,10 +428,10 @@ is asked for once more before that. In Foto the card asks for the set's `geo.jso
 back when it answers; a set that then fails for another reason than silence is left until a reload.
 
 Today's season follows the snow: `binary_sensor.lumi_maas` (`config/packages/open_meteo.yaml`) turns on at 2 cm and off
-under 1 cm. On, the house stands in winter in any month; off, November to March show autumn. When the sky and the sensor
+under 1 cm. On, the house stands in winter in any month; off, November to March show the snowless winter (`bare`). When the sky and the sensor
 disagree, `sensor.lume_paksus` has the depth it went by.
 
-After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 16, and puts the family's car in), for each season and what it holds:
+After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 20, and puts the family's car in), for each season and what it holds:
 
 1. In `khe-house3d` on `main` (its bake may be newer than the release this repo pins; Node 26, `npm ci`, Blender, `basisu`), outside the
    sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season> --with future,surroundings`

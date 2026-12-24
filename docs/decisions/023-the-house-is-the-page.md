@@ -39,7 +39,7 @@ first: contents added to a finished page later had turned out ugly before.
    `stage`, and no room names: they lay over the house, and the family knows its rooms. The time of day, the season,
    Tulevik, Ümbrus, the trees, the car and the roof are in Õu, in the strip left of its sheet when it is drawn down, where
    what they change is seen; so is what a tapped item of Tulevik is (amended 2026-12-24; they first stayed on the
-   Overview's 3D view, and the way there led out of the page). The season is one of four and has no day slider, as only
+   Overview's 3D view, and the way there led out of the page). The season is one of five, winter without snow among them, and has no day slider, as only
    the season changes the look. The moment picked ends when the sheet comes up, the place changes or nobody has touched
    the page for five minutes, since over the page's live values the house shows now. A layer stays as it was switched
    until its season ends or the page loads again.

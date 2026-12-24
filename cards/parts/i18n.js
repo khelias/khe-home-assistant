@@ -123,7 +123,7 @@ const ET = {
   house: {
     place: { maja: 'Maja', toad: 'Toad', kliima: 'Kliima', energia: 'Energia', ou: 'Õu' },
     lower: 'Too maja ette', raise: 'Too leht tagasi',
-    model: { time: 'Kellaaeg', now: 'Praegu', season: 'Aastaaeg', seasons: { winter: 'Talv', spring: 'Kevad', summer: 'Suvi', autumn: 'Sügis' }, layers: { future: 'Tulevik', surroundings: 'Ümbrus', trees: 'Puud', car: 'Auto' }, roof: 'Katus' },
+    model: { time: 'Kellaaeg', now: 'Praegu', season: 'Aastaaeg', seasons: { winter: 'Talv', bare: 'Lumeta', spring: 'Kevad', summer: 'Suvi', autumn: 'Sügis' }, layers: { future: 'Tulevik', surroundings: 'Ümbrus', trees: 'Puud', car: 'Auto' }, roof: 'Katus' },
     rain: 'vihm', snow: 'lumi', wet: 'sadu', wetFrom: (what, h) => `${what} algab kell ${h}`, wetUntil: h => `sajab kella ${h}ni`, wetOn: 'sajab', dryAhead: 'lähitundidel kuiv',
     washAt: (day, span) => `Pesu ${day || 'kell'} ${span}`, priceAria: (v, best) => `Elektri hind ${v}${best ? `, ${best}` : ''}, avab Energia`,
     opens: p => `avab vaate ${p}`, alarmState: (n, s) => `${n}: ${s}`, failing: (n, s) => `${n}: ${s}`,
@@ -222,7 +222,7 @@ const EN = {
   house: {
     place: { maja: 'House', toad: 'Rooms', kliima: 'Climate', energia: 'Energy', ou: 'Yard' },
     lower: 'Bring the house forward', raise: 'Bring the page back',
-    model: { time: 'Time of day', now: 'Now', season: 'Season', seasons: { winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' }, layers: { future: 'Future', surroundings: 'Nearby', trees: 'Trees', car: 'Car' }, roof: 'Roof' },
+    model: { time: 'Time of day', now: 'Now', season: 'Season', seasons: { winter: 'Winter', bare: 'No snow', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' }, layers: { future: 'Future', surroundings: 'Nearby', trees: 'Trees', car: 'Car' }, roof: 'Roof' },
     rain: 'rain', snow: 'snow', wet: 'rain', wetFrom: (what, h) => `${what} from ${h}:00`, wetUntil: h => `wet until ${h}:00`, wetOn: 'wet', dryAhead: 'dry for hours',
     washAt: (day, span) => `Wash ${day || 'at'} ${span}`, priceAria: (v, best) => `Electricity price ${v}${best ? `, ${best}` : ''}, opens Energy`,
     opens: p => `opens ${p}`, alarmState: (n, s) => `${n}: ${s}`, failing: (n, s) => `${n}: ${s}`,
