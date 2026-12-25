@@ -1,58 +1,38 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
-  "labels": ["dependencies"],
-  "timezone": "Europe/Tallinn",
-  "schedule": ["every weekend"],
-  "dependencyDashboard": {
-    "enabled": true
-  },
-  "prConcurrentLimit": 5,
-  "pinDigests": true,
-  "platformAutomerge": true,
-  "packageRules": [
-    {
-      "description": "Major updates need manual review",
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
-      "labels": ["dependencies", "breaking"]
-    },
-    {
-      "description": "Automerge GitHub Actions non-major updates",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
-    },
-    {
-      "description": "Automerge digest and pin updates",
-      "matchUpdateTypes": ["digest", "pin"],
-      "automerge": true
-    },
-    {
-      "description": "Actions releases wait three days because the deploy runs on the homelab runner. Pins have no release date and are left out.",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["major", "minor", "patch", "digest"],
-      "minimumReleaseAge": "3 days"
-    },
-    {
-      "description": "The 3D engine and its three.js are never automerged: they change what the tablet and the demo draw (estate ADR-053)",
-      "matchPackageNames": ["@khelias/house3d", "three"],
-      "automerge": false
-    },
-    {
-      "description": "A ruff release waits three days, since CI installs and runs it",
-      "matchDatasources": ["pypi"],
-      "minimumReleaseAge": "3 days"
-    }
+  "extends": [
+    "github>khelias/khe-workspace//renovate-presets/base.json",
+    "github>khelias/khe-workspace//renovate-presets/guards.json"
   ],
   "customManagers": [
     {
       "description": "The ruff pin in the workflows: a pip install has no manager of its own. khe-homelab's setup-agent-vm.sh reads the pin from ci.yml.",
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
-      "matchStrings": ["ruff==(?<currentValue>[0-9][0-9.]*)"],
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "ruff==(?<currentValue>[0-9][0-9.]*)"
+      ],
       "depNameTemplate": "ruff",
       "datasourceTemplate": "pypi"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The 3D engine and its three.js are never automerged: they change what the tablet and the demo draw (estate ADR-053)",
+      "matchPackageNames": [
+        "@khelias/house3d",
+        "three"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "A ruff release waits three days, since CI installs and runs it",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "minimumReleaseAge": "3 days"
     }
   ]
 }
