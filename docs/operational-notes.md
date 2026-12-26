@@ -239,7 +239,9 @@ changes arrive without a restart.
   wall tablet switches via its OS dark schedule). The house page (ADR-023)
   follows the light on its house instead, dark over Foto.
 - **Actions:** cards fire `hass-action` for HA's `handleAction` (confirmations
-  included).
+  included). The house page calls the service itself for a switch, a light's
+  tone and the roof ([ADR-023](decisions/023-the-house-is-the-page.md)
+  decision 10).
 - **Language:** every card takes `language` (`et` default; `en` in the public
   demo only, [ADR-012](decisions/012-the-demo-is-the-houses-overview.md)) from
   its own word tables, never from the HA profile.
@@ -291,7 +293,8 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
 013-018, 020 and 023):
 
 - **Actions:** tap an A3 tile, a mode button and the light slider; confirm HA
-  acts (`hass-action` / `handleAction`).
+  acts (`hass-action` / `handleAction`). On the house page turn a switch and
+  confirm that it stays and says nothing of a failure.
 - **Background and history sheet:** confirm the gradient follows HA light/dark
   (`hui-view-background.ts`), open a value's sheet and switch it to 7 and
   30 days.

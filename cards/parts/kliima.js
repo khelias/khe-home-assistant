@@ -18,8 +18,8 @@ export default function init({ hasValue, stateOf, numOf, attrText, valueText, wh
       L.big(x.read(c.room.entity, 1), h.indoors, fault ? h.heatFault : on === 'on' ? h.heatOn : on === 'off' ? h.heatOff : w.notKnown, x.history('room', cellSheet({ ...c.room, history: MEAN }, x.s, x.lang))),
       L.cells(c.cells.map((o, i) => cell(x, `hc${i}`, o))),
       L.step(c.shiftName, x.failed('shift') ? w.failed : h.shiftSay, v === null ? '–' : stepText(v), { less: w.shiftDown, more: w.shiftUp, down: step(-1), up: step(1) }),
-      L.col(L.ctl(c.auto.name, hasValue(rec) ? h.shiftNow(stepText(numOf(rec)), ra.pohjus || '') : w.notKnown, x.toggle('hauto', c.auto.entity, c.auto.name),
-        x.history('hah', { title: c.auto.title, entity: c.auto.advice, decimals: 0, unit: '°C', color: 'orange', history: { entity: c.auto.advice, ...MEAN } })),
+      L.col(x.control('hauto', c.auto.entity, c.auto.name, hasValue(rec) ? h.shiftNow(stepText(numOf(rec)), ra.pohjus || '') : w.notKnown,
+        { at: x.history('hah', { title: c.auto.title, entity: c.auto.advice, decimals: 0, unit: '°C', color: 'orange', history: { entity: c.auto.advice, ...MEAN } }) }),
       ra.tana_plaan ? L.say(ra.tana_plaan) : ''));
   }
 
@@ -29,8 +29,8 @@ export default function init({ hasValue, stateOf, numOf, attrText, valueText, wh
     const sub = [hasValue(rec) ? h.targetAdvice(valueText(rec, 0, x.lang)) : w.notKnown, ((rec || {}).attributes || {}).reziim, auto && rule ? h.lastActed(whenText(rule, x.lang, x.tz, x.now)) : ''].filter(Boolean).join(', ');
     return L.sec(L.head(c.title), L.big(x.read(c.temp.entity), h.inTank, target ? `${lower(w.target(target))}${w.notBelow(c.floor)}` : '', x.history('tank', cellSheet({ ...c.temp, history: MEAN }, x.s, x.lang))),
       L.hbox(L.btn(c.boost.name, x.act('boost', c.entity, fast ? c.boost.stop : c.boost.start), { on: fast, off: !hasValue(tank) })), fast ? L.say(c.boost.running) : '',
-      L.ctl(c.auto.name, sub, x.toggle('wauto', c.auto.entity, c.auto.name),
-        x.history('wah', { title: c.auto.title, entity: c.auto.advice, decimals: 0, unit: '°C', color: 'blue', history: { entity: c.auto.advice, ...MEAN } })));
+      x.control('wauto', c.auto.entity, c.auto.name, sub,
+        { at: x.history('wah', { title: c.auto.title, entity: c.auto.advice, decimals: 0, unit: '°C', color: 'blue', history: { entity: c.auto.advice, ...MEAN } }) }));
   }
 
   function air(x) {

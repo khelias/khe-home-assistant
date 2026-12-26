@@ -224,7 +224,7 @@ export class House3dCard extends Base implements CameraHost {
     this.style.setProperty('--house3d-right', `${right}px`);
     this.style.setProperty('--house3d-bottom', `${bottom}px`);
     if (this._view && !this._view.failed) {
-      if (this._pushed && (was?.unmarked ?? null) !== (next.unmarked ?? null)) this._push();
+      if (this._pushed && (was?.unmarked ?? []).join() !== (next.unmarked ?? []).join()) this._push();
       applyStage(this._view, next, was);
     }
     if (this._sheet === 'camera' && was?.turn !== next.turn) closeCamera(this);
@@ -758,9 +758,11 @@ export class House3dCard extends Base implements CameraHost {
     this._pushed = true;
     const now = new Date();
     // the state goes into the marker's accessible name; toMarker has no hass to format it
-    const markers = this._devices.filter((d) => d.entity !== this._stage?.unmarked).map((d) => {
+    const markers = this._devices.map((d) => {
       const st = this._states.get(d.entity);
-      return { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
+      const m = { ...toMarker(d, st, now, this._lang, this._rooms), stateText: this._stateText(st) };
+      // without a place the engine draws no mark, and a lamp still lights what it lights
+      return this._stage?.unmarked?.includes(d.entity) ? { ...m, pos: undefined, at: undefined } : m;
     });
     view.setMarkers(markers);
     this._glowing = markers.some(showsLive);

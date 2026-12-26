@@ -9,8 +9,7 @@ from .media import tv_card
 from .overview import overview
 from .primitives import DHW_START_TEXT, DHW_STOP_TEXT, dhw_action, roof_action, vent_modes
 from .security import (
-    ALARM_DOING,
-    ALARM_MODES,
+    ALARM_LINE,
     NOTICE,
     cam_detect,
     cam_path,
@@ -88,7 +87,6 @@ def toad(h, model):
     alarms = [{"entity": e, "name": n} for e, n in E.ALARMS]
     plan = plan_slice(model, E.SHARED + E.PRIVATE)
     tv = tv_card(h)
-    modes = dict(ALARM_MODES)
     return {
         "doors": [{"entity": e, "name": n} for e, n in E.DOORS],
         "light": {
@@ -116,14 +114,9 @@ def toad(h, model):
         },
         "title": "Valve",
         "alarms": alarms,
-        "modes": [
-            {"state": s, "name": modes[s]}
-            for s in ("disarmed", "armed_home", "armed_night", "armed_away")
-        ],
         "states": [
-            *[{"state": s, "text": t.lower()} for s, t, _ in ALARM_DOING],
+            *[{"state": s, "text": t.lower()} for s, t in ALARM_LINE],
             {"state": "armed_*", "text": "valves"},
-            {"state": "disarmed", "text": "valvest maas"},
         ],
         "guard": system_cells(),
         "notice": NOTICE,
@@ -152,7 +145,6 @@ def kliima():
             "cells": [
                 {"entity": E.HEATING_WATER, "name": "Küttevesi", "decimals": 0, "color": "heat"},
                 {"entity": E.HUMIDITY, "name": "Niiskus", "decimals": 0, "color": "teal"},
-                {"entity": E.OUTDOOR, "name": "Väljas", "decimals": 1, "color": "teal"},
             ],
             "shift": E.SHIFT_BASE,
             "shiftName": "Küttevee nihe",
@@ -305,7 +297,6 @@ def ou(h):
             "hours": 14,
             "rain": E.RAIN_NOW,
             "cells": [
-                {"entity": E.RAIN_NOW, "name": "Praegu", "color": "blue"},
                 {"entity": E.RAIN_2H, "name": "Kahe tunniga", "color": "blue"},
             ],
         },

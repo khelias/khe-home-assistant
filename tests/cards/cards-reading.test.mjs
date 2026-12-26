@@ -291,6 +291,9 @@ test('Pergola: the dry stretch is the first of two hours or more, none, or dry t
   assert.equal(A3.forecastNote(rows([0.5, 0, 0]), 'et', TZ), 'kuiv kell 13–15');
   assert.equal(A3.forecastNote(rows([0.2, 0, 0.3, 0.1]), 'et', TZ), '');
   assert.deepEqual(A3.forecastSummary(rows([0, 0, 0])), { total: 0, dry: null });
+  // an hour called wet without a measured drop is no dry hour to one who counts it
+  const snowy = rows([0, 0, 0, 0.3, 0, 0]).map((r, i) => ({ ...r, cond: i < 3 ? 'snowy' : 'cloudy' }));
+  assert.deepEqual(A3.forecastSummary(snowy, r => r.p > 0 || r.cond === 'snowy').dry, [4, 6]);
   assert.equal(A3.forecastNote(rows([0, 0, 0]), 'et', TZ), 'kogu aeg kuiv');
   assert.equal(A3.forecastNote([], 'et', TZ), '');
 });
