@@ -69,10 +69,11 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
       const list = row ? todaySessions({ state: row.s, attributes: row.a }, end - 1, x.tz).map(s => ({ ...s, end: s.end ?? end })) : [];
       past = list.length ? strip(list, day.t, end, h.sessions(dayName(day.t, x.tz, x.lang))) : '';
     }
-    const last = now.at(-1);
+    // the running session is all of today when what came before it was less than a minute in all, apps passed on the way
+    const last = now.at(-1), whole = last?.end === null && now.slice(0, -1).reduce((a, s) => a + s.end - s.start, 0) < 60e3;
     const profiles = n.kind === 'on' && c.profiles.length ? `${L.ctl(h.profile, h.profileAsks)}${L.seg(c.profiles.map((p, i) => ({ t: p.name, at: act(`tp${i}`, p.tap_action) })), w.switchProfile)}` : '';
     return L.sec(L.head(c.name, n.kind === 'on' ? n.big : n.kind === 'off' ? w.words.off : w.words.unavailable), L.hbox(power, L.btn(w.remote, act('tvre', c.buttons.remote))),
-      L.row(cap(w.today), total, { sub: n.kind === 'on' ? (last?.end === null && now.length === 1 ? h.watching(clockAt(last.start, x.tz)) : n.note) : last && last.end !== null ? h.lastEnded(last.app, clockAt(last.end, x.tz)) : '', at: x.history('tvh', { title: c.name, entity: c.entity, color: 'indigo', history: { entity: c.entity, ...ONOFF, active: ['on', 'playing', 'paused', 'idle', 'standby', 'buffering'] } }) }),
+      L.row(cap(w.today), total, { sub: n.kind === 'on' ? (whole ? h.watching(clockAt(last.start, x.tz)) : n.note) : last && last.end !== null ? h.lastEnded(last.app, clockAt(last.end, x.tz)) : '', at: x.history('tvh', { title: c.name, entity: c.entity, color: 'indigo', history: { entity: c.entity, ...ONOFF, active: ['on', 'playing', 'paused', 'idle', 'standby', 'buffering'] } }) }),
       strip(now, today, tomorrow, h.sessions(w.today)),
       L.row(cap(w.yesterday), yesterday === null ? '–' : durText(yesterday, x.lang), { sub: avg === null ? '' : h.weekMean(durText(avg, x.lang)) }),
       week && week.error ? L.say(w.dataFailed, true) : L.col(cols, past), L.col(...lanes), profiles);

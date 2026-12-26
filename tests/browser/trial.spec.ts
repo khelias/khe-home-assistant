@@ -529,6 +529,21 @@ test('a drizzle too small to round is not called 0 mm', async ({ page }) => {
   await expect(page.locator('khe-house-page .sheet .big').first()).not.toContainText('Kuiv');
 });
 
+test("the TV's line says its running session's length only when it is not all of today", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  await press(page, 'go-toad');
+  const { tv } = page_.toad, said = page.locator('khe-house-page [data-k="tvh"] small');
+  const before = (seconds: number) => page.evaluate(([e, list, s]) => {
+    const el = (window as any).page, h = el.hass, now = Math.floor(Date.now() / 1000), day = new Date().toLocaleDateString('sv', { timeZone: h.config.time_zone });
+    el.hass = { ...h, states: { ...h.states, [e as string]: { ...h.states[e as string], state: 'on' }, [list as string]: { state: day, attributes: { seansid: [{ app: 'A', start: now - 1300, end: now - 1300 + (s as number) }, { app: 'B', start: now - 600, end: null }] } } } };
+  }, [tv.entity, tv.sessions, seconds] as const);
+  await before(1);
+  await expect(said).toHaveText(/^alates \d\d:\d\d$/);
+  await before(300);
+  await expect(said).toHaveText(/^10 min, alates \d\d:\d\d$/);
+});
+
 test('what is wrong or armed pushes the front page\'s values down instead of covering them', async ({ page }) => {
   await page.setViewportSize(SIZES[2]);
   await open(page);
