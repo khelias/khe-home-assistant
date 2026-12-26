@@ -832,7 +832,7 @@ test('split card: it follows the period, links its rows and says when there is n
   const c = await cardOf(SplitCard, conf, on('month', at(2026, 10, 1), 'eur'));
   assert.match(html(c), /Kuhu kulus · oktoober 2026/);
   assert.match(html(c), /aria-label="Boiler, [\d,]+ €, \d+ %"/);
-  assert.match(html(c), /Ülejäänud maja/);
+  assert.match(html(c), /Küte ja muu maja/);
   press(c, 'r0');
   assert.equal(c.fired.length, 1);
   explore.set({ day: at(2026, 8, 20) });
@@ -918,7 +918,7 @@ test('split card: a late counter is named on the current period only', async t =
   assert.ok(html(c).includes('andmed hilinevad'));
   explore.set({ day: at(2026, 10, 1) });
   await settle(); await settle();
-  assert.match(html(c), /Ülejäänud maja/);
+  assert.match(html(c), /Küte ja muu maja/);
   assert.ok(!html(c).includes('andmed hilinevad'));
   leave(c);
 });

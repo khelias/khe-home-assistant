@@ -12,6 +12,7 @@ export default function init({ esc, words, num, cap, fmtN, a3Palette, a3Color, R
   const WET = new Set(['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail']);
 
   const wetCondition = c => WET.has(c);
+  const wetHour = r => r.p > 0 || wetCondition(r.cond);
 
   // The next `hours` hours from the one now: [{ t, p, temp, cond }], p in mm, 0 when missing; []
   // for an empty or failed answer
@@ -25,14 +26,14 @@ export default function init({ esc, words, num, cap, fmtN, a3Palette, a3Color, R
   }
 
   // { total, dry }: the hours' precipitation, and while any hour is wet the first dry stretch of two
-  // hours or more as [first, end) indices (null without one)
-  function forecastSummary(rows) {
+  // hours or more as [first, end) indices (null without one); `wet` says which hours are
+  function forecastSummary(rows, wet = r => r.p > 0) {
     const total = rows.reduce((a, r) => a + r.p, 0);
     let dry = null;
-    for (let i = 0; total > 0 && !dry && i < rows.length; i++) {
-      if (rows[i].p > 0) continue;
+    for (let i = 0; rows.some(wet) && !dry && i < rows.length; i++) {
+      if (wet(rows[i])) continue;
       let j = i;
-      while (j < rows.length && rows[j].p === 0) j++;
+      while (j < rows.length && !wet(rows[j])) j++;
       if (j - i >= 2) dry = [i, j];
       i = j;
     }
@@ -143,7 +144,7 @@ export default function init({ esc, words, num, cap, fmtN, a3Palette, a3Color, R
   }
 
   return {
-    exports: { forecastRequest, wetCondition, forecastHours, forecastSummary, hourAt, forecastNote, forecastPaths, forecastPoint, forecastA3Markup },
+    exports: { forecastRequest, wetCondition, wetHour, forecastHours, forecastSummary, hourAt, forecastNote, forecastPaths, forecastPoint, forecastA3Markup },
     elements: [
     ["khe-forecast-card", ForecastCard, "KHE forecast", "The next hours' precipitation and temperature from a weather entity, with cells (A3)."],
   ]

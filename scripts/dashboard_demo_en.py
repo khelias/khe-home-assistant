@@ -59,6 +59,9 @@ EN = {
     "sisenemise viivitus": "entry delay",
     "valvesse minek": "arming",
     "valves": "armed",
+    "eemal valves": "armed away",
+    "kodus valves": "armed home",
+    "öö valves": "armed night",
     "valvest maas": "disarmed",
     "Boileri elekter. Küte oma elektrit ei mõõda": (
         "The boiler's electricity. The heating does not meter its own"

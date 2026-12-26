@@ -1,7 +1,7 @@
 // The house page's Toad (ADR-023): the doors, the TV wall's light, the TV, the motion with its trail on the floor, the alarm.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR, DAY, dayStarts, weekdayOf, dayName, clockAt, shortWhen, agoText, modeAction, stateHistoryRequest, onTimes, mergeTimes, dailyRequest, stateIs, cellSheet, cellValue, cellTone, cellNote, durText, brightnessPct, sliderAction, motionRows, motionHeadline, rowLast, graphOf, trailRooms, trailRuns, todaySessions, tvNow, stackPoints, stackStats } = {}) {
+export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR, DAY, dayStarts, weekdayOf, dayName, clockAt, shortWhen, agoText, stateHistoryRequest, onTimes, mergeTimes, dailyRequest, stateIs, cellSheet, cellValue, cellTone, cellNote, durText, brightnessPct, sliderAction, motionRows, motionHeadline, rowLast, graphOf, trailRooms, trailRuns, todaySessions, tvNow, stackPoints, stackStats } = {}) {
   const ONOFF = { source: 'history' };
   const share = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
@@ -28,12 +28,12 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
 
   // a light: its switch, how bright and which white; `aria` names it where `name` alone does not, `sub` what is said of it
   function lightRows(x, k, { entity, name, aria = name, tone, tones }, sub = '') {
-    const w = x.w, L = x.look, st = x.s[entity], known = hasValue(st), now = stateOf(x.s, tone);
-    x.slide(k, pct => sliderAction(entity, pct));
+    const w = x.w, L = x.look, st = x.s[entity], known = hasValue(st);
+    x.slide(k, pct => { x.yields(`${k}-on`, 'on'); return sliderAction(entity, pct); });
     return [
-      L.ctl(name, known ? sub : w.words.unavailable, x.toggle(`${k}-on`, entity, aria), x.history(`${k}-past`, { title: aria, entity, color: 'yellow', history: { entity, ...ONOFF } })),
+      x.control(`${k}-on`, entity, name, sub, { aria, also: `${k}-tone`, at: x.history(`${k}-past`, { title: aria, entity, color: 'yellow', history: { entity, ...ONOFF } }) }),
       known ? L.slider(brightnessPct(st), w.brightness(aria), k) : '',
-      L.seg(tones.map((t, i) => ({ t, on: t === now, at: hasValue(x.s[tone]) ? x.on(`${k}-${i}`, modeAction(tone, { option: t }, now)) : '' })), w.house.tone(aria))
+      L.seg(x.choose(`${k}-tone`, tone, tones, `${k}-on`), w.house.tone(aria))
     ];
   }
 
@@ -72,7 +72,7 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
     const last = now.at(-1);
     const profiles = n.kind === 'on' && c.profiles.length ? `${L.ctl(h.profile, h.profileAsks)}${L.seg(c.profiles.map((p, i) => ({ t: p.name, at: act(`tp${i}`, p.tap_action) })), w.switchProfile)}` : '';
     return L.sec(L.head(c.name, n.kind === 'on' ? n.big : n.kind === 'off' ? w.words.off : w.words.unavailable), L.hbox(power, L.btn(w.remote, act('tvre', c.buttons.remote))),
-      L.row(cap(w.today), total, { sub: n.kind === 'on' ? n.note : last && last.end !== null ? h.lastEnded(last.app, clockAt(last.end, x.tz)) : '', at: x.history('tvh', { title: c.name, entity: c.entity, color: 'indigo', history: { entity: c.entity, ...ONOFF, active: ['on', 'playing', 'paused', 'idle', 'standby', 'buffering'] } }) }),
+      L.row(cap(w.today), total, { sub: n.kind === 'on' ? (last?.end === null && now.length === 1 ? h.watching(clockAt(last.start, x.tz)) : n.note) : last && last.end !== null ? h.lastEnded(last.app, clockAt(last.end, x.tz)) : '', at: x.history('tvh', { title: c.name, entity: c.entity, color: 'indigo', history: { entity: c.entity, ...ONOFF, active: ['on', 'playing', 'paused', 'idle', 'standby', 'buffering'] } }) }),
       strip(now, today, tomorrow, h.sessions(w.today)),
       L.row(cap(w.yesterday), yesterday === null ? '–' : durText(yesterday, x.lang), { sub: avg === null ? '' : h.weekMean(durText(avg, x.lang)) }),
       week && week.error ? L.say(w.dataFailed, true) : L.col(cols, past), L.col(...lanes), profiles);
@@ -116,19 +116,17 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
 
   function alarm(x) {
     const c = x.conf.toad, w = x.w, L = x.look;
-    const said = c.states.find(r => c.alarms.some(a => stateIs(stateOf(x.s, a.entity), r.state)));
+    // HA's own dialog arms it, so each part says how it stands and leads there
     const parts = c.alarms.map((a, k) => {
-      const s = stateOf(x.s, a.entity);
-      return `<div class="col"><button type="button" class="part press" ${x.on(`aa${k}`, () => x.more(a.entity))}>${esc(a.name)}</button>${L.seg(c.modes.map((m, i) => ({ t: m.name, on: s === m.state, at: x.on(`a${k}${i}`, () => x.more(a.entity)) })), `${c.title}, ${a.name}`)}</div>`;
+      const s = stateOf(x.s, a.entity), said = c.states.find(r => stateIs(s, r.state));
+      return L.link(a.name, said ? said.text : w.notKnown, x.on(`a${k}`, () => x.more(a.entity)));
     });
     const rows = c.guard.map((g, i) => {
       const note = cellNote(g, x.s, x.lang), v = cellValue(g, x.s, x.lang);
       return L.row(g.name, v, { sub: note, warn: cellTone(g, x.s) === 'bad', at: x.history(`g${i}`, cellSheet(g, x.s, x.lang)) });
     });
-    return L.sec(L.head(c.title, said ? said.text : w.notKnown), ...parts, L.col(...rows), L.say(c.notice));
+    return L.sec(L.head(c.title), L.col(...parts), L.col(...rows), L.say(c.notice));
   }
 
-  const css = '.part{align-self:flex-start;font-size:15px;line-height:20px}';
-
-  return { exports: { doorsNow, motionSpans, daySpans, sessionsRequest, lightRows }, elements: [], content: { sections: x => [doors(x), x.look.sec(...lightRows(x, 'light', x.conf.toad.light)), tv(x), motion(x), alarm(x)], trail, css } };
+  return { exports: { doorsNow, motionSpans, daySpans, sessionsRequest, lightRows }, elements: [], content: { sections: x => [doors(x), x.look.sec(...lightRows(x, 'light', x.conf.toad.light)), tv(x), motion(x), alarm(x)], trail } };
 }

@@ -1,7 +1,7 @@
 # ADR-023: The 3D house is the page
 
-- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers
-- **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, and the theme a card follows), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (where the layer switches are)
+- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers; amended 2026-12-26: a press is answered, and what the weather at the top says is not said again
+- **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, the theme a card follows, and actions through HA), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (where the layer switches are)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md) (the history sheet), [ADR-020](020-energia-one-period-and-one-unit.md) (one period and one unit), [ADR-021](021-the-card-is-a-committed-bundle.md)
 
 ## Context
@@ -26,10 +26,14 @@ first: contents added to a finished page later had turned out ugly before.
 3. **Nothing of the Overview's pages is lost.** `tests/dashboard/test_trial.py` compares every entity, statistic, attribute,
    action and confirmation of the pages it replaces with the trial, and names what is left out with its reason. The settings
    subviews, the camera pages and Süsteem stay in the Overview, linked; the 3D view stays there without a link, since
-   Õu has its switches (amended 2026-12-24).
+   Õu has its switches (amended 2026-12-24). Left out since 2026-12-26, as the weather at the top of every place says it: the
+   outdoor temperature in Kliima and the rain now as a value of its own in Õu, whose headline says it and opens its history.
+   An alarm's modes were buttons that only opened HA's dialog: each part is a row that says how it stands and leads there.
 4. **The front page shows values, not buttons.** It speaks when something needs doing: a fault, an armed alarm, a door left
    open, the bin's evening. The house on it marks the devices seen from outside, the cameras and the pergola, as the old
-   front page did; a switch in the settings takes them off, for that browser (amended 2026-12-24, the operator's call).
+   front page did; a switch in the settings takes them off, for that browser (amended 2026-12-24, the operator's call). In Toad only the
+   rooms' devices and the motion sensors are marked: the yard's lay under the page's own buttons or off its edge (amended
+   2026-12-26).
 5. **The page card owns the whole view.** ADR-002 turned that down, since a view of one card loses HA's sections and
    `visibility`. Here one canvas has to live on across the places, and what shows only at times is the page's own rule.
    The card is still zero-import modules under `cards/parts/`, one per place, and reuses the A3 cards' data code: only the
@@ -48,6 +52,10 @@ first: contents added to a finished page later had turned out ugly before.
 9. **The demo opens with it too** (amended 2026-12-23, the operator's call; it first left the trial out). khe.ee/ha shows the
    house page, what it links to and the 3D view by its address: `dashboard.live(old=False)`, the switch that also takes the old pages from the house
    when their time is up. A scenario names the place it is told in and moves on between them.
+10. **A press is answered** (2026-12-26). A switch and a light's tone move at once and every press is written; one whose entity
+   has not followed in 35 seconds, or whose call HA refused, goes back and says "Ei õnnestunud" until it follows, or for a minute. The limit is
+   over the half minute between two polls of the pergola's lamps. The roof reports nothing, so under its buttons stands which
+   command was sent and when; that HA took the call does not say that the motor did. What asks first goes through HA's dialog.
 
 ## Alternatives considered
 

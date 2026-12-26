@@ -165,7 +165,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   .wide .wx .t{font-size:60px;line-height:62px;letter-spacing:-.025em}
   .wide .wx .r{font-size:17px;line-height:22px}
   .wide .who{position:absolute;left:36px;bottom:calc(var(--sb) + 28px)}
-  .wide .who button{width:44px;height:44px;border-radius:22px}
+  .wide .who button{width:44px;height:44px;border-radius:22px;background:var(--sheet)}
   .wide .dim{right:auto;width:520px;height:260px;background:radial-gradient(ellipse at 0 0,var(--scrim) 0,var(--scrim0) 70%)}
   .wide .sheet,.wide .set{position:absolute;left:auto;right:${EDGE}px;top:calc(var(--st) + ${EDGE}px);bottom:calc(var(--sb) + ${EDGE}px);width:var(--panel);min-height:0;padding:28px 26px 40px;border-radius:30px;gap:42px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
   .wide .grab{display:none}
@@ -175,7 +175,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   .wide.down .body{display:none}
   .wide.down .mdl{display:block}
   .wide.down .sheet:not(.has){visibility:hidden}
-  .wide .grip{position:absolute;z-index:1;top:50%;right:calc(var(--panel) + ${EDGE + 12}px);width:44px;height:44px;margin-top:-22px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center}
+  .wide .grip{position:absolute;z-index:1;top:50%;right:calc(var(--panel) + ${EDGE + 12}px);width:44px;height:44px;margin-top:-22px;border-radius:22px;background:var(--sheet);display:flex;align-items:center;justify-content:center}
   .page[data-place="maja"] .grip,.side .grip{display:none}
   .wide.down:not(:has(.sheet.has)) .grip{right:${EDGE}px}
   .wide.down .grip svg{transform:scaleX(-1)}
@@ -196,7 +196,9 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   @media (prefers-reduced-motion:reduce){.in{animation:none}}
   `;
 
-  const STEP_SETTLE = 1500, STEP_WAIT = 60e3, SLIDE_WAIT = 5e3, LOADS = 40, IDLE = 5 * 60e3;
+  const STEP_SETTLE = 1500, STEP_WAIT = 60e3, SENT = 10 * 60e3;
+  // a device that is polled, not pushed, says so within half a minute; what it did not do is said for a minute
+  const TAKES = 35e3, REFUSED = 60e3, SLIDE_WAIT = 5e3, LOADS = 40, IDLE = 5 * 60e3;
 
   const percentile = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0;
 
@@ -219,6 +221,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._sliders = new Map();
       this._points = new Map();
       this._steps = new Map();
+      this._wants = new Map();
       this._stills = new Map();
       this._live = {};
       this._liveIds = [];
@@ -399,10 +402,18 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, low: this._low ? this._foot : 0, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
       h.stage = {
-        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._place === 'maja' ? this._config.front?.outdoor?.entity : null, covered: this._covered,
+        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._unmarked(), covered: this._covered,
         inset,
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };
+    }
+    // the front says the temperature outdoors itself, and in Toad what stands in the yard is no room's: there its marks
+    // would lie under the page's own buttons
+    _unmarked() {
+      if (this._place === 'maja') return [this._config.front?.outdoor?.entity].filter(Boolean);
+      if (this._place !== 'toad') return [];
+      const { rooms = [], devices = [] } = this._config.house.model, indoors = new Set(rooms.map(r => r.id));
+      return devices.filter(d => !indoors.has(d.room) && d.type !== 'motion').map(d => d.entity);
     }
     // `write` is how the address takes it: an entry of its own, in place of the one there, or none when history moved the
     // page; `to` names a control whose section the contents open at
@@ -579,6 +590,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       for (const [id, t] of Object.entries(liveOn(this._prev, hass.states, this._liveIds))) this._live[id] = [...(this._live[id] || []).filter(x => x > day), t];
       this._prev = Object.fromEntries(this._liveIds.map(id => [id, hass.states[id]]));
       super.hass = hass;
+      this._followed();
       if (this._house) this._house.hass = hass;
     }
     get hass() { return this._hass; }
@@ -622,6 +634,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       if (this._side) this._slots(el.set, side.settings(x));
       const trail = this._place === 'toad' && contents.toad?.trail ? contents.toad.trail(x) : null, key = JSON.stringify(trail);
       if (key !== this._trailKey) { this._trailKey = key; this._trail = trail; this._stage(); }
+      // a chart that is gone takes its picked slot with it, so that one drawn later starts from its whole
+      for (const p of ['_hot', '_sel']) if (this[p] && !this._page.querySelector(`[data-plot="${CSS.escape(this[p].k)}"]`)) this[p] = null;
       if (this._sheet) this._sheet.live();
       this._stillsOn();
     }
@@ -657,7 +671,27 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
         slide: (k, f) => { this._sliders.set(k, f); return k; },
         // a state as the page writes it, and a switch for one
         read: (entity, decimals = 0, opts) => tight(valueText(hass.states[entity], decimals, this._lang, opts)),
-        toggle: (k, entity, name) => { const st = hass.states[entity]; this._acts.set(k, actionDetail(entity, { action: 'toggle' })); return look.sw(!!st && st.state === 'on', name, `data-k="${esc(k)}"`, !hasValue(st)); },
+        // a switch with its name and what is said of it, or that it did not take; `also` is a choice of the same device
+        control: (k, entity, name, sub, { aria = name, at = '', also } = {}) => {
+          const st = hass.states[entity], known = hasValue(st), on = this._wanted(k, st && st.state) === 'on', failed = [k, also].some(i => this._wants.get(i)?.failed);
+          this._acts.set(k, () => { if (on) this._forget(also); this._want(k, entity, on ? 'off' : 'on', ['homeassistant', on ? 'turn_off' : 'turn_on', { entity_id: entity }]); });
+          return look.ctl(name, !known ? this._w.words.unavailable : failed ? this._w.failed : sub, look.sw(on, aria, `data-k="${esc(k)}"`, !known), at);
+        },
+        // a select's options as a row of buttons; `over` is the switch of the same device, whose press this one takes over. A
+        // choice on its way can be neither the one nor the other for a moment, several lamps changing one by one
+        choose: (k, entity, options, over) => {
+          const st = hass.states[entity], now = this._wanted(k, st && st.state), live = hasValue(st) || !!this._wants.get(k);
+          return options.map(option => {
+            const key = `${k}-${option}`;
+            this._acts.set(key, () => { if (option === now) return; this._yield(over, 'on'); this._want(k, entity, option, [entity.split('.')[0], 'select_option', { entity_id: entity, option }]); });
+            return { t: option, on: option === now, at: live ? `data-k="${esc(key)}"` : '' };
+          });
+        },
+        // something else was asked of the same device, and comes to v for its switch
+        yields: (k, v) => { this._yield(k, v); this._later(); },
+        // a command to a device that never says what it did: `sent` is the last one, { name, at, failed }, for ten minutes
+        command: (k, name, { perform_action, target, data }) => { this._acts.set(k, () => this._command(name, perform_action, { ...target, ...data })); return `data-k="${esc(k)}"`; },
+        sent: () => (this._sent && now - this._sent.at < SENT ? this._sent : null),
         go: (p, to) => this._go(p, { to }), side: on => this._openSide(on), menu: () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })),
         // whether the front's house has its devices marked, and the switch for it
         marks: name => { this._acts.set('marks', () => { mark(!marked); this._stage(); this._later(); }); return look.sw(marked, name, 'data-k="marks"'); },
@@ -850,6 +884,40 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       p.now = v;
       if (p.sent && v === p.v) { clearTimeout(p.drop); this._steps.delete(k); return v; }
       return p.failed ? v : p.v;
+    }
+    // A switch or a choice says what was pressed until its entity follows; every press is written, so the last one wins
+    // whatever HA has said of the one before. It is done when a state newer than the press says it, wherever the page
+    // stands by then, and one still elsewhere after TAKES has failed, until it follows or for a minute.
+    _want(k, entity, v, call) {
+      this._forget(k);
+      const p = { entity, v, from: this._hass.states[entity], failed: false };
+      const fail = () => {
+        if (this._wants.get(k) !== p) return;
+        clearTimeout(p.timer);
+        if (this._hass.states[entity]?.state === v) this._wants.delete(k);
+        else { p.failed = true; p.timer = setTimeout(() => { this._wants.delete(k); this._later(); }, REFUSED); }
+        this._later();
+      };
+      p.timer = setTimeout(fail, TAKES);
+      this._wants.set(k, p);
+      Promise.resolve(this._hass.callService(...call)).catch(fail);
+      this._drawNow();
+    }
+    _wanted(k, v) { const p = this._wants.get(k); return p && !p.failed ? p.v : v; }
+    _forget(k) { clearTimeout(this._wants.get(k)?.timer); this._wants.delete(k); }
+    // a press that says otherwise no longer holds; one that says the same goes on waiting for its answer
+    _yield(k, v) { const p = this._wants.get(k); if (p && (p.failed || p.v !== v)) this._forget(k); }
+    _followed() {
+      for (const [k, p] of this._wants) {
+        const st = this._hass.states[p.entity];
+        // one that no longer answers says that itself
+        if (!st || (st !== p.from && (st.state === 'unavailable' || st.state === p.v))) this._forget(k);
+      }
+    }
+    _command(name, service, data) {
+      const s = (this._sent = { name, at: Date.now(), failed: false });
+      Promise.resolve(this._hass.callService(...service.split('.'), data)).catch(() => { s.failed = true; this._later(); });
+      this._later();
     }
     _settle(k, v, make) {
       const p = this._steps.get(k) || {};

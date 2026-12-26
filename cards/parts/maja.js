@@ -2,7 +2,7 @@
 // values; and the settings panel, which every place opens.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, statusItems, forecastRequest, forecastHours, wetCondition } = {}) {
+export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, statusItems, forecastRequest, forecastHours, wetHour } = {}) {
   const MINUTE = 60e3;
 
   // the hours of the forecast, from the page's shared request
@@ -13,12 +13,12 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
   // what falls next out of a forecast's rows, one line: when it starts, or while it falls when it ends; '' without rows
   function nextRain(rows, w, tz, falling = false) {
     if (!rows.length) return '';
-    const wet = r => r.p > 0 || wetCondition(r.cond), at = r => String(Number(hourOfDay(r.t, tz)));
-    if (falling || wet(rows[0])) {
-      const dry = rows.findIndex((r, i) => i > 0 && !wet(r));
+    const at = r => String(Number(hourOfDay(r.t, tz)));
+    if (falling || wetHour(rows[0])) {
+      const dry = rows.findIndex((r, i) => i > 0 && !wetHour(r));
       return dry < 0 ? w.wetOn : w.wetUntil(at(rows[dry]));
     }
-    const first = rows.find(wet);
+    const first = rows.find(wetHour);
     if (!first) return w.dryAhead;
     return w.wetFrom(SNOW.has(first.cond) ? w.snow : RAIN.has(first.cond) ? w.rain : w.wet, at(first));
   }

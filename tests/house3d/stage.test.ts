@@ -79,11 +79,11 @@ describe('a bare card', () => {
   });
 
   test('a device whose value the page says has no marker, until another place asks for them all', () => {
-    const sets: string[][] = [], e = engine(), devices = [{ entity: 'sensor.out', icon: 'sensor' }, { entity: 'camera.gate', icon: 'camera' }];
+    const sets: string[][] = [], e = engine(), devices = [{ entity: 'sensor.out', type: 'sensor', pos: [0, 0, 0] }, { entity: 'camera.gate', type: 'camera', pos: [1, 0, 0] }];
     const el = bare({ _bare: true, _stage: null, _pushed: true, _devices: devices, _states: new Map(), _rooms: new Set(), _lang: 'et', _config: { model: { rooms: [] }, bare: true }, _pushCar() {}, _glowTick() {}, _stateText: () => '', style: { setProperty() {} },
-      _view: { ...e.view, failed: false, setMarkers: (m: { id: string }[]) => sets.push(m.map((x) => x.id)), setRoomChips() {} } });
-    el.stage = stage({ markers: true, unmarked: 'sensor.out' });
-    el.stage = stage({ markers: true, unmarked: 'sensor.out', turn: 1 });
+      _view: { ...e.view, failed: false, setMarkers: (m: { id: string; pos?: unknown }[]) => sets.push(m.filter((x) => x.pos).map((x) => x.id)), setRoomChips() {} } });
+    el.stage = stage({ markers: true, unmarked: ['sensor.out'] });
+    el.stage = stage({ markers: true, unmarked: ['sensor.out'], turn: 1 });
     el.stage = stage({ markers: true, turn: 2 });
     expect(sets).toEqual([['camera.gate'], ['sensor.out', 'camera.gate']]);
   });
