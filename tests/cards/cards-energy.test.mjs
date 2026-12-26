@@ -235,8 +235,8 @@ test('months: from the 3rd this month is first, at its pace, and compared with l
   const say = (eur, lang) => table({ ...HOUSE, '2026-12': [500, eur] }, cutoff + 5 * 3600e3, { kwh: 500, eur }, cutoff, lang).say;
   assert.equal(say(125), 'Selle tempoga sama palju kui novembris: tarbimine 0 %, hind 0 %.');
   assert.equal(say(139), 'Selle tempoga novembrist 28 € kallim: tarbimine 0 %, hind +11 %.');
-  assert.equal(say(113, 'en'), 'At this pace 24 € cheaper than November: use 0 %, price −10 %.');
-  assert.equal(say(125, 'en'), 'At this pace the same as in November: use 0 %, price 0 %.');
+  assert.equal(say(113, 'en'), 'On track to cost €24 less than November: use 0 %, price −10 %.');
+  assert.equal(say(125, 'en'), 'On track to cost the same as in November: use 0 %, price 0 %.');
 });
 
 test('months: the sentence without a pace, the same € and January against December', () => {
