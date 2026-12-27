@@ -845,6 +845,22 @@ test('a wide screen puts the panel aside by its button, and a phone on its side 
   }
 });
 
+test('the front stands closer on a large screen, and flies when the page grows into one', async ({ page }) => {
+  const stage = (): Promise<any> => page.evaluate(() => { const { place, home, turn } = (window as any).page._house.stage; return { place, home, turn }; });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page, '?stub');
+  const small = await stage();
+  expect(small).toMatchObject({ place: 'home', home: true });
+  await page.setViewportSize({ width: 1480, height: 924 });
+  await expect.poll(async () => (await stage()).turn).toBeGreaterThan(small.turn);
+  const large = await stage();
+  expect(large).toMatchObject({ place: { azimuth: 25, elevation: 27 }, home: true });
+  // a size that keeps the framing keeps the camera where the hand left it
+  await page.setViewportSize({ width: 1600, height: 924 });
+  await page.waitForTimeout(300);
+  expect((await stage()).turn).toBe(large.turn);
+});
+
 test('a finger drawn up or down over a slider leaves it as it was', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'touch by CDP');
   await page.setViewportSize(SIZES[2]);
