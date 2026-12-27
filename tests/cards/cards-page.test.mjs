@@ -114,9 +114,12 @@ test('a view frames the house without its outbuildings and paving, its street si
   // a house without a pergola or rooms is framed whole
   assert.equal(frameOf('pergola', { rooms: MODEL.rooms }), undefined);
   assert.equal(frameOf('rooms', {}), undefined);
-  // Maja shows the whole plot where there is room beside it, the buildings, outbuildings too, on an upright phone
+  // Maja shows the whole plot where there is room beside it, the buildings, outbuildings too, on an upright phone, and the
+  // house with the yard next to it on a large screen
   assert.equal(placeOf(VIEWS.maja, MODEL, false), 'home');
   assert.deepEqual(placeOf(VIEWS.maja, MODEL).box, [1, -9, 33, 2, 3, 0]);
+  const { box, azimuth, elevation } = placeOf({ ...VIEWS.maja, ...VIEWS.maja.large }, MODEL, false);
+  assert.deepEqual([azimuth, elevation, ...box.slice(0, 4)], [25, 27, -11, -7, 15, 15]);
   assert.equal('box' in placeOf(VIEWS.ou, {}), false);
   assert.deepEqual(placeOf(VIEWS.toad, MODEL).box.slice(0, 4), [0, 0, 10, 8]);
 });

@@ -347,7 +347,8 @@ Without the house model it saves nothing, as the first page would go. The page i
   the device itself and shows the numbers on the page: neither HA's app nor the
   tablet's browser lends its own tools.
 - **The camera's places** are `VIEWS` in `house.js`; `views` in the card's
-  config changes any of them.
+  config changes any of them, and a view's `large` only the front on a large
+  screen, where it stands closer.
 - **The sheet's two rests** on a phone are scroll snap stops (`.stop`), `--drop` apart; `_low` is the
   state both screens share. The strip in Õu asks the 3D card through `scene`, `showLayer`, `showMoment` and `item`.
 - **HA's own menu** opens from the settings panel, since the page covers HA's

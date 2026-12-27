@@ -9,8 +9,9 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   // Where the camera stands in each place: degrees round from the street and up, what it frames and how close, whether the
   // roof is off, and how much of a phone's height the sheet leaves to the house. `views` in the config changes any of them.
   const VIEWS = {
-    // the whole plot, or where the part of the screen left to it is upright and would leave the house small, the buildings
-    maja: { home: true, azimuth: 27, elevation: 37, frame: 'buildings', margin: 0, markers: true },
+    // the whole plot, or where the part of the screen left to it is upright and would leave the house small, the buildings;
+    // on a large screen the house, its box moved out by `pad` metres, the most on the price's side to keep the plot from under it
+    maja: { home: true, azimuth: 27, elevation: 37, frame: 'buildings', margin: 0, markers: true, large: { home: false, azimuth: 25, elevation: 27, frame: 'rooms', pad: [-11, -7, 5, 7] } },
     toad: { azimuth: 0, elevation: 86, frame: 'rooms', margin: 0.02, open: true, markers: true, sheet: 0.6 },
     kliima: { azimuth: 25, elevation: 46, frame: 'rooms', margin: 0, open: true, sheet: 0.557 },
     energia: { azimuth: 33, elevation: 21, frame: 'street', margin: 0, sheet: 0.535 },
@@ -62,6 +63,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   function placeOf(view, model, upright = true) {
     if (view.home && !upright) return 'home';
     let box = frameOf(view.frame, model);
+    if (box && view.pad) box = box.map((v, i) => v + (view.pad[i] || 0));
     if (box && upright && view.trim) {
       const [x0, z0, x1, z1, ...up] = box, dx = (x1 - x0) * view.trim, dz = (z1 - z0) * view.trim;
       box = [x0 + dx, z0 + dz, x1 - dx, z1 - dz, ...up];
@@ -247,7 +249,10 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       // what was read was another config's, or a demo's before it began again
       this._loads.clear();
       this._live = {};
-      this._views = Object.fromEntries(PLACES.map(p => [p, { ...VIEWS[p], ...(config.views || {})[p] }]));
+      this._views = Object.fromEntries(PLACES.map(p => {
+        const own = (config.views || {})[p] || {};
+        return [p, { ...VIEWS[p], ...own, large: { ...VIEWS[p].large, ...own, ...own.large } }];
+      }));
       if (this._house) this._house.setConfig(this._houseConfig());
     }
     // a wide screen has room round the house, so it stands closer there; a new margin would mount the house again, so it
@@ -378,7 +383,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       // of the page's own size: HA's sidebar takes its part of the window
       this._page.classList.toggle('wide', wide);
       this._page.classList.toggle('low', height <= 520);
-      this._page.classList.toggle('snug', height <= 520 || width <= 1370);
+      const snug = height <= 520 || width <= 1370;
+      this._page.classList.toggle('snug', snug);
       const top = Math.round(height * (this._views[this._place].sheet || 0)), safeFoot = wide ? 0 : parseFloat(getComputedStyle(this._el.nav).paddingBottom) || 0;
       // what stays of the sheet when it is drawn down: its handle, with Õu's controls under it, over the places' buttons
       const own = this._el.low.offsetHeight, foot = 58 + safeFoot + 30 + (own ? own + 14 : 0), drop = wide || !top ? 0 : Math.max(0, height - foot - top);
@@ -388,7 +394,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._page.style.setProperty('--drop', `${drop}px`);
       if (drop !== this._drop) { const was = this._drop || 0; this._drop = drop; if (!this._low) this._el.scroll.scrollTop = drop + Math.max(0, at - was); }
       this._page.style.setProperty('--panel', `${panelOf(width)}px`);
-      this._size = { width, height, wide, safe: Math.max(0, parseFloat(getComputedStyle(this._el.air).paddingTop) - 22) || 0 };
+      this._size = { width, height, wide, snug, safe: Math.max(0, parseFloat(getComputedStyle(this._el.air).paddingTop) - 22) || 0 };
       this._fade();
       this._stage();
       // the front page's values stand under the weather block on a wide screen
@@ -401,8 +407,11 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       const place = this._views[this._place], view = this._low ? { ...place, margin: place.margin + 0.06, ...place.low } : place, model = this._config.house.model;
       const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, low: this._low ? this._foot : 0, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
+      // the house flies only on a new turn: HA's sidebar folded, or a tablet turned, is one where it changes the front's framing
+      const large = !!view.home && size.wide && !size.snug && !upright;
+      if (large !== this._large) { this._large = large; this._turn += 1; }
       h.stage = {
-        place: placeOf(view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._unmarked(), covered: this._covered,
+        place: placeOf(large ? { ...view, ...view.large } : view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._unmarked(), covered: this._covered,
         inset,
         trail: this._place === 'toad' && !this._room ? this._trail || null : null
       };
