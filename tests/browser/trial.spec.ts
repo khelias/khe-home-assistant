@@ -152,29 +152,31 @@ for (const size of SIZES) test(`every control calls the service it says, asking 
   const did = await pressAll(page);
   const c = page_, own = (k: string): any => { expect(did, k).toHaveProperty(k); return did[k]; };
   // Toad: the light, the TV and the alarm, which HA's own dialog arms
-  expect(own('light-on')).toMatchObject({ service: 'toggle', entity: c.toad.light.entity });
-  for (const k of ['a00', 'a13']) expect(own(k).service).toBe('more-info');
+  const turns = (k: string, entity: string): void => { const d = own(k); expect(d.service, k).toMatch(/^homeassistant\.turn_(on|off)$/); expect(d.data, k).toEqual({ entity_id: entity }); };
+  turns('light-on', c.toad.light.entity);
+  for (const k of ['a0', 'a1']) expect(own(k).service).toBe('more-info');
   expect(own('tvre')).toMatchObject({ service: 'more-info' });
   const { tv } = c.toad, power = did['tvoff'] ?? own('tvon');
   expect(power).toMatchObject('tvoff' in did ? { service: 'media_player.turn_off', confirm: tv.buttons.power_off.confirmation.text } : { service: 'media_player.turn_on' });
   // a light's whites, but for the one it has now
   for (const [k, { tone, tones }] of [['light', c.toad.light], ['pergola', c.ou.pergola.light]] as const) {
-    const asked = tones.map((t: string, i: number) => [did[`${k}-${i}`], t]).filter(([d]: any) => d);
+    const asked = tones.map((t: string) => [did[`${k}-tone-${t}`], t]).filter(([d]: any) => d);
     expect(asked.length, k).toBeGreaterThanOrEqual(tones.length - 1);
-    for (const [d, t] of asked) expect(d).toMatchObject({ service: `${tone.split('.')[0]}.select_option`, target: tone, data: { option: t } });
+    for (const [d, t] of asked) expect(d).toMatchObject({ service: `${tone.split('.')[0]}.select_option`, data: { entity_id: tone, option: t } });
   }
   // Kliima: both price rules, the boost and the ventilation's modes ask as today
-  expect(own('hauto')).toMatchObject({ service: 'toggle', entity: c.kliima.heating.auto.entity });
-  expect(own('wauto')).toMatchObject({ service: 'toggle', entity: c.kliima.water.auto.entity });
+  turns('hauto', c.kliima.heating.auto.entity);
+  turns('wauto', c.kliima.water.auto.entity);
   expect(own('boost')).toMatchObject({ service: 'water_heater.set_operation_mode', confirm: c.kliima.water.boost.start.confirmation.text });
   const modes = c.kliima.air.modes.map((m: any, i: number) => [did[`vm${i}`], m]).filter(([d]: any) => d);
   expect(modes.length).toBeGreaterThanOrEqual(2);
   for (const [d, m] of modes) expect(d).toMatchObject({ service: 'select.select_option', data: { option: m.option }, confirm: m.confirm });
   // Õu: the roof's three commands, the light, both rules, a camera
   expect(['roof0', 'roof1', 'roof2'].map((k) => own(k).service)).toEqual(['cover.open_cover', 'cover.stop_cover', 'cover.close_cover']);
-  expect(own('pergola-on')).toMatchObject({ service: 'toggle', entity: c.ou.pergola.light.entity });
-  expect(own('rule0')).toMatchObject({ service: 'toggle', entity: c.ou.rules[0].entity });
-  expect(own('rule1')).toMatchObject({ service: 'toggle', entity: c.ou.rules[1].entity });
+  for (const i of [0, 1, 2]) expect(own(`roof${i}`).data).toEqual({ entity_id: c.ou.pergola.roof });
+  turns('pergola-on', c.ou.pergola.light.entity);
+  turns('rule0', c.ou.rules[0].entity);
+  turns('rule1', c.ou.rules[1].entity);
   expect(own('cam0')).toMatchObject({ service: 'navigate', path: c.ou.cameras.list[0].tap_action.navigation_path });
   expect(own('all')).toMatchObject({ service: 'navigate', path: '/energy' });
 });
@@ -521,9 +523,25 @@ test('a drizzle too small to round is not called 0 mm', async ({ page }) => {
   await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: '0.03' } } }; }, rain);
   await press(page, 'go-ou');
   await expect(page.locator('khe-house-page .sheet .big').first()).toContainText('<0,1 mm');
-  // a word instead of a number is written as it is
+  // a word instead of a number is written as it is, and is not called dry
   await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: 'None' } } }; }, rain);
-  await expect(page.locator('khe-house-page .sheet .cells').first()).toContainText('None');
+  await expect(page.locator('khe-house-page .sheet .big').first()).toContainText('None');
+  await expect(page.locator('khe-house-page .sheet .big').first()).not.toContainText('Kuiv');
+});
+
+test("the TV's line says its running session's length only when it is not all of today", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  await press(page, 'go-toad');
+  const { tv } = page_.toad, said = page.locator('khe-house-page [data-k="tvh"] small');
+  const before = (seconds: number) => page.evaluate(([e, list, s]) => {
+    const el = (window as any).page, h = el.hass, now = Math.floor(Date.now() / 1000), day = new Date().toLocaleDateString('sv', { timeZone: h.config.time_zone });
+    el.hass = { ...h, states: { ...h.states, [e as string]: { ...h.states[e as string], state: 'on' }, [list as string]: { state: day, attributes: { seansid: [{ app: 'A', start: now - 1300, end: now - 1300 + (s as number) }, { app: 'B', start: now - 600, end: null }] } } } };
+  }, [tv.entity, tv.sessions, seconds] as const);
+  await before(1);
+  await expect(said).toHaveText(/^alates \d\d:\d\d$/);
+  await before(300);
+  await expect(said).toHaveText(/^10 min, alates \d\d:\d\d$/);
 });
 
 test('what is wrong or armed pushes the front page\'s values down instead of covering them', async ({ page }) => {
@@ -605,22 +623,206 @@ test('the sheet goes down in every place, and Õu keeps the house\'s time, seaso
   await expect.poll(async () => (await at('layers')).find((l: any) => l.id === 'future').on).toBe(true);
 });
 
+// `how` stands in for HA: it takes the call and says nothing, refuses it, or passes it on
+const ha = (page: Page, how: 'silent' | 'refuse' | 'pass'): Promise<void> => page.evaluate((h) => {
+  const el = (window as any).page, w = window as any;
+  w.answer = h;
+  if (w.real) return;
+  w.real = el.hass.callService;
+  const wrap = (hass: any) => ({ ...hass, callService: (...a: any[]) => { if (w.answer === 'pass') return w.real(...a); w.calls.push({ service: `${a[0]}.${a[1]}`, data: a[2] }); return w.answer === 'refuse' ? Promise.reject(new Error('no')) : Promise.resolve(); } });
+  w.sim.subscribe(() => { el.hass = wrap(el.hass); });
+  el.hass = wrap(el.hass);
+}, how);
+const turn = (page: Page, entity: string, on: boolean): Promise<void> => page.evaluate(([e, v]) => { (window as any).sim.callService('homeassistant', v ? 'turn_on' : 'turn_off', { entity_id: e }); }, [entity, on] as const);
+
+test('a switch moves at once, and goes back when nobody answers', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.clock.install();
+  await open(page);
+  await press(page, 'go-ou');
+  await page.clock.runFor(500);
+  const rule = page_.ou.rules[0], sw = page.locator('khe-house-page [data-k="rule0"]'), said = page.locator('khe-house-page .ctl', { has: page.locator('[data-k="rule0"]') }).locator('small');
+  const state = (): Promise<string> => page.evaluate((e) => (window as any).sim.states[e].state, rule.entity);
+  const was = (await state()) === 'on', flip = String(!was), back = String(was);
+  await ha(page, 'silent');
+  await calls(page);
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  expect(await calls(page)).toEqual([{ service: `homeassistant.turn_${was ? 'off' : 'on'}`, data: { entity_id: rule.entity } }]);
+  await page.clock.runFor(34_000);
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  await page.clock.runFor(1_500);
+  await expect(sw).toHaveAttribute('aria-checked', back);
+  await expect(said).toHaveText('Ei õnnestunud');
+  // late, but it came: the switch says what is, and nothing of a failure
+  await turn(page, rule.entity, !was);
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  await expect(said).not.toHaveText('Ei õnnestunud');
+  // pressed, and the place left before the answer: it is no failure to come back to
+  await sw.click();
+  await press(page, 'go-maja');
+  await turn(page, rule.entity, was);
+  await page.clock.runFor(40_000);
+  await press(page, 'go-ou');
+  await page.clock.runFor(500);
+  await expect(sw).toHaveAttribute('aria-checked', back);
+  await expect(said).not.toHaveText('Ei õnnestunud');
+  await calls(page);
+  // refused it goes back at once, and says so for a minute
+  await ha(page, 'refuse');
+  await sw.click();
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', back);
+  await expect(said).toHaveText('Ei õnnestunud');
+  await page.clock.runFor(61_000);
+  await expect(said).not.toHaveText('Ei õnnestunud');
+  // answered it stays
+  await ha(page, 'pass');
+  await sw.click();
+  await page.clock.runFor(40_000);
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  await expect(said).not.toHaveText('Ei õnnestunud');
+  // pressed again before the answer both are written, and the answer to the first does not move it back
+  await ha(page, 'silent');
+  await calls(page);
+  await sw.click();
+  await sw.click();
+  const [first, second] = was ? ['on', 'off'] : ['off', 'on'];
+  expect((await calls(page)).map((c) => c.service)).toEqual([`homeassistant.turn_${first}`, `homeassistant.turn_${second}`]);
+  await turn(page, rule.entity, first === 'on');
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  await turn(page, rule.entity, second === 'on');
+  await page.clock.runFor(40_000);
+  await expect(sw).toHaveAttribute('aria-checked', flip);
+  await expect(said).not.toHaveText('Ei õnnestunud');
+});
+
+test('one light has one press on its way: its brightness and its tone take over from its switch', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.clock.install();
+  await open(page);
+  await press(page, 'go-toad');
+  await page.clock.runFor(500);
+  const { entity, tone, tones } = page_.toad.light, sw = page.locator('khe-house-page [data-k="light-on"]'), said = page.locator('khe-house-page .ctl', { has: page.locator('[data-k="light-on"]') });
+  const at = (t: string) => page.locator(`khe-house-page [data-k="light-tone-${t}"]`);
+  const state = (e: string, v: string): Promise<void> => page.evaluate(([id, to]) => { const el = (window as any).page, st = el.hass.states; el.hass = { ...el.hass, states: { ...st, [id!]: { ...st[id!], state: to } } }; }, [e, v]);
+  await turn(page, entity, true);
+  await state(tone, tones[0]);
+  await page.clock.runFor(100);
+  await ha(page, 'silent');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await page.locator('khe-house-page [data-sl="light"]').press('ArrowRight');
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sw.click();
+  await at(tones[3]).click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  // a press that lights it stands while its brightness and its tone are asked for
+  await turn(page, entity, false);
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  await page.locator('khe-house-page [data-sl="light"]').press('ArrowRight');
+  await at(tones[2]).click();
+  await page.clock.runFor(100);
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await turn(page, entity, true);
+  await at(tones[3]).click();
+  // the lamps change one by one: for a moment the tone is none of them, and what was pressed stands
+  await state(tone, 'unknown');
+  await page.clock.runFor(100);
+  await expect(at(tones[3])).toHaveAttribute('aria-pressed', 'true');
+  await expect(at(tones[3])).toBeEnabled();
+  await page.clock.runFor(36_000);
+  await expect(said).toContainText('Ei õnnestunud');
+  await state(tone, tones[3]);
+  await page.clock.runFor(100);
+  await expect(said).not.toContainText('Ei õnnestunud');
+});
+
+test('Õu says what falls now, what may, and nothing of a chart without rain', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.clock.install();
+  await open(page, '?stub');
+  await press(page, 'go-ou');
+  const big = page.locator('khe-house-page .sheet .big').first(), plot = page.locator('khe-house-page [data-plot="rain"]'), { rain, entity } = page_.ou.weather;
+  // the forecast's first hour as given, the rest dry; it is asked for once an hour, so an hour goes by
+  const weather = async (now: string, first: object) => { await page.clock.fastForward('01:00:00'); await page.evaluate(([id, w, v, f]) => {
+    const el = (window as any).page, t0 = Math.floor(Date.now() / 36e5) * 36e5, st = el.hass.states;
+    const forecast = Array.from({ length: 24 }, (_, i) => ({ datetime: new Date(t0 + i * 36e5).toISOString(), condition: 'cloudy', precipitation: 0, temperature: 3, ...(i ? {} : (f as object)) }));
+    const real = el.hass.callWS;
+    el.hass = { ...el.hass, states: { ...st, [id as string]: { ...st[id as string], state: v } }, callWS: (m: any) => (m.type === 'call_service' && m.domain === 'weather' ? Promise.resolve({ response: { [w as string]: { forecast } } }) : real(m)) };
+  }, [rain, entity, now, first] as const); await page.clock.runFor(200); };
+  await weather('0.4', { condition: 'rainy', precipitation: 0.4 });
+  await expect(big).toContainText('Sajab');
+  await expect(plot).toBeVisible();
+  // an hour is picked, and the forecast that comes next has no rain to pick from
+  await plot.click();
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(100);
+  await expect(big).toContainText('Kell');
+  await weather('0', {});
+  await expect(big).toContainText('Kuiv');
+  await expect(big).not.toContainText('Kell');
+  await expect(plot).toHaveCount(0);
+  await weather('0', { condition: 'snowy' });
+  await expect(big).toContainText('Võib sadada');
+});
+
+test('the roof says what it was sent, for ten minutes', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.clock.install();
+  await open(page);
+  await press(page, 'go-ou');
+  await page.clock.runFor(500);
+  const said = page.locator('khe-house-page [role="status"]');
+  await expect(said).toHaveText('Katus ei teata, kas ta on lahti või kinni.');
+  await press(page, 'roof2');
+  await page.clock.runFor(100);
+  await expect(said).toHaveText(/^Sulge: käsk saadetud \d\d:\d\d$/);
+  await ha(page, 'refuse');
+  await press(page, 'roof0');
+  await page.clock.runFor(100);
+  await expect(said).toHaveText('Ava: ei õnnestunud');
+  await page.clock.runFor(11 * 60e3);
+  await expect(said).toHaveText('Katus ei teata, kas ta on lahti või kinni.');
+});
+
+test('each part of the alarm says how it stands and leads to its dialog', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page);
+  await press(page, 'go-toad');
+  const a = page_.toad.alarms[0].entity, row = page.locator('khe-house-page [data-k="a0"]');
+  for (const [s, text] of [['disarmed', 'valvest maas'], ['armed_night', 'öö valves'], ['armed_vacation', 'valves'], ['pending', 'sisenemise viivitus'], ['triggered', 'häire'], ['unavailable', 'pole teada']]) {
+    await page.evaluate(([e, v]) => { const el = (window as any).page, st = el.hass.states; el.hass = { ...el.hass, states: { ...st, [e!]: { ...st[e!], state: v } } }; }, [a, s]);
+    await expect(row.locator('small'), s).toHaveText(text!);
+  }
+  await calls(page);
+  await row.click();
+  expect(await calls(page)).toMatchObject([{ service: 'more-info', entity: a }]);
+});
+
 test('the front marks the devices but the one whose value it says, and a switch in the settings takes them off for good', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
-  const marks = (): Promise<any> => page.evaluate(() => { const p = (window as any).page, { markers, unmarked } = p._house.stage; return [markers, unmarked === p._config.front.outdoor.entity]; });
+  const marks = (): Promise<any> => page.evaluate(() => { const p = (window as any).page, { markers, unmarked } = p._house.stage; return [markers, unmarked]; });
   await open(page, '?stub');
-  expect(await marks()).toEqual([true, true]);
+  const front = [page_.front.outdoor.entity], devices: any[] = page_.house.model.devices, yard = devices.filter((d) => !page_.house.model.rooms.some((r: any) => r.id === d.room) && d.type !== 'motion').map((d) => d.entity);
+  expect(await marks()).toEqual([true, front]);
   await press(page, 'set');
   await press(page, 'marks');
   await expect(page.locator('khe-house-page [data-k="marks"]')).toHaveAttribute('aria-checked', 'false');
-  expect(await marks()).toEqual([false, true]);
+  expect(await marks()).toEqual([false, front]);
   await press(page, 'x');
-  // Toad marks them all the same
+  // Toad marks the rooms' all the same, and none of the yard's but its motion
+  expect(yard).toEqual(expect.arrayContaining(devices.filter((d) => ['camera', 'cover'].includes(d.type)).map((d) => d.entity)));
   await press(page, 'go-toad');
-  await expect.poll(marks).toEqual([true, false]);
+  await expect.poll(marks).toEqual([true, yard]);
   await open(page, '?stub');
   await press(page, 'go-maja');
-  await expect.poll(marks).toEqual([false, true]);
+  await expect.poll(marks).toEqual([false, front]);
 });
 
 test('a wide screen puts the panel aside by its button, and a phone on its side too', async ({ page }) => {

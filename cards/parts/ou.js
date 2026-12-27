@@ -1,31 +1,34 @@
 // The house page's Õu (ADR-023): the weather by the hour, the pergola's roof and light with their two rules, the cameras.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR, actionDetail, whenText, cellSheet, countCell, lightRows, CAM_HERO, CAM_THUMB, hoursOf, nextRain, wetCondition, forecastSummary, forecastPoint, hourOfDay, cameraSlot, cameraThumbs } = {}) {
+export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR, actionDetail, clockAt, whenText, cellSheet, countCell, lightRows, CAM_HERO, CAM_THUMB, hoursOf, nextRain, wetHour, forecastSummary, forecastPoint, hourOfDay, cameraSlot, cameraThumbs } = {}) {
   const MEAN = { source: 'statistics', type: 'mean' }, ONOFF = { source: 'history' }, BARS = 72;
 
   function weather(x) {
-    const c = x.conf.ou.weather, w = x.w, h = w.house, L = x.look, rows = hoursOf(x, c.entity, c.hours), now = numOf(x.s[c.rain]) || 0;
+    const c = x.conf.ou.weather, w = x.w, h = w.house, L = x.look, rows = hoursOf(x, c.entity, c.hours), fell = numOf(x.s[c.rain]), now = fell || 0;
     // the forecast's own hour counts too: the sensor has none of it until it falls here
-    const rain = now || (rows.length ? rows[0].p : 0);
-    const j = rows.length ? x.at('rain') : null, whole = v => (Number.isInteger(+(v || 0).toFixed(1)) ? 0 : 1), mm = v => (v > 0 && v < 0.05 ? `<${fmtN(0.1, 1, x.lang)} mm` : `${fmtN(v, whole(v), x.lang)} mm`);
-    const [hour, much, cond] = j === null ? [] : forecastPoint(rows, j, x.lang, x.tz), dry = rain > 0 ? forecastSummary(rows.slice(1)).dry : null;
+    const rain = now || (rows.length ? rows[0].p : 0), wet = rows.some(wetHour), soon = rows.length > 0 && wetHour(rows[0]);
+    const j = wet ? x.at('rain') : null, whole = v => (Number.isInteger(+(v || 0).toFixed(1)) ? 0 : 1), mm = v => (v > 0 && v < 0.05 ? `<${fmtN(0.1, 1, x.lang)} mm` : `${fmtN(v, whole(v), x.lang)} mm`);
+    const [hour, much, cond] = j === null ? [] : forecastPoint(rows, j, x.lang, x.tz), dry = rain > 0 || soon ? forecastSummary(rows.slice(1), wetHour).dry : null;
     const span = ([a, b]) => `${hourOfDay(rows[a + 1].t, x.tz)}–${hourOfDay(rows[b].t + HOUR, x.tz)}`;
     // while it falls the first dry hours after this one, else when it falls next
-    const next = dry ? w.dryAt(span(dry)) : nextRain(rows, h, x.tz, rain > 0);
-    const head = j === null ? L.big(rain > 0 ? mm(rain) : w.dry, rain > 0 ? h.perHour : '', next || w.noWeather) : L.big(much, '', [hour, cond].join(', '));
+    const later = dry ? w.dryAt(span(dry)) : '', next = later || nextRain(rows, h, x.tz, rain > 0);
+    // a sensor that does not answer has not said that it is dry
+    const say = [rain > 0 ? `${mm(rain)} ${h.perHour}` : '', later, fell === null ? `${h.rainNow}: ${x.read(c.rain)}` : '', rows.length ? '' : w.noWeather].filter(Boolean).join(', ');
+    const head = j === null ? L.big(now > 0 ? h.falling : soon ? h.mayFall : fell === null ? '–' : w.dry, '', say, x.history('rain', cellSheet({ entity: c.rain, name: h.rainNow, color: 'blue', history: MEAN }, x.s, x.lang))) : L.big(much, '', [hour, cond].join(', '));
     const top = Math.max(0.5, ...rows.map(r => r.p)), most = rows.reduce((a, r) => (r.p > (a ? a.p : 0) ? r : a), null);
-    const bars = rows.map((r, i) => ({ v: r.p, c: r.p > 0 || wetCondition(r.cond) ? 'var(--s1)' : 'var(--fill2)', dim: j !== null && i !== j }));
+    const bars = rows.map((r, i) => ({ v: r.p, c: wetHour(r) ? 'var(--s1)' : 'var(--fill2)', dim: j !== null && i !== j }));
     const temps = `<div class="temps n" aria-hidden="true">${rows.filter((r, i) => i % 3 === 0).map(r => `<span><b>${r.temp === null ? '–' : `${fmtN(r.temp, 0, x.lang)}°`}</b><small>${esc(w.at(String(Number(hourOfDay(r.t, x.tz)))))}</small></span>`).join('')}</div>`;
-    const chart = rows.length ? `<div class="col"><div class="plot" ${x.point('rain', rows.length, j, w.forecastAria(rows.length), j === null ? next : `${hour}, ${much}, ${cond}`)}>${L.bars(bars, BARS, { top })}</div>${temps}</div>` : '';
+    const chart = rows.length ? `<div class="col">${wet ? `<div class="plot" ${x.point('rain', rows.length, j, w.forecastAria(rows.length), j === null ? next : `${hour}, ${much}, ${cond}`)}>${L.bars(bars, BARS, { top })}</div>` : ''}${temps}</div>` : '';
     const cells = c.cells.map((o, i) => ({ name: o.name, value: numOf(x.s[o.entity]) === null ? x.read(o.entity) : mm(numOf(x.s[o.entity])), at: x.history(`oc${i}`, cellSheet({ ...o, history: MEAN }, x.s, x.lang)) }));
-    return L.sec(head, chart, L.cells([...cells, { name: h.wettest, value: most ? mm(most.p) : '–', note: most ? w.at(String(Number(hourOfDay(most.t, x.tz)))) : '' }]));
+    return L.sec(head, chart, L.cells([...cells, ...(most ? [{ name: h.wettest, value: mm(most.p), note: w.at(String(Number(hourOfDay(most.t, x.tz)))) }] : [])]));
   }
 
   function pergola(x) {
     const c = x.conf.ou.pergola, w = x.w, h = w.house, L = x.look, on = stateOf(x.s, c.light.entity) === 'on';
-    // the roof's motor only takes commands: none of the three is ever shown as pressed
-    const roof = L.col(`<span class="cap">${esc(c.roofName)}</span>`, L.hbox(...c.roofs.map((r, i) => L.btn(r.name, x.on(`roof${i}`, actionDetail(c.roof, r.tap_action)), { off: stateOf(x.s, c.roof) === 'unavailable' }))), L.say(h.roofSilent));
+    // the roof's motor only takes commands: none of the three is ever shown as pressed, what was sent is said under them
+    const sent = x.sent(), said = !sent ? h.roofSilent : sent.failed ? h.notSent(sent.name) : h.sent(sent.name, clockAt(sent.at, x.tz));
+    const roof = L.col(`<span class="cap">${esc(c.roofName)}</span>`, L.hbox(...c.roofs.map((r, i) => L.btn(r.name, x.command(`roof${i}`, r.name, r.tap_action), { off: stateOf(x.s, c.roof) === 'unavailable' }))), `<div role="status">${L.say(said, !!sent?.failed)}</div>`);
     const off = x.s[c.offAt], sub = on && stateOf(x.s, c.lightRule) === 'on' && hasValue(off) ? h.goesOut(whenText(off.state, x.lang, x.tz, x.now)) : on ? w.words.on : w.words.off;
     return L.sec(L.head(c.title), roof, ...lightRows(x, 'pergola', c.light, sub));
   }
@@ -35,7 +38,7 @@ export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR
     return L.sec(...x.conf.ou.rules.map((r, i) => {
       const on = stateOf(x.s, r.entity) === 'on', last = ((x.s[r.rule] || {}).attributes || {}).last_triggered, end = r.ends && x.s[r.ends];
       const acted = last ? did[r.does](whenText(last, x.lang, x.tz, x.now)) : '', until = on && hasValue(end) ? h.goesOut(whenText(end.state, x.lang, x.tz, x.now)) : '';
-      return L.ctl(r.name, !hasValue(x.s[r.entity]) ? w.words.unavailable : on ? [acted, until].filter(Boolean).join(', ') || w.words.on : w.words.off, x.toggle(`rule${i}`, r.entity, r.name));
+      return x.control(`rule${i}`, r.entity, r.name, on ? [acted, until].filter(Boolean).join(', ') || w.words.on : w.words.off);
     }));
   }
 

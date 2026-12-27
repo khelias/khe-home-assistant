@@ -19,12 +19,16 @@ concurrency:
 
 jobs:
   deploy:
+    # keeps a run by hand off a branch picked by mistake
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, homelab]
     timeout-minutes: 10
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # Without it, the -v below would create an empty volume under the name
       # compose expects, and HA would start on it at the next homelab deploy.

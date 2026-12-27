@@ -15,8 +15,8 @@ export interface Stage {
   room: string | null;
   /** The devices' markers. */
   markers: boolean;
-  /** A device without a marker here: the page says its value already. */
-  unmarked?: string | null | undefined;
+  /** The devices without a marker here: the page says their value already, or they belong to another place. */
+  unmarked?: readonly string[] | undefined;
   /** The last movement on the floor, model metres. */
   trail: readonly (readonly [number, number, number])[] | null;
   /** Something covers the whole view: a picture stands in and the house stops drawing. */

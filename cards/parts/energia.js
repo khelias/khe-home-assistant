@@ -37,7 +37,7 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
     const chart = bars ? `<div class="col"><div class="plot" ${x.point('price', n, j, w.hourPrices(both), pick ? `${formatNumber(pick.v, 1, x.lang)} ${w.cents}` : '')}>${L.bars(bars.list.map((b, i) => ({ ...b, dim: j !== null && i !== j })), 84, { base: bars.base })}</div>${L.axis(both ? [w.today, w.tomorrow] : ['0', '6', '12', '18', '24'])}</div>` : L.say(w.noForecast);
     const wins = c.windows.map(v => { const at = cheapest(x.s, v, say, x.now, x.tz), s = (x.s[v.entity] || {}).attributes || {}; return L.row(v.name, at ? h.window(at.later ? w.tomorrow : '', `${hourOfDay(at.start, x.tz)}–${hourOfDay(at.end, x.tz)}`) : '–', { sub: at ? h.windowSay(formatNumber(s.keskmine, 1, x.lang), s.vahe) : '' }); });
     const tom = x.s[c.tomorrow], ready = stateOf(x.s, c.ready) === 'on' && hasValue(tom), ta = ready ? tom.attributes || {} : {};
-    return L.sec(L.head(h.price, hasValue(st) ? st.state : ''), head, chart, L.col(...wins, ready && ta.tekst ? L.row(cap(w.tomorrow), '', { sub: ta.tekst }) : L.row(cap(w.tomorrow), h.tomorrowLater)));
+    return L.sec(L.head(h.price, hasValue(st) ? st.state : ''), head, chart, L.col(...wins, ready && ta.tekst ? L.say(ta.tekst) : L.row(cap(w.tomorrow), h.tomorrowLater)));
   }
 
   function split(x) {
