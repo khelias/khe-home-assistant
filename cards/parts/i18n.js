@@ -296,7 +296,8 @@ export default function init() {
     if (s.trim() === '' || !Number.isFinite(n)) return null;
     const d = Math.min(2, decimals ?? (s.split('.')[1] || '').length), loc = words(lang).locale, k = `${loc}|${d}`;
     if (!NF.has(k)) NF.set(k, new Intl.NumberFormat(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
-    return NF.get(k).format(n);
+    // A value that rounds to zero is 0,0, never −0,0.
+    return NF.get(k).format(Math.abs(n) < 0.5 / 10 ** d ? 0 : n);
   }
 
   const withUnit = (n, unit) => (unit === '°C' ? `${n}°` : unit ? `${n} ${unit}` : n);
