@@ -64,7 +64,7 @@ def tv_tile():
 def system(h):
     items = [{"entity": e, "name": n, "ok": {"state": E.NET_OK}} for e, n in E.NET] + [
         {"entity": E.WAN, "name": "Internet", "value": True},
-        {"entity": E.NVR, "name": "NVR ketas", "ok": {"state": ["OK"]}},
+        {"entity": E.NVR, "name": "NVR-i ketas", "ok": {"state": ["OK"]}},
     ]
     if h.phone:
         items.append(

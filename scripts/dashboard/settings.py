@@ -246,8 +246,8 @@ telerisein_seaded = {
                 _number(E.TV_NIGHT_LIGHT_OFF, "Öötuli kustub liikumise järel", vertical=False),
                 _number(E.TV_WATCHED, "Öötuli teleri kustudes, kui oli sees", vertical=False),
                 _number(E.TV_EMPTY_ROOM, "Tühjas toas kustub tuli", vertical=False),
-                _number(E.TV_NOT_WATCHING, "Teler loetakse väljas pärast", vertical=False),
-                _number(E.TV_REMOTE_HOLDOFF, "Pulti austatakse nii kaua", vertical=False),
+                _number(E.TV_NOT_WATCHING, "Teleri vaatamine loetakse lõppenuks", vertical=False),
+                _number(E.TV_REMOTE_HOLDOFF, "Puldi valik kehtib", vertical=False),
             ],
         ),
     ],
@@ -303,7 +303,7 @@ def susteem(h):
                 ],
             ),
             stock_section(
-                "Nord Pool toorandmed",
+                "Nord Pooli toorandmed",
                 [
                     *row(
                         [

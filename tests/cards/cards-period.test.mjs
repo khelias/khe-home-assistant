@@ -420,8 +420,8 @@ test('period: without the cost alone, kWh stays and senti is the price', () => {
 });
 
 test('period: the paid average says where its own data begins, the price\'s where the price does', () => {
-  assert.equal(period(on('month', at(2026, 8, 20), 'cents'), NOW).view.sub, 'Tarbimise andmed algavad 12.8');
-  assert.equal(period(on('year', null, 'cents'), NOW).view.sub, 'Tarbimise andmed algavad 12.8');
+  assert.equal(period(on('month', at(2026, 8, 20), 'cents'), NOW).view.sub, 'Tarbimise andmed alates 12.8');
+  assert.equal(period(on('year', null, 'cents'), NOW).view.sub, 'Tarbimise andmed alates 12.8');
 });
 
 test('period: from before the data a unit or a step on goes to its first day', () => {
@@ -465,7 +465,7 @@ test('period: a year takes the months it has, the first of them partial', () => 
   assert.equal(view.bars[7].note, 'osaline kuu');
   assert.deepEqual(slots.map(s => s.whole.kwh), [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0].map(Boolean));
   assert.equal(view.stats[0].l, 'oktoober');
-  assert.equal(view.sub, 'Andmed algavad 12.8');
+  assert.equal(view.sub, 'Andmed alates 12.8');
   assert.equal(view.bars[9].open, 'Ava oktoober');
 });
 
@@ -474,7 +474,7 @@ test('period: empty today, a statistic without rows, a failed load and before th
   const msg = (state, n, rec) => period(state, n, rec).view.msg;
   assert.equal(msg(on('day', null, 'kwh'), now, { kwh: stop, eur: stop }), 'Tänased andmed pole veel kohal');
   assert.equal(msg(on('day', at(2026, 11, 10), 'kwh'), NOW, { skip: id => id === 's:kwh' }), 'Selle aja kohta andmeid pole');
-  assert.equal(msg(on('day', at(2026, 8, 5), 'kwh'), NOW), 'Andmed algavad 12.8');
+  assert.equal(msg(on('day', at(2026, 8, 5), 'kwh'), NOW), 'Andmed alates 12.8');
   assert.equal(periodView(null, CONF, on('day'), NOW, TZ).msg, 'Laen…');
   assert.equal(periodView({ error: true }, CONF, on('day'), NOW, TZ).msg, 'Andmeid ei saanud lugeda');
   // no numbers and no bars in any of them, and three named stats

@@ -238,10 +238,9 @@ EN = {
     "Mõlemad korraga. Poolenurk: Stopp keset liikumist.": (
         "Both at once. Half-open: Stop mid-travel."
     ),
-    "NVR ketas": "NVR disk",
     "Nihe": "Offset",
     "Niiskus": "Humidity",
-    "Nord Pool toorandmed": "Nord Pool raw data",
+    "Nord Pooli toorandmed": "Nord Pool raw data",
     "Nädal": "Week",
     "Parem": "Right",
     "Pergola seaded": "Pergola settings",
@@ -575,7 +574,7 @@ EN = {
     "Valve: häire": "Alarm: triggered",
     "Valve: tulekahju": "Alarm: fire",
     # Kaamerad's status, cells and settings row
-    "NVR ketas viga": "NVR disk fault",
+    "NVR-i ketta viga": "NVR disk fault",
     "Väravakaamera ei vasta": "Gate camera not responding",
     "Aiakaamera ei vasta": "Garden camera not responding",
     "Kõik kaamerad ja NVR korras": "All cameras and the NVR OK",
@@ -602,8 +601,8 @@ EN = {
     "Öötuli kustub liikumise järel": "Night light goes off after the last movement",
     "Öötuli teleri kustudes, kui oli sees": "Night light when the TV goes off, if it was on",
     "Tühjas toas kustub tuli": "Light goes off in an empty room after",
-    "Teler loetakse väljas pärast": "TV counts as off after",
-    "Pulti austatakse nii kaua": "The remote's choice is kept for",
+    "Teleri vaatamine loetakse lõppenuks": "TV counts as off after",
+    "Puldi valik kehtib": "The remote's choice is kept for",
     "Telerisein: teler õhtul": "TV wall: TV in the evening",
     "Telerisein: öötuli": "TV wall: night light",
     "Telerisein: pimedas": "TV wall: dark",

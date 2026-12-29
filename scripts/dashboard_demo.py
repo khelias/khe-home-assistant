@@ -376,8 +376,8 @@ for _i, (_real, _name, _state, _max, _step) in enumerate(
         (dc.TV_NIGHT_LIGHT_OFF, "Öötuli kustub liikumise järel", "2", 30, 1),
         (dc.TV_WATCHED, "Öötuli teleri kustudes, kui oli sees", "30", 240, 5),
         (dc.TV_EMPTY_ROOM, "Tühjas toas kustub tuli", "30", 240, 5),
-        (dc.TV_NOT_WATCHING, "Teler loetakse väljas pärast", "3", 30, 1),
-        (dc.TV_REMOTE_HOLDOFF, "Pulti austatakse nii kaua", "30", 240, 5),
+        (dc.TV_NOT_WATCHING, "Teleri vaatamine loetakse lõppenuks", "3", 30, 1),
+        (dc.TV_REMOTE_HOLDOFF, "Puldi valik kehtib", "30", 240, 5),
     )
 ):
     entry(
@@ -790,7 +790,7 @@ entry(
     device_class="duration",
 )
 entry("sensor.u6_lr_kliendid", "sensor.demo_wifi_clients", "14", "WiFi kliendid")
-entry("sensor.nvr_ketas", "sensor.demo_nvr_disk", "OK", "NVR ketas")
+entry("sensor.nvr_ketas", "sensor.demo_nvr_disk", "OK", "NVR-i ketas")
 entry(
     "sensor.demo_telefon_battery_level",
     "sensor.demo_telefon_battery_level",

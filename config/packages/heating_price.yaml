@@ -230,7 +230,7 @@ template:
                     if pre_ok and dw.day_best != dw.best else ''
                   ) -%}
                 {%- set dhw_sum = (
-                    'Boiler püsib tavalisel 55 °C (hinnavahe ' ~ (('%.1f' | format(spread * 100)).replace('.', ',')) ~ ' s/kWh).'
+                    'Boiler püsib tavalisel 55 °C temperatuuril (hinnavahe ' ~ (('%.1f' | format(spread * 100)).replace('.', ',')) ~ ' s/kWh).'
                     if spread < 0.05 or dw.best is none else
                     'Boileri eelküte ' ~ (dw.best | timestamp_custom('%H:%M', true)) ~ '-' ~ ((dw.best + 7200) | timestamp_custom('%H:%M', true)) ~ ' (' ~ (('%.1f' | format(dw.avg * 100)).replace('.', ',')) ~ ' s/kWh)' ~ pre_extra ~ '.'
                   ) -%}
