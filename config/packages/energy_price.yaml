@@ -718,8 +718,8 @@ automation:
           message: "{{ teade }}"
           data:
             tag: elektri_hind
-            clickAction: /lovelace/kodu
-            url: /lovelace/kodu
+            clickAction: /lovelace/maja#energia
+            url: /lovelace/maja#energia
 
 recorder:
   exclude:

@@ -283,6 +283,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       window.addEventListener('resize', this._onSize);
       window.addEventListener('hashchange', this._onAt);
       window.addEventListener('popstate', this._onAt);
+      // HA's own way to an address, as from a notification tapped with the page open: neither of the two above
+      window.addEventListener('location-changed', this._onAt);
       window.addEventListener('keydown', this._onKey);
       document.addEventListener('visibilitychange', this._onSeen);
       this._unsub ||= explore.subscribe(() => { this._sel = null; this._later(); });
@@ -319,6 +321,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       window.removeEventListener('resize', this._onSize);
       window.removeEventListener('hashchange', this._onAt);
       window.removeEventListener('popstate', this._onAt);
+      window.removeEventListener('location-changed', this._onAt);
       this._arrived();
       window.removeEventListener('keydown', this._onKey);
       document.removeEventListener('visibilitychange', this._onSeen);

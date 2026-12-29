@@ -1,10 +1,11 @@
 """Tests of the trial dashboard (ADR-023): nothing of today's pages is lost in it, and it is saved alone."""
 
 import json
+import re
 import unittest
 from pathlib import Path
 
-from helpers import ENTITY_ID, HOUSE, PEOPLE, fixture_model, linked, walk
+from helpers import ENTITY_ID, HOUSE, PEOPLE, ROOT, fixture_model, linked, walk
 
 import dashboard as D
 from dashboard import entities as E
@@ -14,7 +15,7 @@ OVERVIEW = D.overview(HOUSE, PEOPLE, MODEL)
 TRIAL = D.trial(HOUSE, PEOPLE, MODEL)
 PAGE = TRIAL["views"][0]["cards"][0]
 
-# the pages the trial replaces; the settings, the camera pages and Süsteem stay, linked, and the 3D view stays
+# the pages the trial replaced; the settings, the camera pages and Süsteem stay, linked
 PAGES = set(D.OLD_PAGES)
 
 # what today's pages name and the trial does not, each with why
@@ -110,7 +111,7 @@ class Trial(unittest.TestCase):
 
     def test_every_page_that_stays_is_linked(self):
         stays = {f"/lovelace/{v['path']}" for v in OVERVIEW["views"] if v["path"] not in PAGES}
-        # the 3D view's switches are in Õu, its page only in HA's own tabs until the old pages go
+        # the 3D view's switches are in Õu, its page only in the demo
         self.assertEqual(stays - linked(TRIAL), {f"/lovelace/{E.HOUSE3D_PATH}"})
 
     def test_it_is_one_panel_of_its_own(self):
@@ -118,30 +119,38 @@ class Trial(unittest.TestCase):
         self.assertEqual((view["type"], len(view["cards"])), ("panel", 1))
         self.assertEqual(PAGE["type"], "custom:khe-house-page")
 
-    def test_it_comes_first_in_the_houses_dashboard_and_the_overview_follows_whole(self):
+    def test_it_comes_first_in_the_houses_dashboard_and_what_it_leads_to_follows(self):
         live = D.live(HOUSE, PEOPLE, MODEL)
-        self.assertEqual(live["views"], TRIAL["views"] + OVERVIEW["views"])
-        paths = [v["path"] for v in live["views"]]
-        self.assertEqual(len(paths), len(set(paths)))
-        self.assertIn("/lovelace/kodu", linked(TRIAL))
-
-    def test_without_the_old_pages_what_the_page_leads_to_stays(self):
-        live = D.live(HOUSE, PEOPLE, MODEL, old=False)
+        gone = PAGES | {E.HOUSE3D_PATH}
         self.assertEqual(
-            live["views"][1:], [v for v in OVERVIEW["views"] if v["path"] not in PAGES]
+            live["views"],
+            TRIAL["views"] + [v for v in OVERVIEW["views"] if v["path"] not in gone],
         )
-        page = live["views"][0]["cards"][0]
-        links = PAGE["settings"]["links"]
-        self.assertEqual(page["settings"]["links"], [n for n in links if not n.get("leaves")])
-        self.assertEqual({**page, "settings": 0}, {**PAGE, "settings": 0})
-        paths = {f"/lovelace/{v['path']}" for v in live["views"]}
-        self.assertEqual(linked(live) - paths, {"/energy"})
+        paths = [f"/lovelace/{v['path']}" for v in live["views"]]
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(linked(live) - set(paths), {"/energy"})
+
+    def test_the_demo_adds_the_3d_view_and_the_tests_the_old_pages(self):
+        plain = D.live(HOUSE, PEOPLE, MODEL)["views"]
+        demo = D.live(HOUSE, PEOPLE, MODEL, view3d=True)["views"]
+        self.assertEqual(demo, [*plain, OVERVIEW["views"][-1]])
+        old = D.live(HOUSE, PEOPLE, MODEL, old=True, view3d=True)["views"]
+        self.assertEqual(old[1:], OVERVIEW["views"])
+        self.assertIn("/lovelace/kodu", linked(old[0]))
+
+    def test_every_address_a_notification_opens_is_a_view_and_a_place_of_it(self):
+        views = {v["path"] for v in D.live(HOUSE, PEOPLE, MODEL)["views"]}
+        code = (ROOT / "cards/parts/house.js").read_text(encoding="utf8")
+        places = set(re.findall(r"'(\w+)'", re.search(r"const PLACES = \[(.*?)\]", code).group(1)))
+        found = set()
+        for f in (ROOT / "config/packages").glob("*.yaml"):
+            found |= set(re.findall(r"/lovelace/([a-z0-9-]+)(?:#(\w+))?", f.read_text("utf8")))
+        self.assertTrue(found)
+        self.assertEqual({p for p, _ in found} - views, set())
+        self.assertEqual({a for _, a in found if a} - places, set())
 
     def test_without_a_model_the_overview_stands_alone(self):
-        for old in (True, False):
-            self.assertEqual(
-                D.live(HOUSE, PEOPLE, None, old=old), D.overview(HOUSE, PEOPLE, None)
-            )
+        self.assertEqual(D.live(HOUSE, PEOPLE, None), D.overview(HOUSE, PEOPLE, None))
 
     def test_a_fresh_copy_every_call(self):
         D.trial(HOUSE, PEOPLE, MODEL)["views"][0]["cards"][0]["kliima"].clear()

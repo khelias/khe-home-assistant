@@ -349,8 +349,8 @@ automation:
               message: "{{ teade }}"
               data:
                 tag: kutte_varjuplaan
-                clickAction: /lovelace/soojuspump
-                url: /lovelace/soojuspump
+                clickAction: /lovelace/maja#kliima
+                url: /lovelace/maja#kliima
 
   # Sets the base helper once: on its first creation it sits at its minimum. Not with price
   # control on, when the Daikin may carry a price step.

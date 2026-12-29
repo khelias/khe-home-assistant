@@ -22,8 +22,8 @@ from .security import (
     system_cells,
 )
 
-# the Overview's pages the house page replaces; the settings, the cameras' pages and Süsteem stay,
-# linked from it, and the 3D view, whose switches are in Õu
+# the Overview's pages the house page replaced, gone from the house since 2026-12-29 with the 3D view, whose
+# switches are in Õu; the settings, the cameras' pages and Süsteem stay, linked from it
 OLD_PAGES = (
     "kodu",
     "energia",
@@ -375,7 +375,7 @@ def settings(h, old):
     }
 
 
-def trial(house, people, model, baked=None, old=True):
+def trial(house, people, model, baked=None, old=False):
     """One panel view holding the house page, its settings linking the pages it replaces while `old`.
     A fresh copy every call."""
     h = E.House(house, people)
@@ -407,15 +407,15 @@ def trial(house, people, model, baked=None, old=True):
     return copy.deepcopy({"title": "Maja", "views": [view]})
 
 
-def live(house, people, model, baked=None, old=True):
-    """The house's own dashboard: the house page first, then the Overview's views, with `old` off
-    only those the page does not replace. Without a model there is no page to show, so the Overview
-    stands alone. A fresh copy every call."""
+def live(house, people, model, baked=None, old=False, view3d=False):
+    """The house's own dashboard: the house page first, then the Overview's views it leads to. `old`
+    adds the ones it replaced, `view3d` the 3D view, which the demo shows. Without a model there is no page
+    to show, so the Overview stands alone. A fresh copy every call."""
     config = overview(house, people, model, baked)
     if model is None:
         return config
     page = trial(house, people, model, baked, old)["views"]
-    if not old:
-        config["views"] = [v for v in config["views"] if v["path"] not in OLD_PAGES]
+    gone = (() if old else OLD_PAGES) + (() if view3d else (E.HOUSE3D_PATH,))
+    config["views"] = [v for v in config["views"] if v["path"] not in gone]
     config["views"][:0] = page
     return config

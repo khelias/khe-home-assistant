@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import house3d_cli
-from dashboard import walk
 from helpers import card_model
 
 FIXTURE = house3d_cli.FIXTURES / "fixture-model.md"
@@ -34,13 +33,8 @@ def model_without_car_entity():
     return model
 
 
-def full_view_card(config):
-    (view,) = [v for v in config["views"] if v["path"] == "maja-3d"]
-    return view["cards"][0]
-
-
 def card_car(config):
-    return full_view_card(config)["model"]["car"]
+    return config["views"][0]["cards"][0]["house"]["model"]["car"]
 
 
 class CarEntity(unittest.TestCase):
@@ -72,7 +66,7 @@ class CarEntity(unittest.TestCase):
             self.ha.with_car_entity(model_without_car_entity(), "test_stand_in")
 
     def test_the_dashboard_is_saved_with_its_first_page_or_not_at_all(self):
-        config = {"views": [{"path": "maja"}, {"path": "kodu"}]}
+        config = {"views": [{"path": "maja"}, {"path": "susteem"}]}
         self.ha.local_config = lambda: config
         self.assertEqual(self.ha.job([]), (config, "lovelace"))
         with self.assertRaises(SystemExit):
@@ -100,24 +94,15 @@ class Overview(unittest.TestCase):
             self.read.append(name) or self.files.get(name, default)
         )
 
-    def test_local_config_is_the_overview_of_the_house_files(self):
+    def test_local_config_is_the_house_page_and_what_it_leads_to(self):
         self.ha.house3d_card_model = model_without_car_entity
         config = self.ha.local_config()
         self.assertEqual(
             sorted(set(self.read)), ["ha-house.json", "ha-people.json", "house3d-baked.json"]
         )
-        self.assertEqual([v["path"] for v in config["views"]][:2], ["maja", "kodu"])
-        self.assertEqual(config["views"][-1]["path"], "maja-3d")
-
-    def test_the_hero_and_the_3d_view_both_carry_the_car_entity(self):
-        self.ha.house3d_card_model = model_without_car_entity
-        config = self.ha.local_config()
-        page = config["views"][0]["cards"][0]
-        self.assertEqual(page["house"]["model"]["car"]["entity"], "switch.test_stand_in")
-        cards = config["views"][1]["sections"][0]["cards"]
-        (hero,) = [c for c in cards if c["type"] == "custom:house3d-card"]
-        self.assertEqual(hero["model"]["car"]["entity"], "switch.test_stand_in")
-        self.assertEqual(card_car(config)["entity"], "switch.test_stand_in")
+        paths = [v["path"] for v in config["views"]]
+        self.assertEqual(paths[:2], ["maja", "susteem"])
+        self.assertNotIn("maja-3d", paths)
 
     def test_without_a_model_no_3d_view_and_no_hero(self):
         self.ha.house3d_card_model = lambda: None
@@ -130,16 +115,12 @@ class Overview(unittest.TestCase):
     def baked(self, model_hash):
         self.files["house3d-baked.json"] = {"dir": "house3d/a1b2", "model": model_hash}
 
-    def test_every_3d_card_gets_the_set_made_from_the_model_before_the_car_entity(self):
+    def test_the_house_gets_the_set_made_from_the_model_before_the_car_entity(self):
         self.ha.house3d_card_model = model_without_car_entity
         self.ha.house3d_model_hash = lambda: "the-model"
         self.baked("the-model")
-        cards = [
-            c for c in walk(self.ha.local_config()) if c.get("type") == "custom:house3d-card"
-        ]
-        self.assertGreater(len(cards), 2)
-        for c in cards:
-            self.assertEqual(c["baked"], {"dir": "house3d/a1b2", "model": "the-model"})
+        house = self.ha.local_config()["views"][0]["cards"][0]["house"]
+        self.assertEqual(house["baked"], {"dir": "house3d/a1b2", "model": "the-model"})
 
     def test_the_model_hash_is_the_engines_of_the_model_file(self):
         self.ha.house3d_model_path = lambda: str(FIXTURE)

@@ -116,14 +116,6 @@ class Overview(unittest.TestCase):
         hero = next(c for c in walk(OVERVIEW["views"][0]) if c.get("type") == "custom:house3d-card")
         self.assertEqual(hero["full_view"], "/lovelace/" + paths(OVERVIEW)[-1])
 
-    def test_every_lovelace_url_in_the_packages_lands_on_a_view(self):
-        views = set(paths(OVERVIEW))
-        found = set()
-        for f in (ROOT / "config/packages").glob("*.yaml"):
-            found |= set(re.findall(r"/lovelace/([a-z0-9-]+)", f.read_text()))
-        self.assertTrue(found)
-        self.assertEqual(found - views, set())
-
     def test_no_entity_id_spelled_in_a3_view_modules(self):
         spelled = {i for i in ids(OVERVIEW) if not i.startswith("mdi:")}
         a3_modules = ("kodu.py", "energia.py", "climate.py", "security.py", "media.py", "overview.py")

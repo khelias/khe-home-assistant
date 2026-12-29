@@ -97,7 +97,7 @@ scripts/           dashboard/ package (entities.py as the single source of house
                    security/media/settings, overview.py and trial.py, no I/O;
                    ADR-005 to ADR-020, ADR-023),
                    ha-dashboard.py (reads the private inputs, saves live(): the
-                   house page, then overview()),
+                   house page, then what it leads to),
                    dashboard_demo.py (the demo's made-up entities, texts,
                    series and recorder profiles for the same config),
                    dashboard_demo_en.py (its
@@ -273,15 +273,15 @@ approval covers that task only.
 - **Helpers come up at their minimum.** Set the first value through the API;
   `initial:` would overwrite the household's choice on every restart.
 - **The dashboard is generated**: `dashboard.live()` makes it, the house page
-  (ADR-023) and then `dashboard.overview()`
-  (A3 views first, then Süsteem, settings and camera subviews, and the 3D view
-  last), and `scripts/ha-dashboard.py` saves it
-  ([notes](docs/operational-notes.md#a3-the-overviews-first-view)). HA adds sections to the stored
+  (ADR-023) and then what it leads to (Süsteem, settings and camera
+  subviews), and `scripts/ha-dashboard.py` saves it
+  ([notes](docs/operational-notes.md#the-house-page)). The A3 pages it
+  replaced are off the house, their code is still here. HA adds sections to the stored
   config by itself when a new device appears. Before rerunning, diff the
   generator's output against the live config: load `ha-dashboard.py` with
   `importlib` (it needs no `websockets` until it saves), dump
   `local_config()`, compare with a WebSocket `lovelace/config` read. The
-  public demo is the same `live()` without the old pages, on made-up inputs
+  public demo is the same `live()` with the 3D view, on made-up inputs
   ([ADR-012](docs/decisions/012-the-demo-is-the-houses-overview.md)), so a
   new entity id needs an entry in `dashboard_demo.CATALOGUE` (the dashboard
   tests name it), a statistic an A3 card reads a profile in
@@ -300,9 +300,9 @@ approval covers that task only.
   caption needs its English in `dashboard_demo_en.EN`.
 - **A redesigned view uses the repo's own cards**
   ([ADR-002](docs/decisions/002-own-dashboard-cards.md)), `cards/khe-cards.js`:
-  A3, the Overview's first view, does, in their glass style
-  ([ADR-005](docs/decisions/005-a3-glass-cards-history-sheet.md)); Kodu
-  went back to stock cards on 2026-10-18 and stays on them. A change
+  the house page is one
+  ([ADR-023](docs/decisions/023-the-house-is-the-page.md)); Süsteem and the
+  settings subviews are stock cards. A change
   to the cards bumps `KHE_CARDS_VERSION` and the resource's `?v=`
   ([notes](docs/operational-notes.md#dashboard-cards-cards)).
 - **The house is the House room of the KHE family**
@@ -325,10 +325,9 @@ approval covers that task only.
   they control. The front page holds what is done daily; per-side controls,
   rare settings and diagnostics go on a `subview` behind a "Seaded" badge. A
   `note()` truncates to one line, so longer text needs a markdown card.
-  A3 is the exception: one page of glass cards under the 3D house, beside
-  it on wide screens, with a history sheet per value instead of views
-  ([ADR-005](docs/decisions/005-a3-glass-cards-history-sheet.md),
-  [ADR-010](docs/decisions/010-a3-landscape-hero-beside-the-cards.md)).
+  The house page is the exception: five places round the 3D house, with a
+  history sheet per value
+  ([ADR-023](docs/decisions/023-the-house-is-the-page.md)).
 - Read the integration's section in `docs/operational-notes.md` before
   touching it.
 
