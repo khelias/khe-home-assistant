@@ -23,6 +23,9 @@ BASE_UPDATES = [
 NET = [("sensor.unifi_gateway_olek", "Ruuter"), ("sensor.u6_lr_olek", "Pääsupunkt")]
 # A firmware update passes through these on its own; only the rest is a fault worth a red tile.
 NET_OK = ["connected", "upgrading", "provisioning"]
+# What the house file's "car" names: one entity each, and lists of [entity_id, name].
+CAR_IDS = ("lock", "at", "range", "service", "warning", "fuel", "odometer")
+CAR_LISTS = ("shut", "tyres", "fluids")
 WAN = "sensor.unifi_gateway_cloudflare_wan_latentsus"
 
 SMOKE = "binary_sensor.suitsuandurid"
@@ -245,6 +248,7 @@ class House:
         self.phone = house.get("phone")
         self.nvr_app = house.get("nvr_app_url")
         self.tv_profiles = [tuple(p) for p in house.get("tv_profiles", [])]
+        self.car = house.get("car")
         self.people = [tuple(p) for p in people]
         self.updates = BASE_UPDATES + [
             tuple(u) if isinstance(u, list) else (u, None) for u in house.get("updates", [])

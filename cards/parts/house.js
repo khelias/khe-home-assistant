@@ -153,7 +153,11 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
   .set{position:absolute;left:0;right:0;bottom:0;top:calc(var(--st) + 104px);box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px 20px calc(88px + max(16px,var(--sb)));border-radius:28px 28px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:36px}
   .set[hidden]{display:none}
   /* a phone's settings start where the pills lie: no half of one above them */
-  .side:not(.wide) .pills{visibility:hidden}
+  .page.side:not(.car):not(.wide) .pills{visibility:hidden}
+  /* the car's panel leaves the house in sight, so it stands where a place's sheet does, and in its place */
+  .page.car:not(.wide) .scroll{overflow:hidden}
+  .page.car:not(.wide) .set{top:var(--car)}
+  .page.car .front,.page.car:not(.wide) .sheet{visibility:hidden}
   .set .x{position:absolute;right:16px;top:14px;z-index:1;width:44px;height:44px;border-radius:22px;background:var(--fill);display:flex;align-items:center;justify-content:center}
   nav{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;padding:10px 10px max(16px,var(--sb));display:flex;transition:background-color 300ms ease}
   .page:not([data-place="maja"]) nav,.page.side nav{background:var(--nav)}
@@ -238,8 +242,9 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
         if (typeof v === 'string') { if (/^[a-z_]+\.[a-z0-9_]+$/.test(v)) ids.add(v); }
         else if (v && typeof v === 'object') for (const [k, y] of Object.entries(v)) { if (/^[a-z_]+\.[a-z0-9_]+$/.test(k)) ids.add(k); walk(y); }
       };
-      const { front, settings, [this._place]: own } = this._config;
-      walk([front, settings, own]);
+      const { front, settings, car, [this._place]: own } = this._config;
+      // of the car only what the front's notice asks, until its panel is open
+      walk([front, settings, this._side === 'car' ? car : car && [car.lock, car.at], own]);
       return [...ids];
     }
     _watch() { this._ids = this._watched(); this._seen = null; }
@@ -253,6 +258,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
         const own = (config.views || {})[p] || {};
         return [p, { ...VIEWS[p], ...own, large: { ...VIEWS[p].large, ...own, ...own.large } }];
       }));
+      // the car stands on the street's side, where Energia looks from
+      this._views.car = { ...this._views.energia, ...(config.views || {}).car };
       if (this._house) this._house.setConfig(this._houseConfig());
     }
     // a wide screen has room round the house, so it stands closer there; a new margin would mount the house again, so it
@@ -292,8 +299,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._place = placeIn(location.hash) || 'maja';
       this._rise();
       this._path = location.pathname;
-      // the settings stand only on an entry of their own, or a step back would leave the page from them
-      this._side = this._side && over() > 0;
+      // a panel stands only on an entry of its own, or a step back would leave the page from them
+      this._side = over() > 0 && this._side;
       this._unmark();
       if (this._config) this._watch();
       this._build();
@@ -366,8 +373,9 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
         if (this._house) return;
         const h = document.createElement('house3d-card');
         h.addEventListener('house3d-look', ev => { ev.stopPropagation(); this._look = ev.detail; this._later(); });
-        h.addEventListener('house3d-item', ev => { ev.stopPropagation(); if (this._place === 'ou') { this._ui.item = ev.detail.id; this._drawNow(); this._measure(); this._lower(true); } });
+        h.addEventListener('house3d-item', ev => { ev.stopPropagation(); if (this._place === 'ou' && this._side !== 'car') { this._ui.item = ev.detail.id; this._drawNow(); this._measure(); this._lower(true); } });
         h.addEventListener('house3d-room', ev => { ev.stopPropagation(); this._tapRoom(ev.detail.room); });
+        h.addEventListener('house3d-car', ev => { ev.stopPropagation(); if (this._config.car) { ev.preventDefault(); this._openSide('car'); } });
         h.setConfig(this._houseConfig());
         this._house = h;
         this._stage();
@@ -396,6 +404,7 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._page.style.setProperty('--top', `${top}px`);
       this._page.style.setProperty('--drop', `${drop}px`);
       if (drop !== this._drop) { const was = this._drop || 0; this._drop = drop; if (!this._low) this._el.scroll.scrollTop = drop + Math.max(0, at - was); }
+      this._page.style.setProperty('--car', `${Math.round(height * this._views.car.sheet)}px`);
       this._page.style.setProperty('--panel', `${panelOf(width)}px`);
       this._size = { width, height, wide, snug, safe: Math.max(0, parseFloat(getComputedStyle(this._el.air).paddingTop) - 22) || 0 };
       this._fade();
@@ -407,16 +416,19 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
     _stage() {
       const h = this._house, size = this._size;
       if (!h || !size) return;
-      const place = this._views[this._place], view = this._low ? { ...place, margin: place.margin + 0.06, ...place.low } : place, model = this._config.house.model;
-      const inset = insetOf({ place: this._place, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: this._side, low: this._low ? this._foot : 0, ...size });
+      // what the house shows: the car while its panel is open, else the place
+      const at = this._side === 'car' ? 'car' : this._place;
+      if (at !== this._at) { this._at = at; this._turn += 1; }
+      const place = this._views[at], view = this._low ? { ...place, margin: place.margin + 0.06, ...place.low } : place, model = this._config.house.model;
+      const inset = insetOf({ place: at, sheet: view.sheet || 1, front: this._el.front.offsetHeight, side: !!this._side, low: this._low ? this._foot : 0, ...size });
       const upright = size.width - (inset.left || 0) - (inset.right || 0) < 0.9 * (size.height - (inset.top || 0) - (inset.bottom || 0));
       // the house flies only on a new turn: HA's sidebar folded, or a tablet turned, is one where it changes the front's framing
       const large = !!view.home && size.wide && !size.snug && !upright;
       if (large !== this._large) { this._large = large; this._turn += 1; }
       h.stage = {
-        place: placeOf(large ? { ...view, ...view.large } : view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: this._room, markers: !!view.markers && (marked || this._place !== 'maja'), unmarked: this._unmarked(), covered: this._covered,
+        place: placeOf(large ? { ...view, ...view.large } : view, model, upright), home: !!view.home, turn: this._turn, mode: view.open || this._ui.bare ? 'open' : 'roof', room: at === 'toad' ? this._room : null, markers: !!view.markers && (marked || at !== 'maja'), unmarked: this._unmarked(), covered: this._covered,
         inset,
-        trail: this._place === 'toad' && !this._room ? this._trail || null : null
+        trail: at === 'toad' && !this._room ? this._trail || null : null
       };
     }
     // the front says the temperature outdoors itself, and in Toad what stands in the yard is no room's: there its marks
@@ -552,11 +564,16 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       this._sheetAt = 0;
       if (n) this._stepBack(n);
     }
+    // `on` is the panel, 'settings' or 'car', or false; one opened from the other takes its entry
     _openSide(on) {
       if (on && this._held(() => this._openSide(on))) return;
+      if (on === this._side) return;
       if (on && !this._side) history.pushState({ [OVER]: 1 }, '');
       else if (!on && this._side) this._stepBack(1);
+      // a sheet drawn down is up again under the car, and the house in the present
+      if (on === 'car' && this._low) { this._rise(); this._el.scroll.scrollTop = this._drop || 0; }
       this._side = on;
+      this._watch();
       this._drawNow();
       this._stage();
       if (on) this._el.set.scrollTop = 0;
@@ -564,9 +581,9 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
     _back() {
       if (this._side) this._openSide(false); else this._tapRoom(null);
     }
-    // in Toad a room's tap goes into it, and one on nothing back out
+    // in Toad a room's tap goes into it, and one on nothing back out; under the car's panel the place stays as it was left
     _tapRoom(room) {
-      if (this._place !== 'toad' || (room || null) === this._room) return;
+      if (this._place !== 'toad' || this._side === 'car' || (room || null) === this._room) return;
       this._room = room || null;
       if (!room) this._turn += 1;
       this._stage();
@@ -625,7 +642,8 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       }
       const x = this._x(), el = this._el, side = contents.maja;
       this._page.dataset.place = this._place;
-      this._page.classList.toggle('side', this._side);
+      this._page.classList.toggle('side', !!this._side);
+      this._page.classList.toggle('car', this._side === 'car');
       this._page.classList.toggle('down', this._low);
       this._page.classList.toggle('then', !!this._ui.when);
       const own = this._views[this._place].low && contents.mudel ? contents.mudel.low(x) : [];
@@ -642,8 +660,12 @@ export default function init({ esc, icon, hasValue, explore, cameraUrl, KheCard,
       el.set.hidden = !this._side;
       // where the page stands, for what lies around it: replaceState tells no one
       const at = `${this._place} ${this._side}`;
-      if (at !== this._told) { this._told = at; this.dispatchEvent(new CustomEvent('khe-house-place', { bubbles: true, composed: true, detail: { place: this._place, settings: this._side } })); }
-      if (this._side) this._slots(el.set, side.settings(x));
+      if (at !== this._told) { this._told = at; this.dispatchEvent(new CustomEvent('khe-house-place', { bubbles: true, composed: true, detail: { place: this._place, settings: !!this._side } })); }
+      if (this._side) {
+        const close = `<button type="button" class="x press" ${x.on('x', () => x.side(false))} aria-label="${esc(this._w.close)}">${icon('close', 20, 'currentColor')}</button>`;
+        el.set.setAttribute('aria-label', this._side === 'car' ? this._w.house.car.name : this._w.settings);
+        this._slots(el.set, [close, ...(this._side === 'car' ? contents.auto.sections(x) : side.settings(x))]);
+      }
       const trail = this._place === 'toad' && contents.toad?.trail ? contents.toad.trail(x) : null, key = JSON.stringify(trail);
       if (key !== this._trailKey) { this._trailKey = key; this._trail = trail; this._stage(); }
       // a chart that is gone takes its picked slot with it, so that one drawn later starts from its whole

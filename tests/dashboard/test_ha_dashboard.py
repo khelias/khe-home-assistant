@@ -65,6 +65,23 @@ class CarEntity(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.ha.with_car_entity(model_without_car_entity(), "test_stand_in")
 
+    def test_a_half_written_car_stops_the_save(self):
+        ids = {k: f"sensor.test_{k}" for k in self.ha.CAR_IDS}
+        car = {**ids, **{k: [["binary_sensor.test", "uks"]] for k in self.ha.CAR_LISTS}}
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.ha.check_car(None)
+        self.assertIn("no car", said.getvalue())
+        self.ha.check_car(car)
+        for bad in (
+            {k: v for k, v in car.items() if k != "fuel"},
+            {**car, "lock": "test"},
+            {**car, "shut": ["binary_sensor.test"]},
+            {**car, "tyres": [["test", "rehv"]]},
+            {**car, "shut": []},
+        ):
+            with self.assertRaises(SystemExit):
+                self.ha.check_car(bad)
+
     def test_the_dashboard_is_saved_with_its_first_page_or_not_at_all(self):
         config = {"views": [{"path": "maja"}, {"path": "susteem"}]}
         self.ha.local_config = lambda: config

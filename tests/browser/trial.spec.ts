@@ -271,6 +271,148 @@ test("the settings lead to today's settings pages and to HA's own menu", async (
   expect(await calls(page)).toEqual([{ service: 'menu' }]);
 });
 
+// what the 3D card sends when the car is tapped; whether the page took it
+const tapCar = (page: Page): Promise<boolean> => page.evaluate(() => !(window as any).page.shadowRoot.querySelector('house3d-card').dispatchEvent(new CustomEvent('house3d-car', { bubbles: true, composed: true, cancelable: true })));
+
+test("a tap on the car opens its panel over any place, and every way back closes it", async ({ page }) => {
+  for (const size of [SIZES[0], SIZES[2]]) {
+    await page.setViewportSize(size);
+    await open(page, '?stub');
+    const panel = page.locator('khe-house-page .set'), place = page.locator('khe-house-page .page');
+    const stage = () => page.evaluate(() => { const s = (window as any).page.shadowRoot.querySelector('house3d-card').stage; return [s.place.azimuth, s.mode]; });
+    expect(await tapCar(page)).toBe(true);
+    await expect(panel).toContainText('Lukustamata');
+    await expect(panel).toHaveAttribute('aria-label', 'Auto');
+    expect(await panel.innerText()).not.toMatch(/undefined|NaN|null/);
+    await expect(page.locator('khe-house-page .front')).toBeHidden();
+    await press(page, 'x');
+    await expect(panel).toBeHidden();
+    await expect.poll(() => page.evaluate(() => history.state)).toBe(null);
+    // the open rooms close their roof while the car is looked at
+    await press(page, 'go-kliima');
+    expect((await stage())[1]).toBe('open');
+    await tapCar(page);
+    await expect(panel).toBeVisible();
+    expect((await stage())[1]).toBe('roof');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect.poll(async () => (await stage())[1]).toBe('open');
+    // from the settings it takes their entry: one step back closes both
+    await expect.poll(() => page.evaluate(() => history.state)).toBe(null);
+    await press(page, 'set');
+    await press(page, 'car');
+    await expect(panel).toContainText('Lukustamata');
+    await page.evaluate(() => history.back());
+    await expect(panel).toBeHidden();
+    await expect(place).toHaveAttribute('data-place', 'kliima');
+    await tapCar(page);
+    await press(page, 'go-maja');
+    await expect(panel).toBeHidden();
+    await expect(place).toHaveAttribute('data-place', 'maja');
+  }
+});
+
+test('the car locks after a question, its button goes once it is locked, and what is wrong is named', async ({ page }) => {
+  await page.setViewportSize(SIZES[2]);
+  await open(page, '?stub');
+  const panel = page.locator('khe-house-page .set'), set = (e: string, s: string) => page.evaluate(([a, b]) => (window as any).sim.set(a, b), [e, s]);
+  await tapCar(page);
+  await calls(page);
+  await press(page, 'lock');
+  expect(await calls(page)).toMatchObject([{ service: 'lock.lock', target: 'lock.demo_car', confirm: 'Kas lukustada auto?' }]);
+  await set('lock.demo_car', 'locked');
+  await expect(panel).toContainText('Lukus');
+  await expect(page.locator('khe-house-page [data-k="lock"]')).toHaveCount(0);
+  await set('binary_sensor.demo_car_washer', 'on');
+  await expect(panel).toContainText('kontrolli: aknapesuvedelik');
+  await set('binary_sensor.demo_car_tyres', 'unknown');
+  await expect(panel).toContainText('pole teada');
+  await set('lock.demo_car', 'unavailable');
+  await expect(panel).toContainText('Auto ei vasta');
+  await expect(panel).toContainText('uksed ja aknad kinni');
+  await expect(page.locator('khe-house-page [data-k="lock"]')).toHaveCount(0);
+});
+
+test('the car opened over a sheet drawn down or a page put back leaves the place as it was', async ({ page }) => {
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await open(page, '?stub');
+    const panel = page.locator('khe-house-page .set'), place = page.locator('khe-house-page .page');
+    await press(page, 'go-ou');
+    await page.evaluate(() => (window as any).page._lower(true));
+    await expect(place).toHaveClass(/down/);
+    await tapCar(page);
+    await expect(panel).toBeVisible();
+    await expect(place).not.toHaveClass(/down/);
+    // the panel can be read to its end, over the places' buttons on a phone
+    const left = await panel.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const wide = el.closest('.page')!.classList.contains('wide'), nav = el.closest('.page')!.querySelector('nav')!.getBoundingClientRect().top;
+      return (wide ? el.getBoundingClientRect().bottom : nav) - el.querySelector('.slot:last-child .sec')!.lastElementChild!.getBoundingClientRect().bottom;
+    });
+    expect(left).toBeGreaterThanOrEqual(0);
+    // HA takes the page out and puts it back, as on a way to another view
+    await page.evaluate(() => { const el = (window as any).page, at = el.parentNode; el.remove(); at.append(el); });
+    await expect(panel).toContainText('Lukustamata');
+    await press(page, 'x');
+    await expect(panel).toBeHidden();
+    await expect(place).toHaveAttribute('data-place', 'ou');
+    await expect(place).not.toHaveClass(/down/);
+  }
+});
+
+test("what is tapped or drawn beside the car's panel leaves the place under it alone", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const place = page.locator('khe-house-page .page');
+  const house = (type: string, detail: unknown) => page.evaluate(([t, d]) => { (window as any).page._house.dispatchEvent(new CustomEvent(t as string, { detail: d, bubbles: true, composed: true })); }, [type, detail] as const);
+  const room = () => page.evaluate(() => (window as any).page._house.stage.room);
+  await press(page, 'go-toad');
+  const id = page_.house.model.rooms[0].id;
+  await house('house3d-room', { room: id });
+  expect(await room()).toBe(id);
+  await tapCar(page);
+  expect(await room()).toBe(null);
+  await house('house3d-room', { room: null });
+  await press(page, 'x');
+  await expect.poll(room).toBe(id);
+  await expect.poll(() => page.evaluate(() => history.state)).toBe(null);
+  await press(page, 'go-ou');
+  await tapCar(page);
+  await house('house3d-item', { id: page_.house.model.future.items[0].id });
+  expect(await page.locator('khe-house-page .scroll').evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
+  await press(page, 'x');
+  await expect(page.locator('khe-house-page .set')).toBeHidden();
+  await expect(place).not.toHaveClass(/down/);
+});
+
+test('late in the evening the unlocked car is said in every place, and a tap there opens it', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await page.clock.setSystemTime(new Date('2026-11-12T22:10:00+02:00'));
+  await open(page, '?stub');
+  const pill = page.locator('khe-house-page [data-k="car-late"]'), set = (e: string, s: string) => page.evaluate(([a, b]) => (window as any).sim.set(a, b), [e, s]);
+  await expect(pill).toHaveCount(0);
+  await set('device_tracker.test_car', 'home');
+  await expect(pill).toHaveText('Auto lukustamata');
+  for (const p of PLACES) {
+    await press(page, `go-${p}`);
+    await expect(pill).toBeVisible();
+  }
+  await press(page, 'car-late');
+  await expect(page.locator('khe-house-page .set')).toHaveAttribute('aria-label', 'Auto');
+  await set('lock.demo_car', 'locked');
+  await expect(pill).toHaveCount(0);
+});
+
+test('a page without a car leaves the tap on it alone', async ({ page }) => {
+  await page.route('**/trial.json', (r) => r.fulfill({ json: { ...page_, car: undefined } }));
+  await open(page, '?stub');
+  expect(await tapCar(page)).toBe(false);
+  await expect(page.locator('khe-house-page .set')).toBeHidden();
+  await press(page, 'set');
+  await expect(page.locator('khe-house-page [data-k="car"]')).toHaveCount(0);
+});
+
 test('a finger pulls the sheet up from anywhere on it', async ({ page, browserName }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page);

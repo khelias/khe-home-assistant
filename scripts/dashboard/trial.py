@@ -360,6 +360,33 @@ def ou(h):
     }
 
 
+def car(h):
+    """The car's panel, which a tap on the car opens: its lock, what stands open, the tank and the
+    service. Every id comes from the house file."""
+    c = h.car
+
+    def named(key):
+        return [{"entity": e, "name": n} for e, n in c[key]]
+
+    return {
+        **{k: c[k] for k in E.CAR_IDS},
+        # said on the front page while it stands unlocked at home in these hours
+        "late": {"from": 21, "until": 7},
+        "shut": named("shut"),
+        "warning": {"entity": c["warning"], "good": "no_warning"},
+        "checks": [
+            {"name": "Rehvid", "list": named("tyres")},
+            {"name": "Vedelikud", "list": named("fluids")},
+        ],
+        "tap_action": {
+            "action": "perform-action",
+            "perform_action": "lock.lock",
+            "target": {"entity_id": c["lock"]},
+            "confirmation": {"text": "Kas lukustada auto?"},
+        },
+    }
+
+
 def settings(h, old):
     items = system(h)
     return {
@@ -396,6 +423,7 @@ def trial(house, people, model, baked=None, old=False):
         "energia": energia(),
         "ou": ou(h),
         "settings": settings(h, old),
+        **({"car": car(h)} if h.car else {}),
     }
     view = {
         "title": "Maja",

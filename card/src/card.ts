@@ -483,9 +483,9 @@ export class House3dCard extends Base implements CameraHost {
       onFirstFrame: mine(() => this._onFirstFrame()),
       onIdle: mine(() => this._onIdle()),
       onLook: mine(() => this._onLook()),
-      // a tap on the car replays the drive-in; the stored arrival stays as it is
+      // a tap on the car is the page's when it takes it; else it replays the drive-in, and the stored arrival stays as it is
       onCar: mine(() => {
-        if (!this._carHome) return;
+        if (!this._carHome || this._carTaken()) return;
         this._view?.setCar('arrive');
       }),
     });
@@ -824,6 +824,10 @@ export class House3dCard extends Base implements CameraHost {
 
   _tell(type: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+  /** Whether what lies around the card took the tap on the car for itself. */
+  _carTaken(): boolean {
+    return !this.dispatchEvent(new CustomEvent('house3d-car', { bubbles: true, composed: true, cancelable: true }));
   }
   /** Tells a page the look and whether the house stands in the dark, as its words lie on the picture. */
   _tellLook(): void {

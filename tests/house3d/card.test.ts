@@ -1225,6 +1225,25 @@ describe('what changed with the engine', () => {
     clearInterval(m.el._seasonTimer);
   });
 
+  test('a tap on the car is the page\'s when it takes it, else the car drives in', async () => {
+    const moves: string[] = [];
+    const m = mounting({ setCar: (move: string) => moves.push(move) });
+    m.resolve();
+    await m.done;
+    const told: Event[] = [];
+    let taken = true;
+    Object.assign(m.el, { _carHome: true, dispatchEvent: (ev: Event) => { told.push(ev); if (taken) ev.preventDefault(); return !ev.defaultPrevented; } });
+    m.options().onCar();
+    expect([told[0].type, moves]).toEqual(['house3d-car', []]);
+    taken = false;
+    m.options().onCar();
+    expect(moves).toEqual(['arrive']);
+    m.el._carHome = false;
+    m.options().onCar();
+    expect(told.length).toBe(2);
+    clearInterval(m.el._seasonTimer);
+  });
+
   test('a baked set that does not load leaves the house in Foto', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const m = mounting({}, false, { baked: SET });

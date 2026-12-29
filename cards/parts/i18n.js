@@ -140,6 +140,13 @@ const ET = {
     window: (day, span) => `${day ? `${day} ` : ''}kell ${span}`, windowSay: (v, less) => `${v} senti, ${less}% odavam kui kalleim aeg`, tomorrowLater: 'hinnad tulevad pärastlõunal',
     falling: 'Sajab', mayFall: 'Võib sadada', rainNow: 'Sadu praegu', sent: (n, t) => `${n}: käsk saadetud ${t}`, notSent: n => `${n}: ei õnnestunud`,
     perHour: 'tunnis', wettest: 'Sajuseim tund', roofSilent: 'Katus ei teata, kas ta on lahti või kinni.', litAt: t => `süttis ${t}`, goesOut: t => `kustub ${t}`,
+    car: {
+      name: 'Auto', sub: 'lukk, kütus, hooldus', late: 'Auto lukustamata',
+      lock: { locked: 'Lukus', unlocked: 'Lukustamata', locking: 'Lukustub', unlocking: 'Lukk avaneb', jammed: 'Lukk ei sulgu' },
+      open: l => `lahti on ${l}`, shut: 'uksed ja aknad kinni', shutUnknown: 'uste ja akende seis pole teada',
+      range: 'Paagiga saab', service: 'Hoolduseni', days: n => (n === 1 ? '1 päev' : `${n} päeva`), fuel: 'Paagis', odometer: 'Läbisõit',
+      doLock: 'Lukusta', asks: 'Enne lukustamist küsitakse üle.', check: l => `kontrolli: ${l}`, fine: 'korras'
+    },
     camsWork: 'kõik töötavad', camShort: 'ei vasta', detection: 'Tuvastus', detectAll: n => `sees, ${n} kaamerat`, detectOff: l => `väljas: ${l}`, diskOk: 'korras', diskBad: s => `viga: ${s}`
   },
   conditions: {
@@ -240,6 +247,13 @@ const EN = {
     window: (day, span) => `${day ? `${day} ` : ''}at ${span}`, windowSay: (v, less) => `${v} cents, ${less}% below the peak price`, tomorrowLater: 'prices come in the afternoon',
     falling: 'Rain or snow', mayFall: 'It may rain', rainNow: 'Rain now', sent: (n, t) => `${n}: sent at ${t}`, notSent: n => `${n}: did not work`,
     perHour: 'an hour', wettest: 'Wettest hour', roofSilent: 'The roof does not report its position.', litAt: t => `lit ${t}`, goesOut: t => `goes out ${t}`,
+    car: {
+      name: 'Car', sub: 'lock, fuel, service', late: 'Car unlocked',
+      lock: { locked: 'Locked', unlocked: 'Unlocked', locking: 'Locking', unlocking: 'Unlocking', jammed: 'The lock is stuck' },
+      open: l => `open: ${l}`, shut: 'doors and windows closed', shutUnknown: 'doors and windows not known',
+      range: 'Range', service: 'Service in', days: n => (n === 1 ? '1 day' : `${n} days`), fuel: 'In the tank', odometer: 'Odometer',
+      doLock: 'Lock', asks: 'It asks before locking.', check: l => `check: ${l}`, fine: 'fine'
+    },
     camsWork: 'all working', camShort: 'not responding', detection: 'Detection', detectAll: n => `on, ${n} cameras`, detectOff: l => `off: ${l}`, diskOk: 'fine', diskBad: s => `fault: ${s}`
   },
   conditions: {

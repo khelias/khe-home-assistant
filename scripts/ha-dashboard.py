@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard
 import house3d_cli
+from dashboard.entities import CAR_IDS, CAR_LISTS
 from house3d_set import by_look, looks_of
 
 HA = "192.168.0.11:8123"
@@ -37,6 +38,10 @@ URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
 #                                  "tv_profiles": [[<picker position>, "<name>"], ...],  (Google TV)
 #                                  "car_entity": "<domain>.<id>"}  (the 3D car's entity when the
 #                                  model's car has none; without one the card hides the car)
+#                                  "car": {"lock", "at", "range", "service", "warning", "fuel",
+#                                  "odometer": "<domain>.<id>", "shut", "tyres", "fluids":
+#                                  [["<domain>.<id>", "<name>"], ...]}  (the car's panel; `at` is
+#                                  where it is; without it a tap on the car drives it in)
 #   ~/.config/khe/ha-people.json  [[entity_id, label], ...]
 #   ~/.config/khe/house3d-baked.json  where in HA's media each baked house lies and the model
 #                                 it was made from, written by scripts/house3d-media.py (ADR-022)
@@ -85,6 +90,24 @@ def with_car_entity(model, entity):
     return {**model, "car": {**car, "entity": entity}}
 
 
+# A half-written car would save a panel that breaks the page.
+def check_car(car):
+    if car is None:
+        print(
+            "ha-house.json: no car, its panel is left out (saving drops one another machine put up)",
+            file=sys.stderr,
+        )
+        return
+    try:
+        ids = [car[k] for k in CAR_IDS] + [e for k in CAR_LISTS for e, _ in car[k]]
+    except (KeyError, TypeError, ValueError) as e:
+        raise SystemExit(f"ha-house.json: the car lacks a part: {e!r}") from None
+    if empty := [k for k in CAR_LISTS if not car[k]]:
+        raise SystemExit(f"ha-house.json: the car has nothing in {empty}")
+    if bad := [e for e in ids if not (isinstance(e, str) and "." in e)]:
+        raise SystemExit(f"ha-house.json: the car has what is no entity id: {bad}")
+
+
 # The 3D cards' baked sets (ADR-022), those made from this model; a card shows Foto for a look without one.
 def house3d_baked(model, baked):
     if model is None:
@@ -114,6 +137,7 @@ def local_config(build=dashboard.live):
     model = house3d_card_model()
     baked = house3d_baked(model, _local("house3d-baked.json", None))
     model = with_car_entity(model, house.get("car_entity"))
+    check_car(house.get("car"))
     return build(house, _local("ha-people.json", []), model, baked)
 
 

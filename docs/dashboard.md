@@ -34,8 +34,8 @@ settings or a history sheet before it leaves a place.
 
 - **Maja** says without asking: the weather, who is home, the price now and
   what was spent, the hot water, the room and the humidity. A fault, an armed
-  alarm, a door left open, or the bin's evening and the morning after, shows
-  only while it is so. The
+  alarm, a door left open, the car unlocked at home at night, or the bin's
+  evening and the morning after, shows only while it is so. The
   house marks the devices seen from outside.
 - **Toad**: the doors, the TV wall's light and its tone, the TV with its
   session and watch time ([ADR-017](decisions/017-teler-cards-read-the-session-list-and-a-stacked-days-chart.md)),
@@ -57,6 +57,9 @@ settings or a history sheet before it leaves a place.
   With its sheet down, a strip sets the time, the season and the house's
   layers.
 
+A tap on the car opens its panel over any place: its lock, what stands open,
+the tank, the service and a button that locks it (ADR-023 point 11).
+
 A value opens its history sheet
 ([ADR-005](decisions/005-a3-glass-cards-history-sheet.md)). A switch, a
 light's tone and the roof are called by the page itself and go back when
@@ -69,7 +72,7 @@ page's colours follow the light on the house, not HA's theme.
 |---|---|
 | What each place shows, entity by entity | `scripts/dashboard/trial.py`, ids in `entities.py` |
 | The page and its flights | `cards/parts/house.js` |
-| The places | `maja.js` (with the settings panel), `toad.js`, `kliima.js`, `energia.js`, `ou.js` |
+| The places, and the car's panel in `auto.js` | `maja.js` (with the settings panel), `toad.js`, `kliima.js`, `energia.js`, `ou.js` |
 | Õu's strip, the look, the period | `mudel.js`, `look.js`, `spans.js` with `period.js` |
 | The history sheet | `sheet.js` |
 | The 3D card under the page, in `bare` mode | `card/src/`, built into `house3d/` ([ADR-021](decisions/021-the-card-is-a-committed-bundle.md)) |

@@ -51,6 +51,7 @@ const HANDLERS = {
   'alarm_control_panel.alarm_arm_night': to('armed_night'),
   'alarm_control_panel.alarm_disarm': to('disarmed'),
   'alarm_control_panel.alarm_trigger': to('triggered'),
+  'lock.lock': to('locked'),
   'button.press': ({ e, set, iso }) => set(e, iso()),
   'update.install': ({ e, st, set }) => set(e, 'off', { installed_version: st.attributes.latest_version }),
   'device_tracker.see': ({ e, data, set }) => set(e, data.location_name, data.attributes || {})

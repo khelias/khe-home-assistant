@@ -1,6 +1,6 @@
 # ADR-023: The 3D house is the page
 
-- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers; amended 2026-12-26: a press is answered, and what the weather at the top says is not said again; amended 2026-12-29: the old pages and the 3D view are off the house
+- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers; amended 2026-12-26: a press is answered, and what the weather at the top says is not said again; amended 2026-12-29: the old pages and the 3D view are off the house; amended 2026-12-30: the car opens a panel of its own
 - **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, the theme a card follows, and actions through HA), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (where the layer switches are)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md) (the history sheet), [ADR-020](020-energia-one-period-and-one-unit.md) (one period and one unit), [ADR-021](021-the-card-is-a-committed-bundle.md)
 
@@ -57,6 +57,12 @@ first: contents added to a finished page later had turned out ugly before.
    has not followed in 35 seconds, or whose call HA refused, goes back and says "Ei õnnestunud" until it follows, or for a minute. The limit is
    over the half minute between two polls of the pergola's lamps. The roof reports nothing, so under its buttons stands which
    command was sent and when; that HA took the call does not say that the motor did. What asks first goes through HA's dialog.
+11. **The car opens a panel, not a sixth place** (2026-12-30, the operator's pick of three pictures). A tap on it opens the panel over
+   any place, as the settings do, and the house turns its street side to it. It says whether the car is locked and shut, how far it
+   goes and when its service is due, and locks it after a question. It does not unlock it or start its engine: the page is open on
+   the wall's tablet to whoever stands there. From 21 to 7 a car at home and unlocked is said at the top of every place. The car's
+   entities are in the house file, never here, and where it is comes from its own tracker, since the 3D car may follow a stand-in.
+   Without them a tap drives the car in, as before.
 
 ## Alternatives considered
 
