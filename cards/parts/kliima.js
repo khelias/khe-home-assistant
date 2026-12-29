@@ -48,7 +48,7 @@ export default function init({ hasValue, stateOf, numOf, attrText, valueText, wh
     const p = shown(x, c.since, unit), d = x.load(`elek|${p.key}`, () => partRequests(c, p.span, x.now, x.tz), { reduce: res => partSlots(res, c, p.span, x.now, x.tz), direct: p.span.kind === 'year' });
     const view = x.memo('elek', [...seen(x, d), explore.get()], () => periodView(d, c, explore.get(), x.now, x.tz, x.lang)), b = barsOver(x, 'elek', view, levelColor(unit, c.bands), BLOCK);
     const L = x.look, foot = [view.share === null ? '' : tight(x.w.ofHouse(view.share)), c.foot].filter(Boolean).join('. ');
-    return { bar: b.bar, body: `${units(x)}${b.head}${b.chart}${b.stats}${L.say(foot)}` };
+    return { bar: b.bar, body: `${units(x, c.since)}${b.head}${b.chart}${b.stats}${L.say(foot)}` };
   }
 
   // whether the ventilation pays for itself: the heat it brings back, what it takes and what that costs

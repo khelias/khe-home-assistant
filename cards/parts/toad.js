@@ -1,7 +1,7 @@
 // The house page's Toad (ADR-023): the doors, the TV wall's light, the TV, the motion with its trail on the floor, the alarm.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR, DAY, dayStarts, weekdayOf, dayName, clockAt, shortWhen, agoText, stateHistoryRequest, onTimes, mergeTimes, dailyRequest, stateIs, cellSheet, cellValue, cellTone, cellNote, durText, brightnessPct, sliderAction, motionRows, motionHeadline, rowLast, graphOf, trailRooms, trailRuns, todaySessions, tvNow, stackPoints, stackStats } = {}) {
+export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR, DAY, dayStarts, weekdayOf, dayName, clockAt, shortWhen, agoText, stateHistoryRequest, onTimes, mergeTimes, dailyRequest, stateIs, cellSheet, cellValue, cellTone, cellNote, durText, brightnessPct, sliderAction, motionRows, motionHeadline, rowLast, graphOf, trailRooms, trailRuns, todaySessions, sessionLines, tvNow, stackPoints, stackStats } = {}) {
   const ONOFF = { source: 'history' };
   const share = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
@@ -57,26 +57,28 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
     const strip = (list, a, b, say) => `<div class="col">${L.strip(daySpans(list, c.apps, a, b, x.now), say, 18)}${L.axis(['0', '6', '12', '18', '24'])}</div>`;
     const week = x.load('tvweek', () => dailyRequest(c.apps.map(a => a.statistic), ['change'], 7, x.now, x.tz), { stamp: String(today) }), days = week && week.res;
     const pts = stackPoints(days, c.apps.map(a => ({ statistic: a.statistic, today: { entity: a.entity } })), 7, x.now, x.tz, x.s);
-    const total = durText(pts[6].v || 0, x.lang), yesterday = numOf(x.s[c.yesterday]), { avg } = stackStats(pts);
+    const total = durText(pts[6].v || 0, x.lang), yesterday = numOf(x.s[c.yesterday]), { total: week7, avg } = stackStats(pts);
     // a day just begun has nothing to show yet
     const j = x.ui.tvDay ?? ((pts[6].v || 0) * 3600 >= 30 ? 6 : 5), top = Math.max(...pts.map(p => p.v || 0)) || 1, day = pts[j];
     const cols = L.pick(pts.map((p, i) => ({ v: (p.v || 0) / top, l: w.weekdaysShort[weekdayOf(p.t, x.tz)], on: i === j, aria: `${p.today ? cap(w.today) : dayName(p.t, x.tz, x.lang)}, ${p.v === null ? w.notKnown : durText(p.v, x.lang)}`, at: x.on(`tw${i}`, () => x.set({ tvDay: i })) })), 78, h.week);
     const apps = c.apps.map((a, i) => ({ ...a, h: day.parts[i] || 0 })).filter(a => a.h * 3600 >= 30).sort((a, b) => b.h - a.h);
     const lanes = apps.map((a, i) => L.lane(a.name, `<span class="gauge" style="width:${Math.max(2, (a.h / apps[0].h) * 100).toFixed(1)}%;background:${appColor(c.apps, a.name)}"></span>`, x.history(`ta${i}`, cellSheet({ name: a.name, entity: a.entity, decimals: 2, history: ONOFF }, x.s, x.lang)), durText(a.h, x.lang)));
-    let past = '';
+    let past = '', list = now;
     if (j < 6) {
       const end = pts[j + 1].t, d = x.load(`tv${day.t}`, () => sessionsRequest(c.sessions, end), { stamp: 'once', reduce: res => (res[c.sessions] || []).at(-1), direct: true }), row = d && d.res;
-      const list = row ? todaySessions({ state: row.s, attributes: row.a }, end - 1, x.tz).map(s => ({ ...s, end: s.end ?? end })) : [];
+      list = row ? todaySessions({ state: row.s, attributes: row.a }, end - 1, x.tz).map(s => ({ ...s, end: s.end ?? end })) : [];
       past = list.length ? strip(list, day.t, end, h.sessions(dayName(day.t, x.tz, x.lang))) : '';
     }
     // the running session is all of today when what came before it was less than a minute in all, apps passed on the way
     const last = now.at(-1), whole = last?.end === null && now.slice(0, -1).reduce((a, s) => a + s.end - s.start, 0) < 60e3;
+    // the picked day's sessions by the clock, which the strip alone does not name
+    const lines = sessionLines(list, x.now, x.lang, x.tz).map(s => L.lane(s.when, `<span class="ln">${esc(s.app)}</span>`, '', s.dur));
     const profiles = n.kind === 'on' && c.profiles.length ? `${L.ctl(h.profile, h.profileAsks)}${L.seg(c.profiles.map((p, i) => ({ t: p.name, at: act(`tp${i}`, p.tap_action) })), w.switchProfile)}` : '';
     return L.sec(L.head(c.name, n.kind === 'on' ? n.big : n.kind === 'off' ? w.words.off : w.words.unavailable), L.hbox(power, L.btn(w.remote, act('tvre', c.buttons.remote))),
       L.row(cap(w.today), total, { sub: n.kind === 'on' ? (whole ? h.watching(clockAt(last.start, x.tz)) : n.note) : last && last.end !== null ? h.lastEnded(last.app, clockAt(last.end, x.tz)) : '', at: x.history('tvh', { title: c.name, entity: c.entity, color: 'indigo', history: { entity: c.entity, ...ONOFF, active: ['on', 'playing', 'paused', 'idle', 'standby', 'buffering'] } }) }),
       strip(now, today, tomorrow, h.sessions(w.today)),
-      L.row(cap(w.yesterday), yesterday === null ? '–' : durText(yesterday, x.lang), { sub: avg === null ? '' : h.weekMean(durText(avg, x.lang)) }),
-      week && week.error ? L.say(w.dataFailed, true) : L.col(cols, past), L.col(...lanes), profiles);
+      L.row(cap(w.yesterday), yesterday === null ? '–' : durText(yesterday, x.lang)),
+      week && week.error ? L.say(w.dataFailed, true) : L.col(L.row(w.kinds.week, avg === null ? '–' : durText(week7, x.lang), { sub: avg === null ? '' : w.perDay(durText(avg, x.lang)) }), cols, past), L.col(...lanes), L.col(...lines), profiles);
   }
 
   const watched = c => [...c.doors.map(d => d.entity), ...c.motion.groups.flatMap(g => g.rooms.map(r => r.entity))];

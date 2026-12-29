@@ -420,8 +420,17 @@ test('period: without the cost alone, kWh stays and senti is the price', () => {
 });
 
 test('period: the paid average says where its own data begins, the price\'s where the price does', () => {
-  assert.equal(period(on('month', at(2026, 8, 20), 'cents'), NOW).view.sub, 'Andmed algavad 12.8');
-  assert.equal(period(on('year', null, 'cents'), NOW).view.sub, 'Andmed algavad 12.8');
+  assert.equal(period(on('month', at(2026, 8, 20), 'cents'), NOW).view.sub, 'Tarbimise andmed algavad 12.8');
+  assert.equal(period(on('year', null, 'cents'), NOW).view.sub, 'Tarbimise andmed algavad 12.8');
+});
+
+test('period: from before the data a unit or a step on goes to its first day', () => {
+  const march = on('day', at(2026, 3, 10), 'cents'), first = at(2026, 8, 12);
+  assert.equal(cards.periodFrom(march, first, NOW, TZ).day, first);
+  assert.equal(cards.periodNext(march, first, NOW, TZ).day, first);
+  const later = on('month', at(2026, 8, 3), 'cents');
+  assert.equal(cards.periodFrom(later, first, NOW, TZ), later);
+  assert.equal(cards.periodNext(later, first, NOW, TZ).day, at(2026, 9, 3));
 });
 
 test('period: a period that began today has no data yet, whatever its kind', () => {

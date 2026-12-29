@@ -469,6 +469,18 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return { kind, day: state.day === null ? null : Math.max(limits.first, Math.min(state.day, limits.last)), touched: true };
   }
 
+  // the state moved to the period of the first day with data, where all of its own lies before that
+  function periodFrom(state, first, now, tz) {
+    const { kind, end } = periodSpan(state, now, tz);
+    return end <= first ? { ...state, ...periodAt(kind, first, now, tz), touched: true } : state;
+  }
+
+  // a step on, from before the first day with data straight to it
+  function periodNext(state, first, now, tz) {
+    const at = periodFrom(state, first, now, tz);
+    return at === state ? periodShift(state, 1, now, tz) : at;
+  }
+
   // a period's name: '30. november', '23.11 – 29.11', 'november 2026', '2026', with the year on a day
   // or a week of another year
   function periodTitle({ kind, start, end }, now, tz, lang = 'et') {
@@ -769,5 +781,5 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
     return Number.isFinite(t) && t < dayStart(p.y, p.m, p.d, tz) ? 0 : Math.max(0, v);
   }
 
-  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, pointFrac, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dateOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, monthCounterHours, cutoffRequests, dataCutoff, dailySeries, dayStats, dailyKey, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H, explore, exploreStore, periodSpan, periodShift, periodLimits, periodAt, periodKind, periodTitle, sinceDay };
+  return { LIT, PALETTES, palette, litPair, cssVars, A3, A3_COLORS, a3Palette, a3Color, A3_CSS, TRACK_CSS, PRICE_A3_CSS, READING_CSS, W, pointFrac, wirePoint, SEL, chartKey, swatch, GRAY, acting, actionDetail, navigate, tileAction, modeAction, HOUR, PRICE_SCALE, priceLevel, priceBars, levelTone, parseEt, ZONE_FMT, zoneParts, zoneOffset, dayStart, monthSpan, dayStarts, earlyInMonth, inLastMonth, weekdayOf, dateOf, dayName, hh, hourSpan, whenLabel, LOCAL_ZONE, localZone, dayWord, nearest, monthName, lastMonthName, hourOfDay, tzOf, hourKeyOf, minuteKeyOf, hourStartIn, clockAt, shortWhen, agoText, whenText, dateIn, dailyRequest, hourlyRequest, monthCounterHours, cutoffRequests, dataCutoff, dailySeries, dayStats, dailyKey, FETCHES, fetchShared, FRESH, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, hourlyCounts, binHours, stateIs, faultsOn, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, cellRow, durText, colText, todayHours, DAY, H, explore, exploreStore, periodSpan, periodShift, periodFrom, periodNext, periodLimits, periodAt, periodKind, periodTitle, sinceDay };
 }

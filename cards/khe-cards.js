@@ -9,7 +9,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 57;
+export const KHE_CARDS_VERSION = 58;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
@@ -95,7 +95,7 @@ export const {
 } = i18n;
 
 export const {
-  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, monthCounterHours, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours, explore, exploreStore, periodSpan, periodShift, periodLimits, periodKind, periodTitle
+  palette, a3Palette, actionDetail, tileAction, modeAction, priceLevel, priceBars, levelTone, parseEt, zoneParts, dayStart, monthSpan, dayStarts, inLastMonth, dayName, hourSpan, whenLabel, nearest, lastMonthName, whenText, shortWhen, agoText, dailyRequest, hourlyRequest, monthCounterHours, dataCutoff, dailySeries, dayStats, stateHistoryRequest, onTimes, mergeTimes, liveOn, historyStale, minuteKeyOf, hourlyCounts, binHours, stateIs, statusLine, cellSheet, countCell, cellValue, cellTone, cellsClass, cellNote, durText, colText, todayHours, explore, exploreStore, periodSpan, periodShift, periodFrom, periodNext, periodLimits, periodKind, periodTitle
 } = core;
 
 export const {
@@ -129,7 +129,7 @@ export const {
 } = leaves.motion.exports;
 
 export const {
-  cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionRows
+  cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionLines, sessionRows
 } = leaves.media.exports;
 
 export const {

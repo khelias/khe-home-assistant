@@ -265,8 +265,8 @@ uninstalled Bubble Card trial (ADR-004 to ADR-020).
   2026-11-12).
 - **Recorder and statistics:** cards read `recorder/statistics_during_period`
   and fall back to minimal `history/history_during_period`. The recorder keeps
-  30 days; long-term statistics are never purged and begin in summer 2026
-  (price July, Estfeed August, boiler and heat recovery September).
+  30 days; long-term statistics are never purged and begin in 2026
+  (price January, Estfeed August, boiler and heat recovery September).
 - **Per-view data quirks:**
   - *Valve:* PIR `last_changed` resets on every HA restart and several rooms
     fire together when the alarm panel reconnects, so the motion card reads

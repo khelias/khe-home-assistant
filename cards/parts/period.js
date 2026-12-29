@@ -3,7 +3,7 @@
 // One period, and one unit of the electricity, kept in core's `explore`.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cutoffRequests, dataCutoff, dateOf, dayStart, dayStarts, esc, explore, fmtN, hh, HOUR, hourKeyOf, hourlyRequest, hourOfDay, icon, monthCounterHours, monthName, navigate, num, periodAt, periodKind, periodLimits, periodShift, periodSpan, periodTitle, pointFrac, priceLevel, sinceDay, slotNotes, stateOf, swatch, tzOf, weekdayOf, wirePoint, withUnit, words, zoneParts } = {}) {
+export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cutoffRequests, dataCutoff, dateOf, dayStart, dayStarts, esc, explore, fmtN, hh, HOUR, hourKeyOf, hourlyRequest, hourOfDay, icon, monthCounterHours, monthName, navigate, num, periodAt, periodFrom, periodKind, periodLimits, periodNext, periodShift, periodSpan, periodTitle, pointFrac, priceLevel, sinceDay, slotNotes, stateOf, swatch, tzOf, weekdayOf, wirePoint, withUnit, words, zoneParts } = {}) {
   const KINDS = ['day', 'week', 'month', 'year'], UNITS = ['eur', 'kwh', 'cents'];
   const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
   const statsRequest = (ids, from, to, period, types) => ({ type: 'recorder/statistics_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), statistic_ids: ids, period, types });
@@ -42,7 +42,8 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
     // the period's own buttons: whether k is one of them
     _pressSpan(k) {
       const now = Date.now(), tz = tzOf(this._hass), s = explore.get();
-      if (k === 'back' || k === 'forward') explore.set(periodShift(s, k === 'back' ? -1 : 1, now, tz));
+      if (k === 'back') explore.set(periodShift(s, -1, now, tz));
+      else if (k === 'forward') explore.set(periodNext(s, this._limits(now, tz).first, now, tz));
       else if (k.startsWith('kind-')) {
         if (k.slice(5) !== this._span().kind) explore.set(periodKind(s, k.slice(5), this._limits(now, tz)));
       } else return false;
@@ -178,7 +179,9 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
     if (d.error) return { ...out, msg: w.dataFailed };
     const { slots, before, share = null } = c.part ? d.res : { slots: periodSlots(d.res, c, span, now, tz), before: periodSlots(d.res, c, span.prev, now, tz) };
     const k = FIELD[unit], x = SCALE[unit], fine = decimals(unit, period === 'hour'), { v, measure } = periodHeadline(slots, unit, !!c.part);
-    const first = lim.first, from = measure === 'paid' ? sinceDay(c.since.kwh, tz) : first, starts = w.dataFrom(dateOf(from, tz, lang));
+    const first = lim.first, from = measure === 'paid' ? sinceDay(c.since.kwh, tz) : first;
+    // the price's bars reach further back than what was paid
+    const starts = (from > first ? w.useFrom : w.dataFrom)(dateOf(from, tz, lang));
     out.head = [v === null ? '–' : fmtN(v * x, dec, lang), unit === 'cents' ? (measure === 'paid' ? w.paidAvg : w.priceAvg) : unitName];
     out.stats = periodStats(slots, unit, period, kind, tz, lang, c.part);
     out.share = share;
@@ -411,7 +414,7 @@ export default function init({ LoadingCard, a3Color, BARS_CSS, barBox, cap, cuto
       return periodMarkup(this._view, c, pal, this._selected(), tz, L);
     }
     _press(k) {
-      if (k.startsWith('unit-')) explore.set({ unit: k.slice(5) });
+      if (k.startsWith('unit-')) { const unit = k.slice(5), now = Date.now(), tz = tzOf(this._hass); explore.set({ ...periodFrom(explore.get(), periodLimits(this._config.since, unit, now, tz).first, now, tz), unit }); }
       else if (this._config.part || !this._pressSpan(k)) return super._press(k);
       return true;
     }
