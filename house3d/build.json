@@ -1,5 +1,5 @@
 {
- "version": "17e07d5dff",
+ "version": "3de90064d0",
  "inputs": {
   "sources": {
    "card/src/baked.ts": "7435bfaf9804a5d5bdb6e31d07246d10e363aed5bc88cbb927a760a4df836b7a",
@@ -32,14 +32,14 @@
     "integrity": "sha512-kbd4vSiZ20Qm3LaXnt9gqtQ88s0CYHiU4LD23vVIDGld7G6wOVqNQSYWomZfrnxVj0swduhJqcW6WiV5pd8LtQ=="
    },
    "three": {
-    "version": "0.187.0",
-    "integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA=="
+    "version": "0.188.0",
+    "integrity": "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg=="
    }
   }
  },
  "tools": {
-  "vite": "8.4.4",
-  "rolldown": "1.5.1"
+  "vite": "8.4.6",
+  "rolldown": "1.6.0"
  },
  "outputs": {
   "house3d/assets/bare-twig.ktx2": "2fd9eab2489ad5c8a86675a6009ffa11e16fb390fa5522967b70b7049adc9f3a",
@@ -97,8 +97,8 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "29b71f684dfd704e4c8d6f580b5a1f9949c620d5f58992118c5f1cd2478be2f0",
-  "house3d/house3d.js": "427336c8adc97d93afe7841ab0c19d68f57b6a7695edb09f4ee1fa292a8c09ee",
+  "house3d/house3d-card.js": "6c727093e26ed4c2fad0e8e7dc8fab9e5df02487e2719e3a7d7caf8bdb8b5594",
+  "house3d/house3d.js": "193794781376f3575caec724b60e6ebbee32439be533fb831f3c0673d8c0fb76",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }
 }
