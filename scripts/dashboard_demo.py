@@ -49,6 +49,22 @@ DEMO_HOUSE = {
     "cams": [["test_drive", "Väravakaamera"], ["test_garden", "Aiakaamera"]],
     "phone": "sensor.demo_telefon",
     "tv_profiles": [[1, "Põhiprofiil"], [2, "Lapsed"]],
+    "car": {
+        "lock": "lock.demo_car",
+        "at": "device_tracker.test_car",
+        "range": "sensor.demo_car_range",
+        "service": "sensor.demo_car_service",
+        "warning": "sensor.demo_car_warning",
+        "fuel": "sensor.demo_car_fuel",
+        "odometer": "sensor.demo_car_odometer",
+        "shut": [
+            ["binary_sensor.demo_car_doors", "uksed"],
+            ["binary_sensor.demo_car_windows", "aknad"],
+            ["binary_sensor.demo_car_tailgate", "tagaluuk"],
+        ],
+        "tyres": [["binary_sensor.demo_car_tyres", "rehvirõhk"]],
+        "fluids": [["binary_sensor.demo_car_washer", "aknapesuvedelik"]],
+    },
 }
 DEMO_PEOPLE = [["person.demo_mari", "Mari on"], ["person.demo_jaan", "Jaan on"]]
 
@@ -128,6 +144,26 @@ entry(
     device_class="voltage",
 )
 entry(dc.VALVE_LINK_RAW, "sensor.demo_alarm_link_state", "online", "Ühendus")
+
+# the made-up car's own sensors; where it is, demo_states takes from the model
+entry("lock.demo_car", "lock.demo_car", "unlocked", "Testauto")
+entry("device_tracker.test_car", "device_tracker.test_car", "not_home", "Testauto")
+for part, value, unit in (
+    ("range", "540", "km"),
+    ("service", "150", "d"),
+    ("fuel", "46", "L"),
+    ("odometer", "84210", "km"),
+):
+    entry(
+        f"sensor.demo_car_{part}",
+        f"sensor.demo_car_{part}",
+        value,
+        "Testauto",
+        unit_of_measurement=unit,
+    )
+entry("sensor.demo_car_warning", "sensor.demo_car_warning", "no_warning", "Testauto")
+for part in ("doors", "windows", "tailgate", "tyres", "washer"):
+    entry(f"binary_sensor.demo_car_{part}", f"binary_sensor.demo_car_{part}", "off", "Testauto")
 
 # faults and data flags
 binary(

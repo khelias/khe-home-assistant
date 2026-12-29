@@ -152,6 +152,17 @@ class Trial(unittest.TestCase):
     def test_without_a_model_the_overview_stands_alone(self):
         self.assertEqual(D.live(HOUSE, PEOPLE, None), D.overview(HOUSE, PEOPLE, None))
 
+    def test_the_car_has_its_panel_only_when_the_house_file_names_it(self):
+        self.assertNotIn("car", PAGE)
+        ids_ = {k: f"sensor.test_{k}" for k in ("range", "service", "warning", "fuel", "odometer")}
+        lists = {k: [[f"binary_sensor.test_{k}", k]] for k in ("shut", "tyres", "fluids")}
+        given = {"lock": "lock.test_car", "at": "device_tracker.test_car", **ids_, **lists}
+        car = D.trial({**HOUSE, "car": given}, PEOPLE, MODEL)["views"][0]["cards"][0]["car"]
+        named = {e for k, v in given.items() for e in ([v] if isinstance(v, str) else [v[0][0]])}
+        self.assertEqual(ids(car), named | {"lock.lock"})
+        # it locks after a question, and nothing in it unlocks or starts the car
+        self.assertEqual({(a[0], bool(a[3])) for a in actions(car)}, {("lock.lock", True)})
+
     def test_a_fresh_copy_every_call(self):
         D.trial(HOUSE, PEOPLE, MODEL)["views"][0]["cards"][0]["kliima"].clear()
         self.assertEqual(D.trial(HOUSE, PEOPLE, MODEL), TRIAL)

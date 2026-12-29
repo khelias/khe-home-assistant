@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ALARMS, FAULTS, NOW, TZ, calm, cards, st } from './cards-harness.mjs';
 
 const {
-  HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, cheapest, daySpans, doorsNow, frameOf, houseStrip, insetOf, isWide, look, lookDark, lookVars, momentOf, motionSpans,
+  HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, carLate, carSays, cheapest, daySpans, doorsNow, frameOf, houseStrip, insetOf, isWide, look, lookDark, lookVars, momentOf, motionSpans,
   nextRain, openDoors, placeIn, placeOf, priceList, runsOf, sessionsRequest, trendAsks, periodSpan, words
 } = cards;
 const w = words('et'), h = { ...w.house, tomorrow: w.tomorrow };
@@ -50,6 +50,31 @@ test('a door is said once it has stood open ten minutes', () => {
   const conf = [{ entity: 'binary_sensor.a', name: 'A' }, { entity: 'binary_sensor.b', name: 'B' }, { entity: 'binary_sensor.c', name: 'C' }];
   const out = openDoors({ 'binary_sensor.a': door('on', 25), 'binary_sensor.b': door('on', 4), 'binary_sensor.c': door('off', 90) }, conf, NOW);
   assert.deepEqual(out.map(d => [d.name, d.minutes]), [['A', 25]]);
+});
+
+const CAR = { lock: 'lock.car', at: 'device_tracker.car', late: { from: 21, until: 7 }, shut: [{ entity: 'binary_sensor.doors', name: 'uksed' }, { entity: 'binary_sensor.boot', name: 'tagaluuk' }] };
+
+test('the car is said to be unlocked at home from nine to seven, and only when that is known', () => {
+  const late = (t, lock = 'unlocked', where = 'home') => carLate({ 'lock.car': st(lock), 'device_tracker.car': st(where) }, CAR, Date.parse(t), TZ);
+  assert.deepEqual(['2026-11-12T18:59:00Z', '2026-11-12T19:00:00Z', '2026-11-13T04:59:00Z', '2026-11-13T05:00:00Z'].map(t => late(t)), [false, true, true, false]);
+  const night = '2026-11-12T20:00:00Z';
+  assert.deepEqual([late(night, 'locked'), late(night, 'unavailable'), late(night, 'unlocked', 'not_home'), late(night, 'unlocked', 'unavailable')], [false, false, false, false]);
+  assert.equal(carLate({}, CAR, Date.parse(night), TZ), false);
+  assert.equal(carLate({}, undefined, Date.parse(night), TZ), false);
+});
+
+test('the car is shut only when every door says so, and names what is open', () => {
+  const says = (doors, boot, where = 'home') => carSays({ 'device_tracker.car': st(where), 'binary_sensor.doors': st(doors), 'binary_sensor.boot': st(boot) }, CAR, w, 'et');
+  assert.equal(says('off', 'off'), 'kodus, uksed ja aknad kinni');
+  assert.equal(says('off', 'on', 'not_home'), 'eemal, lahti on tagaluuk');
+  assert.equal(says('on', 'unknown'), 'kodus, lahti on uksed');
+  assert.equal(says('off', 'unavailable', 'unavailable'), 'uste ja akende seis pole teada');
+});
+
+test('what waits for someone stands under the faults and over what is only so', () => {
+  const states = { 'binary_sensor.leak': st('on'), 'alarm_control_panel.shed': st('armed_away') };
+  const conf = { alarms: [{ entity: 'alarm_control_panel.shed', name: 'Kuur' }], faults: [{ entity: 'binary_sensor.leak', name: 'Leke' }], late: [], system: [] };
+  assert.deepEqual(alerts(states, conf, w, 'et', [{ key: 'car-late', tone: 'warn', text: '' }]).map(a => a.tone), ['bad', 'warn', 'note']);
 });
 
 test('the bin is asked for on its evening and the morning after, until it is out', () => {

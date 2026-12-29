@@ -2,7 +2,7 @@
 // values; and the settings panel, which every place opens.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, statusItems, forecastRequest, forecastHours, wetHour } = {}) {
+export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, carLate, statusItems, forecastRequest, forecastHours, wetHour } = {}) {
   const MINUTE = 60e3;
 
   // the hours of the forecast, from the page's shared request
@@ -55,13 +55,15 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     return (day === bin.day && h >= bin.from) || (day === (bin.day + 1) % 7 && h < bin.until);
   }
 
-  // [{ key, text, tone, entity }]: what is wrong or armed now, worst first; tone 'bad' red, 'note' quiet
-  function alerts(states, conf, w, lang) {
+  // [{ key, text, tone, entity, open }]: what is wrong or armed now, worst first; tone 'bad' red, 'warn' yellow, 'note'
+  // quiet; `open` is what a tap does where that is not the entity's dialog. `asks` are what waits for someone to act.
+  function alerts(states, conf, w, lang, asks = []) {
     const alarm = (conf.alarms || []).map(a => ({ ...a, s: stateOf(states, a.entity) || 'unavailable' })).filter(a => a.s !== 'disarmed');
     const loud = alarm.filter(a => a.s === 'triggered' || a.s === 'pending');
     return [
       ...loud.map(a => ({ key: `al-${a.entity}`, tone: 'bad', entity: a.entity, text: a.s === 'triggered' ? w.alarmIn(a.name) : w.pendingIn(a.name) })),
       ...faultsOn(states, conf.faults).map(f => ({ key: `f-${f.entity}`, tone: 'bad', entity: f.entity, text: f.name })),
+      ...asks,
       ...alarm.filter(a => !loud.includes(a)).map(a => ({ key: `al-${a.entity}`, tone: 'note', entity: a.entity, text: w.house.alarmState(a.name, stateWord(states[a.entity], lang)) })),
       ...faultsOn(states, conf.late).map(f => ({ key: `f-${f.entity}`, tone: 'note', entity: f.entity, text: f.name })),
       ...statusItems(states, { items: conf.system }, lang).map((i, n) => ({ key: `s-${i.entity}`, tone: i.tone, entity: i.entity, text: w.house.failing(conf.system[n].name, stateWord(states[i.entity], lang)) })).filter(i => i.tone === 'bad').map(i => ({ ...i, tone: 'note' }))
@@ -73,7 +75,8 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     const v = hasValue(st) ? `${formatNumber(st.state, 1, x.lang)}°` : '–';
     const at = x.history('out', { title: f.outdoor.name, entity: f.outdoor.entity, decimals: 1, unit: '°C', color: 'teal', history: { entity: f.outdoor.entity, source: 'statistics', type: 'mean' } });
     const rain = nextRain(hoursOf(x, f.weather, 14), w.house, x.tz, (numOf(x.s[f.rain]) || 0) > 0);
-    const pills = alerts(x.s, f, w, x.lang).map(a => `<button type="button" class="pill press ${a.tone}" ${x.on(a.key, () => x.more(a.entity))}>${a.tone === 'bad' ? icon('alert', 22, 'currentColor') : ''}${esc(a.text)}</button>`).join('');
+    const late = carLate(x.s, x.conf.car, x.now, x.tz) ? [{ key: 'car-late', tone: 'warn', text: w.house.car.late, open: () => x.side('car') }] : [];
+    const pills = alerts(x.s, f, w, x.lang, late).map(a => `<button type="button" class="pill press ${a.tone}" ${x.on(a.key, a.open || (() => x.more(a.entity)))}>${a.tone === 'bad' ? icon('alert', 22, 'currentColor') : ''}${esc(a.text)}</button>`).join('');
     return `<button type="button" class="press" ${at} aria-label="${esc(w.history(`${f.outdoor.name} ${v}`))}"><span class="t n">${v}</span></button><span class="r">${esc(rain)}</span>${pills ? `<span class="pills">${pills}</span>` : ''}`;
   }
 
@@ -82,7 +85,7 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     return `${list.map((p, i) => {
       const home = stateOf(x.s, p.entity) === 'home';
       return `<button type="button" class="press${home ? '' : ' away'}" ${x.on(`p${i}`, () => x.more(p.entity))} aria-label="${esc(`${p.name}, ${home ? w.home : hasValue(x.s[p.entity]) ? w.away : w.notKnown}`)}">${esc(tags[i])}</button>`;
-    }).join('')}<button type="button" class="press" ${x.on('set', () => x.side(true))} aria-label="${esc(w.settings)}">${icon('tune', 20, 'currentColor')}</button>`;
+    }).join('')}<button type="button" class="press" ${x.on('set', () => x.side('settings'))} aria-label="${esc(w.settings)}">${icon('tune', 20, 'currentColor')}</button>`;
   }
 
   const note = (ic, title, sub, button = '') => `<div class="note"><i>${icon(ic, 24, 'currentColor')}</i><span class="two"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${button}</div>`;
@@ -116,9 +119,8 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
     const due = (c.updates || []).filter(u => stateOf(x.s, u.entity) === 'on');
     rows.push(L.row(h.updates, due.length ? joinEt(due.map(u => u.name), x.lang) : h.upToDate, due.length ? { at: x.on('upd', navigate(c.path)) } : {}));
     return [
-      `<button type="button" class="x press" ${x.on('x', () => x.side(false))} aria-label="${esc(w.close)}">${icon('close', 20, 'currentColor')}</button>`,
       L.sec(L.head(h.network), L.col(...rows)),
-      L.sec(L.head(h.settingsHead), L.col(L.ctl(h.marks, h.marksSub, x.marks(h.marks)), ...c.links.map((l, i) => L.link(l.name, l.sub, x.on(`l${i}`, l.leaves ? () => { x.side(false); x.fire(navigate(l.path)); } : navigate(l.path)))), L.link(h.menu, h.menuSub, x.on('menu', () => x.menu())))),
+      L.sec(L.head(h.settingsHead), L.col(L.ctl(h.marks, h.marksSub, x.marks(h.marks)), ...(x.conf.car ? [L.link(h.car.name, h.car.sub, x.on('car', () => x.side('car')))] : []), ...c.links.map((l, i) => L.link(l.name, l.sub, x.on(`l${i}`, l.leaves ? () => { x.side(false); x.fire(navigate(l.path)); } : navigate(l.path)))), L.link(h.menu, h.menuSub, x.on('menu', () => x.menu())))),
       L.say(x.credit)
     ];
   }
@@ -127,6 +129,7 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
   .pills{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px;max-width:260px;text-shadow:none}
   .pill{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--sheet);font-size:14px;line-height:18px;font-weight:500}
   .pill.bad{min-height:48px;padding:0 16px 0 14px;border-radius:24px;background:#c6352b;color:#fff;font-size:16px;font-weight:600}
+  .pill.warn{color:var(--warn);font-weight:600}
   .notes{display:flex;flex-direction:column;gap:8px}
   .note{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:20px;background:var(--sheet);text-shadow:none}
   .note i{display:flex;color:var(--lit)}
