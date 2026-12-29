@@ -441,9 +441,10 @@ After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 
 
 Then run `ha-dashboard.py` once. The old sets can then be deleted in HA's media browser.
 
-The demo's sets (`demo/baked/<season>/`, about 12 MB each) are the made-up house's, so they are public and committed. They are made
-the same way from khe-house3d's `tests/house3d/fixture-demo.md` straight into `demo/baked/<season>/` after a change to
-that house; until then `house3d-build.py --demo` stops with a message, since the page would show Foto.
+The demo's sets (`demo/baked/<season>/`, about 13 MB each) are the made-up house's, so they are public and committed. They are made
+the same way from khe-house3d's `tests/house3d/fixture-demo.md` into a folder of their own after a change to
+that house, and then its car goes in, a minute a set: `bash scripts/house3d-car.sh tests/house3d/fixture-demo.md
+<set> <khe-home-assistant>/demo/baked/<season> scripts/house3d_demo_car.py` there, the old folder moved away first; until then `house3d-build.py --demo` stops with a message, since the page would show Foto.
 The build puts each under `baked/<the set's hash>/`, since khe-homelab's nginx has browsers keep those files for a
 year, with `geo.bin.gz` for that nginx to send in place of `geo.bin`. A page fetches only its own season's set.
 A scenario, whose day is in November, moves the sun and keeps today's season.
