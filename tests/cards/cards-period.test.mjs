@@ -260,6 +260,7 @@ const SPLIT = {
 };
 const local = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' });
 const hourOf = t => Number(local.format(t));
+const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 const dear = t => [18, 19].includes(hourOf(t));
 const HOURS = {
   's:kwh': t => (dear(t) ? 2 : 1), 's:price': t => (dear(t) ? 0.3 : 0.1), 's:eur': t => (dear(t) ? 0.6 : 0.1),
@@ -267,7 +268,8 @@ const HOURS = {
 };
 // what a month counter shows in the hour from t: the use since the month began, as it was at the last
 // two-hour tick, the month's last tick being the one at its end
-const monthOf = t => { const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t).split('-').map(Number); return at(y, m, 1); };
+const ymd = t => DAY.format(t).split('-').map(Number);
+const monthOf = t => { const [y, m] = ymd(t); return at(y, m, 1); };
 const counter = (use, t, odd = 0) => {
   const tick = Math.floor((t - odd * H) / (2 * H)) * 2 * H + odd * H;
   let v = 0;
@@ -280,7 +282,7 @@ function recorder({ now, kwh = now, eur = now, hours = HOURS, skip = () => false
   const last = id => ({ 's:kwh': kwh, 's:eur': eur, 's:price': Math.ceil(now / 864e5) * 864e5 + 864e5 }[id] ?? now);
   const edge = (t, period) => {
     if (period === 'hour') return t;
-    const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t).split('-').map(Number);
+    const [y, m, d] = ymd(t);
     return period === 'day' ? at(y, m, d) : at(y, m, 1);
   };
   return msg => Object.fromEntries(msg.statistic_ids.map(id => {
