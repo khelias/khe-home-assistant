@@ -663,7 +663,7 @@ template:
                 {%- endif -%}
               {%- endfor -%}
               {%- macro eur(v) -%}{{ ('%.1f' | format(v * 100)).replace('.', ',') }}{%- endmacro -%}
-              Homme keskmiselt {{ eur(havg) }} s/kWh, {{ vahe | abs }}% {{ 'kallim' if vahe > 0 else 'odavam' }} kui täna{% if ns.best %}; parim 4 h aken {{ ns.best | timestamp_custom('%H:%M', true) }}-{{ (ns.best + 14400) | timestamp_custom('%H:%M', true) }}, {{ eur(ns.avg) }} s/kWh{% endif %}; kalleim tund {{ mx.s | timestamp_custom('%H:%M', true) }}, {{ eur(mx.t) }} s/kWh.
+              Homme keskmiselt {{ eur(havg) }} s/kWh, {% if vahe == 0 %}sama mis täna{% else %}{{ vahe | abs }}% {{ 'kallim' if vahe > 0 else 'odavam' }} kui täna{% endif %}{% if ns.best %}; parim 4 h aken {{ ns.best | timestamp_custom('%H:%M', true) }}-{{ (ns.best + 14400) | timestamp_custom('%H:%M', true) }}, {{ eur(ns.avg) }} s/kWh{% endif %}; kalleim tund {{ mx.s | timestamp_custom('%H:%M', true) }}, {{ eur(mx.t) }} s/kWh.
             {%- endif -%}
 
 # One digest a day, when tomorrow's prices land (~14:00 EET). Triggered off the

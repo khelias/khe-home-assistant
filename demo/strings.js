@@ -11,7 +11,7 @@ export const STRINGS = {
     // state text, as HA's formatEntityState
     state: {
       on: 'Sees', off: 'Väljas', idle: 'Ootel', home: 'Kodus', not_home: 'Eemal', open: 'Avatud', closed: 'Suletud',
-      opening: 'Avaneb', closing: 'Sulgub', heat: 'Küte', eco: 'Säästlik', performance: 'Jõudlus',
+      opening: 'Avaneb', closing: 'Sulgub', heat: 'Küte', eco: 'Säästlik', performance: 'Kiirsoojendus',
       disarmed: 'Valvest maas', armed_home: 'Valves (kodus)', armed_away: 'Valves (eemal)', armed_night: 'Valves (öö)',
       triggered: 'Häire!', playing: 'Mängib', paused: 'Pausil', standby: 'Ootel', unknown: 'Teadmata', unavailable: 'Pole saadaval',
       cloudy: 'Pilves', partlycloudy: 'Vahelduv pilvisus', rainy: 'Vihmane', sunny: 'Päikseline'

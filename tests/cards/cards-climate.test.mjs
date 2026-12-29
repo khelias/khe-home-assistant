@@ -134,7 +134,7 @@ test('trend: a missing day is a gap in the line, not a zero', () => {
 test('trend: the day the data began on is drawn lighter and left out of the comparison', () => {
   const { slots, view } = trend('week', at(2026, 9, 12), ROOM);
   assert.deepEqual(slots.map(s => [!!s.list[0], s.whole]).slice(3), [[false, false], [false, false], [true, false], [true, true]]);
-  assert.match(view.sub, /Andmed algavad 13\.9/);
+  assert.match(view.sub, /Andmed alates 13\.9/);
   assert.match(trendMarkup(view, TREND, PAL, null, TZ), /stroke-opacity="0\.4"/);
   assert.equal(view.bars[5].dim, true);
 });
@@ -155,7 +155,7 @@ test('trend: the period that is on is of what has been', () => {
 });
 
 test('trend: before the data, without any and after a failed load', () => {
-  assert.match(trend('month', at(2026, 8, 1), ROOM).view.msg, /Andmed algavad 13\.9/);
+  assert.match(trend('month', at(2026, 8, 1), ROOM).view.msg, /Andmed alates 13\.9/);
   assert.match(trendMarkup(trend('month', at(2026, 8, 1), ROOM).view, TREND, PAL, null, TZ), /role="status"/);
   assert.ok(trend('month', at(2026, 10, 1), ROOM, { gone: () => true }).view.msg);
   const s = span('month', at(2026, 10, 1));
@@ -349,7 +349,7 @@ test('payback: the reheater shows in the period it used anything', () => {
 test('payback: a ratio is compared with whole slots of both', () => {
   const now = Date.parse('2026-12-10T09:00:00Z');
   assert.match(pay('month', at(2026, 11, 1), 'back', {}, now).view.sub, /\+0,1/);
-  assert.match(pay('month', at(2026, 9, 20)).view.sub, /Andmed algavad 13\.9/);
+  assert.match(pay('month', at(2026, 9, 20)).view.sub, /Andmed alates 13\.9/);
   assert.deepEqual(payRequests(PAY, span('month', at(2026, 7, 1)), NOW, TZ), {});
   assert.ok(pay('month', at(2026, 8, 1)).view.msg);
   assert.ok(payView({ error: true }, PAY, 'back', span('month'), NOW, TZ).msg);

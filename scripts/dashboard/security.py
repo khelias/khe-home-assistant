@@ -326,7 +326,7 @@ def cameras(h):
     system cells."""
     sub = [(cam_sub(slug), n, slug) for slug, n in h.cams]
     status = [
-        {"entities": [E.NVR], "state": "!OK", "text": "NVR ketas viga", "tone": "bad"},
+        {"entities": [E.NVR], "state": "!OK", "text": "NVR-i ketta viga", "tone": "bad"},
         *[
             {"entities": [e], "state": "unavailable", "text": n + " ei vasta", "tone": "bad"}
             for e, n, _ in sub
@@ -336,7 +336,7 @@ def cameras(h):
     system = [
         {
             "entity": E.NVR,
-            "name": "NVR ketas",
+            "name": "NVR-i ketas",
             "words": {"OK": "korras", "*": "viga"},
             "good": ["OK"],
             "bad_if": [{"state": "!OK"}],
