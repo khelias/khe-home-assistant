@@ -3,8 +3,7 @@
 
 The dashboard is storage-mode config in HA's .storage (backed up nightly by
 backup.sh); this script is its source of truth. The config is built by
-dashboard.live(): the house page, then dashboard.overview() (ADR-007), the A3 views, Süsteem, settings and camera subviews,
-and the 3D view last; this script reads their private inputs,
+dashboard.live(): the house page, then Süsteem and the settings and camera subviews it leads to; this script reads their private inputs,
 builds and saves. Edit there, run here, and HA picks the new config up live.
 
 Usage:  ha-dashboard.py            (saves dashboard.live() to "lovelace")

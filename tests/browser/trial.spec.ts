@@ -408,6 +408,26 @@ test('the address opens a place and each history sheet closes back to it', async
   expect(new URL(page.url()).hash).toBe('#energia');
 });
 
+test("a notification's address opens its place on the page already open, over the settings and a history sheet too", async ({ page }) => {
+  await page.setViewportSize(SIZES[0]);
+  await open(page, '?stub');
+  const place = page.locator('khe-house-page .page');
+  // as HA's navigate() does it
+  const to = (hash: string) => page.evaluate((h) => { history.pushState(null, '', `${location.pathname}${location.search}${h}`); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, hash);
+  await to('#energia');
+  await expect(place).toHaveAttribute('data-place', 'energia');
+  await press(page, 'set');
+  await to('#kliima');
+  await expect(place).toHaveAttribute('data-place', 'kliima');
+  await expect(page.locator('khe-house-page .set')).toBeHidden();
+  await press(page, 'room');
+  await to('#energia');
+  await expect(place).toHaveAttribute('data-place', 'energia');
+  await expect(page.locator('khe-house-page dialog[open]')).toHaveCount(0);
+  await page.evaluate(() => history.back());
+  await expect(place).toHaveAttribute('data-place', 'kliima');
+});
+
 test('a step back closes what lies on top, then goes to the place before, and only then leaves the page', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await page.goto('/trial.json');

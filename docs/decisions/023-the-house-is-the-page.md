@@ -1,6 +1,6 @@
 # ADR-023: The 3D house is the page
 
-- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers; amended 2026-12-26: a press is answered, and what the weather at the top says is not said again
+- **Status:** Accepted (2026-12-23), as a trial beside the Overview; amended the same day: it is the dashboard's first view, the Overview's pages kept behind it; amended 2026-12-24: the sheet goes down, and Õu holds the time, the season and the layers; amended 2026-12-26: a press is answered, and what the weather at the top says is not said again; amended 2026-12-29: the old pages and the 3D view are off the house
 - **Narrows, for this dashboard:** [ADR-002](002-own-dashboard-cards.md) (one card for a whole view, the theme a card follows, and actions through HA), [ADR-012](012-the-demo-is-the-houses-overview.md) (the demo), [ADR-015](015-a3-page-cards-read-state-history.md) (where the trail is drawn), [ADR-022](022-the-house-in-baked-light.md) decision 2 (where the layer switches are)
 - **Related:** [ADR-005](005-a3-glass-cards-history-sheet.md) (the history sheet), [ADR-020](020-energia-one-period-and-one-unit.md) (one period and one unit), [ADR-021](021-the-card-is-a-committed-bundle.md)
 
@@ -13,8 +13,9 @@ first: contents added to a finished page later had turned out ugly before.
 
 ## Decision
 
-1. **The house's dashboard opens with it:** `dashboard.live()` is one view with one card, `khe-house-page`, then the Overview's
-   views as they were, linked from the page's settings ("Vanad lehed"). A first view reaches everyone who opens the dashboard,
+1. **The house's dashboard opens with it:** `dashboard.live()` is one view with one card, `khe-house-page`, then what
+   it leads to: Süsteem, the settings subviews and the camera pages. The eight pages it replaced (Kodu to Teler) followed it
+   until the operator took them off on 2026-12-29, the 3D view with them (amended). A first view reaches everyone who opens the dashboard,
    where HA's default dashboard is each user's own setting, and the notifications' links and the settings subviews stay valid.
    It was first a dashboard of its own, `maja-proov`, no longer saved and out of the sidebar.
 2. **Five places, one house:** Maja, Toad, Kliima, Energia, Õu. Each is a direction the camera flies to and contents over
@@ -25,8 +26,9 @@ first: contents added to a finished page later had turned out ugly before.
    the house has the screen (amended 2026-12-24).
 3. **Nothing of the Overview's pages is lost.** `tests/dashboard/test_trial.py` compares every entity, statistic, attribute,
    action and confirmation of the pages it replaces with the trial, and names what is left out with its reason. The settings
-   subviews, the camera pages and Süsteem stay in the Overview, linked; the 3D view stays there without a link, since
-   Õu has its switches (amended 2026-12-24). Left out since 2026-12-26, as the weather at the top of every place says it: the
+   subviews, the camera pages and Süsteem stay in the Overview, linked; the 3D view is off the house, since
+   Õu has its switches (amended 2026-12-29); its room names, a room's list of devices, the cameras' fields of view and
+   the day slider went with it. Left out since 2026-12-26, as the weather at the top of every place says it: the
    outdoor temperature in Kliima and the rain now as a value of its own in Õu, whose headline says it and opens its history.
    An alarm's modes were buttons that only opened HA's dialog: each part is a row that says how it stands and leads there.
 4. **The front page shows values, not buttons.** It speaks when something needs doing: a fault, an armed alarm, a door left
@@ -50,8 +52,7 @@ first: contents added to a finished page later had turned out ugly before.
    until its season ends or the page loads again.
 8. **The last movement is drawn on the house's floor** in Toad instead of on a plan of its own.
 9. **The demo opens with it too** (amended 2026-12-23, the operator's call; it first left the trial out). khe.ee/ha shows the
-   house page, what it links to and the 3D view by its address: `dashboard.live(old=False)`, the switch that also takes the old pages from the house
-   when their time is up. A scenario names the place it is told in and moves on between them.
+   house page, what it links to and the 3D view by its address: `dashboard.live(view3d=True)`. A scenario names the place it is told in and moves on between them.
 10. **A press is answered** (2026-12-26). A switch and a light's tone move at once and every press is written; one whose entity
    has not followed in 35 seconds, or whose call HA refused, goes back and says "Ei õnnestunud" until it follows, or for a minute. The limit is
    over the half minute between two polls of the pergola's lamps. The roof reports nothing, so under its buttons stands which
@@ -69,6 +70,6 @@ first: contents added to a finished page later had turned out ugly before.
 ## Consequences
 
 - A value added to a page of the Overview fails the trial's test until it is in the trial too, or named as left out.
-- The old pages (Kodu to Teler) are kept until the operator has used the new one for a week and on the tablet. The settings
-  subviews, the camera pages and Süsteem stay after that too; the 3D view, no longer linked, is part of that question.
-- Undo: save `dashboard.overview()` as the dashboard (the default of `local_config()` in `ha-dashboard.py`).
+- The old pages' generators and cards are still in the repo, unused by the house but for the parts the page reads: the tests
+  compare the page with them until they are deleted.
+- Undo: `dashboard.live(old=True, view3d=True)` as the default of `local_config()` in `ha-dashboard.py` brings the old pages back.
