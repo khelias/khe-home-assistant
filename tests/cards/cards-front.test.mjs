@@ -144,6 +144,9 @@ test('numbers and state words in Estonian', () => {
   assert.equal(formatNumber('21.4'), '21,4');
   assert.equal(formatNumber(8.8, 1), '8,8');
   assert.equal(formatNumber('x'), null);
+  assert.equal(formatNumber(-0.04, 1), '0,0');
+  assert.equal(formatNumber('-0.0'), '0,0');
+  assert.equal(formatNumber(-0.05, 1), '−0,1');
   assert.equal(stateWord(st('9.2', { unit_of_measurement: 'kWh' })), '9,2 kWh');
   assert.equal(stateWord(st('armed_home')), 'valves');
   assert.equal(stateWord(st('disarmed')), 'valveta');

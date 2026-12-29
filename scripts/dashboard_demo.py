@@ -923,7 +923,11 @@ def _real_ids(model):
 # outbuilding behind it: the whole of it and its carport in the front page and in Energia, and the
 # markers on its end wall in Toad
 DEMO_VIEWS = {
-    "maja": {"frame": "rooms", "margin": 0.2},
+    "maja": {
+        "frame": "rooms",
+        "margin": 0.2,
+        "large": {"margin": 0, "pad": [-8.5, -8.5, 8.5, 8.5]},
+    },
     "toad": {"margin": 0.14},
     "energia": {"margin": 0.15},
 }

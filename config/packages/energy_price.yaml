@@ -19,7 +19,15 @@ template:
           {% set h = now().hour %}
           {{ h < 7 or h >= 22 or is_state('binary_sensor.workday_sensor_ee', 'off') }}
 
-  - sensor:
+  # Renewable + security of supply + excise + supplier balancing, EUR/kWh excl. VAT,
+  # picked by the local date of the hour being priced. At the next change, new moves
+  # to old. The grid tariff, margin and VAT stand in the templates themselves.
+  - variables: &kwh_fees
+      kwh_fees:
+        old: 0.02181 # 0.0084 + 0.00758 + 0.0021 + 0.00373
+        new: 0.01766 # 0.0082 + 0.00439 + 0.0021 + 0.00297
+        new_from: "2027-01-01"
+    sensor:
       - name: "Elektri hind kokku"
         unique_id: electricity_price_total
         unit_of_measurement: "EUR/kWh"
@@ -29,8 +37,7 @@ template:
         state: >
           {% set spot = states('sensor.nord_pool_ee_praegune_hind') | float %}
           {% set grid = 0.021 if is_state('binary_sensor.vorgu_ootariif', 'on') else 0.0369 %}
-          {# renewable 0.0084 + security of supply 0.00758 + excise 0.0021 + supplier balancing 0.00373 #}
-          {% set fees = 0.0084 + 0.00758 + 0.0021 + 0.00373 %}
+          {% set fees = kwh_fees.new if now().date() | string >= kwh_fees.new_from else kwh_fees.old %}
           {{ ((spot + grid + fees) * 1.24 + 0.0047) | round(5) }}
         attributes:
           spot_excl_vat: "{{ states('sensor.nord_pool_ee_praegune_hind') | float(0) }}"
@@ -46,7 +53,7 @@ template:
           {% set t = now() + timedelta(minutes=15) %}
           {% set night = t.hour < 7 or t.hour >= 22 or is_state('binary_sensor.workday_sensor_ee', 'off') %}
           {% set grid = 0.021 if night else 0.0369 %}
-          {% set fees = 0.0084 + 0.00758 + 0.0021 + 0.00373 %}
+          {% set fees = kwh_fees.new if t.date() | string >= kwh_fees.new_from else kwh_fees.old %}
           {{ ((spot + grid + fees) * 1.24 + 0.0047) | round(5) }}
 
   # Forecast for the chart: today's and tomorrow's prices, averaged per hour
@@ -105,6 +112,7 @@ template:
         data:
           check_date: "{{ (now() + timedelta(days=1)).date() }}"
         response_variable: wd_tomorrow
+    variables: *kwh_fees
     sensor:
       - name: "Elektri hinna prognoos"
         unique_id: electricity_price_forecast
@@ -122,13 +130,13 @@ template:
             {% for x in ytd + today.EE + tmr if as_timestamp(x.start) >= d0 %}{% set ns2.rows = ns2.rows + [x] %}{% endfor %}
             {% set wdt = wd_today['binary_sensor.workday_sensor_ee'].workday %}
             {% set wdm = wd_tomorrow['binary_sensor.workday_sensor_ee'].workday %}
-            {% set fees = 0.0084 + 0.00758 + 0.0021 + 0.00373 %}
             {# hourly meter: billing uses the plain average of the four 15-min prices, so average per hour #}
             {% for slots in ns2.rows | batch(4) %}
               {% set spot = (slots | map(attribute='price') | sum) / (slots | count) / 1000 %}
               {% set t = as_local(as_datetime(slots[0].start)) %}
               {% set wd = wdt if t.date() == now().date() else wdm %}
               {% set grid = 0.021 if (t.hour < 7 or t.hour >= 22 or not wd) else 0.0369 %}
+              {% set fees = kwh_fees.new if t.date() | string >= kwh_fees.new_from else kwh_fees.old %}
               {% set ns.out = ns.out + [{'s': as_timestamp(slots[0].start) | int, 'p': spot | round(4), 't': ((spot + grid + fees) * 1.24 + 0.0047) | round(4)}] %}
             {% endfor %}
             {{ ns.out }}
