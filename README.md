@@ -77,6 +77,7 @@ its backup stay on the server and in
 ## More
 
 - [AGENTS.md](AGENTS.md) - layout, commands, rules and how HA is operated
+- [docs/dashboard.md](docs/dashboard.md) - the dashboard as it is
 - [docs/operational-notes.md](docs/operational-notes.md) - integration quirks
   and the 3D view
 - [docs/decisions/](docs/decisions/) - this repo's decisions: the dashboard's

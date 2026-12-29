@@ -334,13 +334,9 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
 
 ## The house page
 
-The dashboard's first view ([ADR-023](decisions/023-the-house-is-the-page.md))
-is one card, `khe-house-page`, made by `dashboard.trial()`
-(`scripts/dashboard/trial.py`); `dashboard.live()` puts it before
-what it leads to (Süsteem, the settings and camera subviews) and `ha-dashboard.py` saves them together.
-Without the house model it saves nothing, as the first page would go. The page is `cards/parts/house.js`, its places `maja.js`, `toad.js`,
-`kliima.js`, `energia.js` and `ou.js`, Õu's strip `mudel.js`, its look `look.js` and its periods
-`spans.js`; the 3D card under it runs with `bare: true`.
+What it holds and where its code is are in [the dashboard as it is](dashboard.md)
+([ADR-023](decisions/023-the-house-is-the-page.md)); its quirks follow. Without the
+house model `ha-dashboard.py` saves nothing, as the first page would go.
 
 - **A notification opens a place** by its address, `/lovelace/maja#kliima`; a test checks every one in `config/packages/`.
 - **`?frames` in the address** times every flight and a scroll of each sheet on

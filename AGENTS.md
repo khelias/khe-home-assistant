@@ -10,6 +10,8 @@ and the backup stay in [khe-homelab](https://github.com/khelias/khe-homelab).
 This file holds rules and pointers; the reference lives in:
 
 - [README.md](README.md) - what the repo is, for people
+- [docs/dashboard.md](docs/dashboard.md) - the dashboard as it is, on one
+  page: read it before the ADRs below
 - [docs/operational-notes.md](docs/operational-notes.md) - per-integration
   quirks, measured behaviour and the 3D view
 - [docs/decisions/](docs/decisions/) - this repo's decisions, estate-style
@@ -272,11 +274,9 @@ approval covers that task only.
   ([notes](docs/operational-notes.md#reloads-restarts-and-prices)).
 - **Helpers come up at their minimum.** Set the first value through the API;
   `initial:` would overwrite the household's choice on every restart.
-- **The dashboard is generated**: `dashboard.live()` makes it, the house page
-  (ADR-023) and then what it leads to (Süsteem, settings and camera
-  subviews), and `scripts/ha-dashboard.py` saves it
-  ([notes](docs/operational-notes.md#the-house-page)). The A3 pages it
-  replaced are off the house, their code is still here. HA adds sections to the stored
+- **The dashboard is generated**: `dashboard.live()` makes it and
+  `scripts/ha-dashboard.py` saves it ([as it is](docs/dashboard.md),
+  [notes](docs/operational-notes.md#the-house-page)). HA adds sections to the stored
   config by itself when a new device appears. Before rerunning, diff the
   generator's output against the live config: load `ha-dashboard.py` with
   `importlib` (it needs no `websockets` until it saves), dump
