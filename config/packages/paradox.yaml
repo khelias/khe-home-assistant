@@ -1,12 +1,18 @@
 # The alarm panel through PAI: a notification for a fire, an alarm, a panic
-# button, tampering and the panel's power.
+# button, tampering, the panel's power and a lost link to the panel.
 #
 # Standing rule from the HA plan: automations notify, they do not write. This
-# one deliberately does not disarm, unlock or call anything.
+# one deliberately does not disarm, unlock or call anything; the one helper it
+# sets is its own memory of a message sent.
 #
 # The trigger is `to: "on"` without a `from`, so a zone coming back from
 # unavailable still fires. For fire that asymmetry is the right one: a
 # duplicate alert costs a glance, a missed one costs the house.
+
+input_boolean:
+  valve_uhendus_teavitatud:
+    name: "Valve: katkestusest teatatud"
+    icon: mdi:lan-disconnect
 
 automation:
   - alias: "Valve: tulekahju"
@@ -99,6 +105,47 @@ automation:
             Kas võrgutoide on kadunud või aku ei pea enam laengut.
           data:
             tag: valve_aku
+
+  # Every notification above and below needs the link. PAI drops it a few times a
+  # month and is back within a minute and a half (December 2026), so five minutes
+  # is a real break, and a minute of quiet its end. The status alone is not enough:
+  # a PAI that crashed or lost the broker leaves it at "online", and only the
+  # partitions go unavailable. Read every minute instead of waiting for a change,
+  # which a restart of HA with the link down never gives. The helper outlives a
+  # restart, so the second message comes only after the first; it is set before the
+  # push, which can take longer than the link to come back.
+  - alias: "Valve: ühendus"
+    id: paradox_alert_link
+    description: "Ühendus valvepaneeliga on viis minutit kadunud või on pärast seda taastunud."
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    variables:
+      told: "{{ is_state('input_boolean.valve_uhendus_teavitatud', 'on') }}"
+      gone: >
+        {% set link = expand('binary_sensor.valve_uhendus', 'alarm_control_panel.maja') %}
+        {% set bad = link | selectattr('state', 'in', ['off', 'unavailable', 'unknown']) | list %}
+        {% set since = bad | map(attribute='last_changed') | min if bad
+           else link | map(attribute='last_changed') | max %}
+        {% set quiet = (now() - since).total_seconds() %}
+        {{ (told or quiet >= 300) if bad else (told and quiet < 60) }}
+    conditions:
+      - condition: template
+        value_template: "{{ gone != told }}"
+    actions:
+      - action: "input_boolean.turn_{{ 'on' if gone else 'off' }}"
+        target:
+          entity_id: input_boolean.valve_uhendus_teavitatud
+      - action: notify.notify
+        data:
+          title: "{{ 'Valve: ühendus katkes' if gone else 'Valve: ühendus taastus' }}"
+          message: >
+            {% if gone %}Valvepaneeliga pole viis minutit ühendust olnud.
+            Kuni see ei taastu, ei tule siit teadet tulekahju ega häire kohta.
+            {% else %}Tulekahju ja häire teated tulevad jälle.{% endif %}
+          data:
+            tag: valve_uhendus
 
   - alias: "Valve: andurit rikutakse"
     id: paradox_alert_tamper
