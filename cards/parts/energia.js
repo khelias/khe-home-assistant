@@ -24,7 +24,7 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
     // this month in euros also says where it is heading, and what the last one was
     const pace = p.span.current && p.span.kind === 'month' && unit === 'eur' && !b.bar && m.cur ? h.pace(String(Math.round(m.cur.paceEur)), w.inMonth[(zoneParts(x.now, x.tz).m + 10) % 12], m.rows[0] ? String(Math.round(m.rows[0].eur)) : '') : '';
     const day = (k, r, back) => { const st = x.s[r.entity], a = (st || {}).attributes || {}; return L.row(r.name, hasValue(st) ? `${a.kulu || '–'}, ${formatNumber(st.state, 1, x.lang)} kWh` : '–', { at: x.on(k, go(x, { kind: 'day', back })) }); };
-    return L.sec(b.head, pace ? L.say(pace) : '', b.chart, nav(x, p, b.bar), kinds(x, p), units(x), b.stats, L.col(day('today', c.today, 0), day('yday', c.yesterday, 1)));
+    return L.sec(b.head, pace ? L.say(pace) : '', b.chart, nav(x, p, b.bar), kinds(x, p), units(x, c.since), b.stats, L.col(day('today', c.today, 0), day('yday', c.yesterday, 1)));
   }
 
   function price(x) {

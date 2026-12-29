@@ -542,6 +542,10 @@ test("the TV's line says its running session's length only when it is not all of
   await expect(said).toHaveText(/^alates \d\d:\d\d$/);
   await before(300);
   await expect(said).toHaveText(/^10 min, alates \d\d:\d\d$/);
+  // the picked day's list, today's here: a session of a minute or more by the clock, the running one first
+  await press(page, 'tw6');
+  const lines = page.locator('khe-house-page .lane').filter({ hasText: '–' });
+  await expect(lines).toHaveText([/^\d\d:\d\d–praeguB10 min$/, /^\d\d:\d\d–\d\d:\d\dA5 min$/]);
 });
 
 test('what is wrong or armed pushes the front page\'s values down instead of covering them', async ({ page }) => {

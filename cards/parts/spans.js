@@ -1,11 +1,12 @@
 // The house page's period (ADR-020, ADR-023): its choice, and the bars and lines drawn over it, for Kliima and Energia.
 // Loaded by cards/khe-cards.js with ?v=; zero imports. What they say is worked out by period.js.
 
-export default function init({ esc, cap, icon, num, HOUR, explore, priceLevel, periodSpan, periodShift, periodLimits, periodKind, spanView, statsRequest, periodAxis, periodPoint, trendRequests, trendView, trendPoint, periodAt } = {}) {
+export default function init({ esc, cap, icon, num, HOUR, explore, priceLevel, periodSpan, periodShift, periodFrom, periodNext, periodLimits, periodKind, spanView, statsRequest, periodAxis, periodPoint, trendRequests, trendView, trendPoint, periodAt } = {}) {
   const KINDS = ['day', 'week', 'month', 'year'];
 
   const UNITS = ['eur', 'kwh', 'cents'];
-  const units = x => x.look.seg(UNITS.map(u => ({ t: x.w.unitNames[u], on: explore.get().unit === u, at: x.on(`unit-${u}`, () => explore.set({ unit: u })) })), x.w.unitSwitch);
+  // a unit whose data begins later than the period shown moves it to its first day
+  const units = (x, since) => x.look.seg(UNITS.map(u => ({ t: x.w.unitNames[u], on: explore.get().unit === u, at: x.on(`unit-${u}`, () => explore.set({ ...periodFrom(explore.get(), periodLimits(since, u, x.now, x.tz).first, x.now, x.tz), unit: u })) })), x.w.unitSwitch);
 
   // a bar's colour in the unit shown: a price by its level, the rest in one
   const LEVEL = { cheap: 'var(--good)', mid: 'var(--s1)', high: 'var(--s2)' };
@@ -24,10 +25,10 @@ export default function init({ esc, cap, icon, num, HOUR, explore, priceLevel, p
 
   // the arrows with the period's name between them, or with a slot picked what opens it as a period of its own
   function nav(x, p, bar) {
-    const w = x.w, v = spanView(p.span, p.lim, x.now, x.tz, x.lang), shift = dir => () => explore.set(periodShift(explore.get(), dir, x.now, x.tz));
+    const w = x.w, v = spanView(p.span, p.lim, x.now, x.tz, x.lang), back = () => explore.set(periodShift(explore.get(), -1, x.now, x.tz)), on = () => explore.set(periodNext(explore.get(), p.lim.first, x.now, x.tz));
     const arrow = (k, on, label, f) => `<button type="button" class="arr press ${k}" ${x.on(k, f)} aria-label="${esc(label)}"${on ? '' : ' disabled'}>${icon('chevron', 20, 'currentColor')}</button>`;
     const mid = bar && bar.open ? `<button type="button" class="open press" ${x.on('open', () => { explore.set({ ...periodAt(p.span.period, bar.t, x.now, x.tz), touched: true }); })}>${esc(bar.open)}</button>` : `<span aria-live="polite">${esc(cap(v.title))}</span>`;
-    return `<div class="per">${arrow('back', v.back, w.prevPeriod[v.kind], shift(-1))}${mid}${arrow('forward', v.forward, w.nextPeriod[v.kind], shift(1))}</div>`;
+    return `<div class="per">${arrow('back', v.back, w.prevPeriod[v.kind], back)}${mid}${arrow('forward', v.forward, w.nextPeriod[v.kind], on)}</div>`;
   }
 
   const axis = (x, view) => {

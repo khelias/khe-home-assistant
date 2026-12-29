@@ -119,6 +119,9 @@ test("Teler: today's sessions of a minute or more, newest first, the running one
   assert.deepEqual(A3.sessionRows(TV, tvStates('on', 'Elisa Elamus', SESSIONS, '2026-11-12'), TV_NOW, 'et', TZ), []);
   assert.deepEqual(A3.sessionRows(TV, tvStates('on', 'Avaleht', []), TV_NOW, 'et', TZ), []);
   assert.deepEqual(A3.sessionRows(TV, { 'sensor.sessions': st('2026-11-13', {}) }, TV_NOW, 'et', TZ), []);
+  // a past day's list, its last session closed at midnight
+  const day = Date.parse('2026-11-12T22:00:00Z');
+  assert.deepEqual(A3.sessionLines([{ app: 'A', start: day - 3 * 36e5, end: day - 36e5 }, { app: 'B', start: day - 36e5, end: day - 36e5 + 59e3 }, { app: 'C', start: day - 18e5, end: day }], TV_NOW, 'et', TZ).map(r => [r.when, r.app]), [['23:30–00:00', 'C'], ['21:00–23:00', 'A']]);
   // an app outside the list is grey
   const other = A3.sessionRows(TV, tvStates('on', 'Teliatv', [{ app: 'Teliatv', start: secs('2026-11-13T19:00:00Z'), end: null }]), TV_NOW, 'en', TZ);
   assert.deepEqual([other[0].when, other[0].color], ['21:00–now', '#8e8e93']);

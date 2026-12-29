@@ -92,7 +92,7 @@ PRICE_BANDS = [0.15, 0.25]
 # water and outdoor temperature
 SINCE = {
     "kwh": "2026-08-12",
-    "price": "2026-07-13",
+    "price": "2026-01-03",
     "parts": "2026-09-13",
     "readings": "2026-09-13",
     "heating": "2026-10-08",

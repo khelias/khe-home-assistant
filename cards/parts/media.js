@@ -213,13 +213,15 @@ export default function init({ icon, esc, hasValue, stateOf, words, num, numOf, 
     return { total: all.reduce((a, r) => a + r.h, 0), rows, bar: rows.map(r => ({ color: r.color, pct: (r.h / used) * 100 })) };
   }
 
-  // today's sessions of a minute or more, newest first: { when, app, color, dur }, the running one
-  // to now
-  function sessionRows(conf, states, now, lang = 'et', tz = localZone()) {
+  // a day's sessions of a minute or more, newest first: { when, app, dur }, the running one to now
+  function sessionLines(list, now, lang = 'et', tz = localZone()) {
     const w = words(lang);
-    return todaySessions(states[conf.sessions], now, tz).map(s => ({ ...s, to: s.end ?? now })).filter(s => s.to - s.start >= 60e3).reverse()
-      .map(s => ({ when: `${clockAt(s.start, tz)}–${s.end === null ? w.nowRow : clockAt(s.end, tz)}`, app: s.app, color: appColor(conf.entities, s.app), dur: durText((s.to - s.start) / HOUR, lang) }));
+    return list.map(s => ({ ...s, to: s.end ?? now })).filter(s => s.to - s.start >= 60e3).reverse()
+      .map(s => ({ when: `${clockAt(s.start, tz)}–${s.end === null ? w.nowRow : clockAt(s.end, tz)}`, app: s.app, dur: durText((s.to - s.start) / HOUR, lang) }));
   }
+
+  // today's, each in its app's colour
+  const sessionRows = (conf, states, now, lang = 'et', tz = localZone()) => sessionLines(todaySessions(states[conf.sessions], now, tz), now, lang, tz).map(r => ({ ...r, color: appColor(conf.entities, r.app) }));
 
   const TV_CSS = `
   .box{display:flex;flex-direction:column;gap:16px;padding:16px;border-radius:26px}
@@ -313,7 +315,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, num, numOf, 
   }
 
   return {
-    exports: { CAM_HERO, CAM_THUMB, cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionRows },
+    exports: { CAM_HERO, CAM_THUMB, cameraUrl, cameraSlot, cameraThumbs, todaySessions, tvNow, usageToday, sessionLines, sessionRows },
     elements: [
     ["khe-cameras-card", CamerasCard, "KHE cameras", "The cameras' stills, one large with the others as thumbnails (A3)."],
     ["khe-tv-card", TvCard, "KHE TV", "What is on the TV now, for how long, and its controls (A3)."],
