@@ -1,8 +1,8 @@
 {
- "version": "38485d49c3",
+ "version": "25066fccd5",
  "inputs": {
   "sources": {
-   "card/src/baked.ts": "7435bfaf9804a5d5bdb6e31d07246d10e363aed5bc88cbb927a760a4df836b7a",
+   "card/src/baked.ts": "e38e5d453a7b662dc636cf46f262162177da4b9d60af0f3a0772bf8885f2790b",
    "card/src/camera-panel.ts": "7bbd44c0ef3b1bcbe695fa8739035d6d43df1db958b8d3fea3e2f174245bb20a",
    "card/src/car.ts": "9a9543138063ef695fb0c086fab22c19d5ca7823ca268641e21c5da104c5c8fc",
    "card/src/card.ts": "72542b5933a51b1485b7880cb8fb124d256e4bf15970b5a8049ca92afb371abc",
@@ -97,7 +97,7 @@
   "house3d/assets/twig.ktx2": "dbb34a70a2767ef328fe1e8331a2ae22a79db4d16ffcc3a0623383b41ad2d6e0",
   "house3d/assets/wood-normal.ktx2": "3a2202596b5d8f78ab3b803cd15075395e228b2b35d74b4e0db73f81f18d9ca4",
   "house3d/assets/wood.ktx2": "bfb47adb24b1c69eefa4798e434ea1f0db23de35e238ed7a2b5915c3e069e959",
-  "house3d/house3d-card.js": "adc310da11b4e24f65a5663dae5e5f69a446937835b4a798f69cca8215068dce",
+  "house3d/house3d-card.js": "4d9758e310072f4e43ed1d77422f76d2084ebd7cb81add0bd6837967925c77c9",
   "house3d/house3d.js": "6336ce4a5793a570b7903acc6df1f931232cc285ba781cd5db1cd7aba58cfefc",
   "demo/model.json": "dcc68cc8bb1bd87dc90f4d9531d5d20c76cd6879e9cb45aa0e4569a3e8ae48b0"
  }

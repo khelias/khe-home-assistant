@@ -59,6 +59,8 @@ const DB = 'house3d-baked', FILES = 'files';
 const STORE_MS = 2000;
 // a request of a set has been left without an answer for good, which would hold the loading house up for good
 const STALL_MS = 10_000, RESOLVE_MS = 30_000;
+// a line that broke, as on a change of Wi-Fi network, is not back the same instant
+const BROKEN_MS = 2000;
 class Late extends Error {}
 /** When anything of a set last came: a file waits its turn for one of the browser's few connections, so the set is late as a whole. */
 interface Pulse { at: number }
@@ -159,7 +161,12 @@ export function bakedSource(set: MediaSet, hass: () => Hass | undefined, store: 
   };
   const fetched = async (file: string): Promise<Blob> => {
     try {
-      return await once(file).catch((e: unknown) => { if (e instanceof Late) return once(file); throw e; });
+      // no answer or a broken line (fetch and its body throw TypeError then) is asked again, an HTTP status is not
+      return await once(file).catch(async (e: unknown) => {
+        if (e instanceof TypeError) await new Promise((r) => setTimeout(r, BROKEN_MS));
+        else if (!(e instanceof Late)) throw e;
+        return once(file);
+      });
     } catch (e) {
       throw new NotGiven(`${file}: ${(e as Error)?.message || String(e)}`, { cause: e });
     }
