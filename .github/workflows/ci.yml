@@ -83,3 +83,67 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash .sources/khe-workspace/scripts/pii-scan-range.sh "$BASE_SHA" "$HEAD_SHA"
+
+  browser:
+    name: Browser tests (${{ matrix.part }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # WebKit's system packages have taken half an hour from a slow mirror.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The 3D house is drawn in WebKit alone: Chromium's software GPU takes
+        # minutes over it here, past the tests' limits.
+        include:
+          - part: chromium
+            browser: chromium
+            tests: --grep-invert @house
+          - part: webkit 1/2
+            browser: webkit
+            tests: --fully-parallel --shard=1/2
+          - part: webkit 2/2
+            browser: webkit
+            tests: --fully-parallel --shard=2/2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Browser tests
+        run: npm run test:browser -- --project=${{ matrix.browser }} ${{ matrix.tests }}
+
+  # One name for all the parts, so that branch protection can require it while
+  # their number changes.
+  browser-tests:
+    name: Browser tests
+    needs: browser
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.browser.result }}
+        run: test "$RESULT" = success

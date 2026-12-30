@@ -56,6 +56,8 @@ const test = base.extend<{ errors: string[] }>({
   }, { auto: true }],
 });
 
+// loads the real 3D house: left out of Chromium on GitHub, whose software GPU takes minutes over it
+const HOUSE = { tag: '@house' };
 const SIZES = [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 1480, height: 924 }];
 const PLACES = ['toad', 'kliima', 'energia', 'ou'];
 const calls = (page: Page): Promise<any[]> => page.evaluate(() => (window as any).calls.splice(0));
@@ -68,7 +70,7 @@ async function open(page: Page, query = ''): Promise<void> {
   await expect(page.locator('khe-house-page nav button')).toHaveCount(5);
 }
 
-test('the house flies between the places and stands behind each', async ({ page }) => {
+test('the house flies between the places and stands behind each', HOUSE, async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page, '?house');
   await expect.poll(() => page.evaluate(() => { const h = (window as any).page._house; return !!(h && h._view && !h._view.failed && !h._veil); }), { timeout: 150_000 }).toBe(true);
@@ -424,8 +426,8 @@ test('a finger pulls the sheet up from anywhere on it', async ({ page, browserNa
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   for (const at of ['.big b', '.plot']) {
-    await page.evaluate(() => (window as any).page._lower(false));
-    await expect.poll(() => page.evaluate(() => { const p = (window as any).page; return p._el.scroll.scrollTop - p._drop; })).toBe(0);
+    // asked again until it holds: the drag before still rolls on
+    await expect.poll(() => page.evaluate(() => { const p = (window as any).page; p._lower(false); return new Promise((r) => setTimeout(() => r(p._el.scroll.scrollTop - p._drop), 150)); })).toBe(0);
     const from = await scroll.evaluate((el) => el.scrollTop);
     const box = (await sheet.locator(at).first().boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -718,7 +720,7 @@ test('what is wrong or armed pushes the front page\'s values down instead of cov
   await expect.poll(gap).toBeGreaterThanOrEqual(8);
 });
 
-test('the sheet goes down in every place, and Õu keeps the house\'s time, season and layers there', async ({ page }) => {
+test('the sheet goes down in every place, and Õu keeps the house\'s time, season and layers there', HOUSE, async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page, '?house');
   const at = (f: string): Promise<any> => page.evaluate((k) => { const p = (window as any).page; return ({ low: p._low, up: p._el.scroll.scrollTop - p._drop, when: p._ui.when ?? null, inset: p._house?.stage?.inset.bottom, layers: p._house?.scene?.layers, time: p._house?._time?.getHours() ?? null, season: p._house?.scene?.season, today: p._house?.scene?.today } as any)[k]; }, f);
@@ -1043,7 +1045,7 @@ test('a finger drawn up or down over a slider leaves it as it was', async ({ pag
   expect(await page.evaluate(() => (window as any).page._holding)).toBe(false);
 });
 
-test('put back by HA the sheet stands as the page opens, and an item tapped with the sheet up brings it down', async ({ page }) => {
+test('put back by HA the sheet stands as the page opens, and an item tapped with the sheet up brings it down', HOUSE, async ({ page }) => {
   await page.setViewportSize(SIZES[1]);
   await open(page, '?house');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -1064,7 +1066,7 @@ test('put back by HA the sheet stands as the page opens, and an item tapped with
   expect(await page.evaluate(() => (window as any).page._house._time)).toBe(null);
 });
 
-test('the strip on a wide screen and on a phone on its side: whole, clear of the places, the time ending with it', async ({ page }) => {
+test('the strip on a wide screen and on a phone on its side: whole, clear of the places, the time ending with it', HOUSE, async ({ page }) => {
   for (const size of [SIZES[2], { width: 844, height: 390 }]) {
     await page.setViewportSize(size);
     await open(page, '?house');
