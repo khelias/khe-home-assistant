@@ -85,16 +85,26 @@ jobs:
         run: bash .sources/khe-workspace/scripts/pii-scan-range.sh "$BASE_SHA" "$HEAD_SHA"
 
   browser:
-    name: Browser tests (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    name: Browser tests (${{ matrix.part }})
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # A guard against a hang, not a budget.
-    timeout-minutes: 30
+    # WebKit's system packages have taken half an hour from a slow mirror.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-        shard: [1, 2, 3, 4]
+        # The 3D house is drawn in WebKit alone: Chromium's software GPU takes
+        # minutes over it here, past the tests' limits.
+        include:
+          - part: chromium
+            browser: chromium
+            tests: --grep-invert @house
+          - part: webkit 1/2
+            browser: webkit
+            tests: --fully-parallel --shard=1/2
+          - part: webkit 2/2
+            browser: webkit
+            tests: --fully-parallel --shard=2/2
 
     steps:
       - name: Checkout
@@ -119,12 +129,11 @@ jobs:
       - name: Install the browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      # Whole files would make uneven shards: there are two.
       - name: Browser tests
-        run: npm run test:browser -- --fully-parallel --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+        run: npm run test:browser -- --project=${{ matrix.browser }} ${{ matrix.tests }}
 
-  # One name for all the shards, so that their number can change without the
-  # branch protection knowing.
+  # One name for all the parts, so that branch protection can require it while
+  # their number changes.
   browser-tests:
     name: Browser tests
     needs: browser
@@ -134,7 +143,7 @@ jobs:
     permissions: {}
 
     steps:
-      - name: Every shard passed
+      - name: Every part passed
         env:
           RESULT: ${{ needs.browser.result }}
         run: test "$RESULT" = success

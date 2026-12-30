@@ -146,9 +146,10 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
   `card/` or an engine bump; the check fails until it has run.
 - `npm run test:browser` builds the demo and drives it in Chromium and WebKit
   on a software GPU (`npx playwright install chromium webkit` once). Not part
-  of the check: CI runs it on a pull request, in shards that one job, `Browser
-  tests`, answers for. By hand, run the ones a card or engine change touches
-  (`npm run test:browser -- -g "<title>"`).
+  of the check: CI runs it on a pull request, one job, `Browser tests`,
+  answering for its parts, but the tests that load the real 3D house (tag
+  `@house`) in WebKit alone. Run those in Chromium by hand after a card or
+  engine change (`npm run test:browser -- --project=chromium -g @house`).
 - `node scripts/demo-stills.mjs` redraws the demo cameras' pictures, on a
   machine with a GPU: run it after a change to the demo house or to Foto's
   look.

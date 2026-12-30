@@ -50,6 +50,8 @@ const STUB = `customElements.define('house3d-card', class extends HTMLElement {
   setConfig(c) { this.config = c; } setScene(s) { (this.scenes ??= []).push(s.time); } clearScene() { (this.scenes ??= []).push(null); }
 });`;
 const stub = (page: Page) => page.route('**/house3d-card.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: STUB }));
+// loads the real 3D house: left out of Chromium on GitHub, whose software GPU takes minutes over it
+const HOUSE = { tag: '@house' };
 const WINTER = new Date('2026-12-23T10:00:00Z');
 const SIZES = [{ width: 390, height: 844 }, { width: 1480, height: 924 }];
 const places = (page: Page) => page.locator('khe-house-page nav button');
@@ -207,7 +209,7 @@ test('the scenarios stand where the page has room, by the size of the page', asy
   await expect.poll(() => page.locator('.scene-open').evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); })).toBe(400);
 });
 
-test('in winter the house stands in its baked light, and a page over it stops its drawing', async ({ page }) => {
+test('in winter the house stands in its baked light, and a page over it stops its drawing', HOUSE, async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any, gl = WebGL2RenderingContext.prototype as any;
     w.draws = 0;
@@ -229,7 +231,7 @@ test('in winter the house stands in its baked light, and a page over it stops it
   expect(await card(page).evaluate((el: any) => el._style)).toBe('baked');
 });
 
-test('a baked file that is not there leaves the house in Foto', async ({ page, errors }) => {
+test('a baked file that is not there leaves the house in Foto', HOUSE, async ({ page, errors }) => {
   await page.clock.setFixedTime(WINTER);
   await page.route('**/baked/*/geo.bin', (r) => r.fulfill({ status: 404 }));
   await page.goto('/index.html');
@@ -240,7 +242,7 @@ test('a baked file that is not there leaves the house in Foto', async ({ page, e
 });
 
 for (const [season, day] of [['winter', '2026-12-23'], ['spring', '2026-04-15'], ['summer', '2026-07-01'], ['autumn', '2026-10-01']] as const) {
-  test(`the house stands in the light of its season, also in a story dated in November: ${season}`, async ({ page }) => {
+  test(`the house stands in the light of its season, also in a story dated in November: ${season}`, HOUSE, async ({ page }) => {
     const fetched: string[] = [];
     page.on('request', (r) => { if (r.url().includes('/baked/')) fetched.push(r.url()); });
     await page.clock.setFixedTime(new Date(`${day}T10:00:00Z`));
@@ -270,7 +272,7 @@ test('the demo cameras show their pictures, in Õu and in a camera of its own', 
   await loaded('.cam-stage:visible img').toEqual([1280]);
 });
 
-test("a demo camera's picture follows the clock, and a night scenario's own hour until it is over", async ({ page }) => {
+test("a demo camera's picture follows the clock, and a night scenario's own hour until it is over", HOUSE, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
   await page.goto('/index.html');
   const picture = () => card(page).evaluate((el: any) => el._hass?.states['camera.test_drive'].attributes.entity_picture.match(/(\w+-\w+)\.webp/)?.[1]);
@@ -283,7 +285,7 @@ test("a demo camera's picture follows the clock, and a night scenario's own hour
   await expect.poll(picture).toBe('summer-day');
 });
 
-test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes it', async ({ page }) => {
+test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes it', HOUSE, async ({ page }) => {
   await page.clock.setFixedTime(WINTER);
   await page.goto('/index.html#maja-3d');
   const c = card(page);
@@ -303,7 +305,7 @@ test('the 3D view mounts, a room tap opens its sheet and a tap on nothing closes
   await expect(c.locator('.sheet')).toBeHidden();
 });
 
-test('Kihid switches a layer off and the browser keeps it', async ({ page, errors }) => {
+test('Kihid switches a layer off and the browser keeps it', HOUSE, async ({ page, errors }) => {
   // Foto, which has every layer; dispatched, since a pointer click waits for the button to rest, frame by frame
   await page.route('**/baked/*/geo.bin', (r) => r.fulfill({ status: 404 }));
   await page.goto('/index.html#maja-3d');
@@ -321,7 +323,7 @@ test('Kihid switches a layer off and the browser keeps it', async ({ page, error
   expect(errors.splice(0).filter((e) => !/404/.test(e))).toEqual([]);
 });
 
-test('winter without its snow, picked on the page, takes a house of its own', async ({ page }) => {
+test('winter without its snow, picked on the page, takes a house of its own', HOUSE, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date('2026-12-23T10:00:00Z'));
   await page.goto('/index.html');
@@ -335,7 +337,7 @@ test('winter without its snow, picked on the page, takes a house of its own', as
   await expect.poll(shown).toEqual(['bare', 'baked', 'bare', true]);
 });
 
-test('the picture for the next load lands in storage as a JPEG', async ({ page }) => {
+test('the picture for the next load lands in storage as a JPEG', HOUSE, async ({ page }) => {
   // reduced motion: no falling snow, so the view settles
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/index.html#maja-3d');
@@ -343,7 +345,7 @@ test('the picture for the next load lands in storage as a JPEG', async ({ page }
   await expect.poll(() => page.evaluate(() => localStorage.getItem('house3d-poster:full')?.slice(0, 23)), { timeout: 60_000 }).toBe('data:image/jpeg;base64,');
 });
 
-test('a baked set Home Assistant does not give leaves the hero in Foto', async ({ page }) => {
+test('a baked set Home Assistant does not give leaves the hero in Foto', HOUSE, async ({ page }) => {
   // a winter noon, when the baked look is due
   await page.clock.setFixedTime(new Date('2027-01-15T10:00:00Z'));
   await page.route('**/hero.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><style>body{margin:0;width:700px}</style><script type="module" src="./house3d-card.js"></script>' }));
@@ -377,7 +379,7 @@ test('under /ha/demo/ the demo alone goes to the page around it, and stays put i
   await expect(demo.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 });
 
-test('the English demo speaks English', async ({ page }) => {
+test('the English demo speaks English', HOUSE, async ({ page }) => {
   await page.goto('/index.html?lang=en#maja-3d');
   const c = card(page);
   await drawn(c);
