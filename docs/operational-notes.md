@@ -336,7 +336,8 @@ Run after every Home Assistant upgrade (covers ADR-002, 005, 008, 010, 011,
 
 What it holds and where its code is are in [the dashboard as it is](dashboard.md)
 ([ADR-023](decisions/023-the-house-is-the-page.md)); its quirks follow. Without the
-house model `ha-dashboard.py` saves nothing, as the first page would go.
+house model `ha-dashboard.py` saves nothing, as the first page would go. Without one of its files in
+`~/.config/khe/` it saves nothing either, unless `--allow-missing` says it is meant.
 
 - **A notification opens a place** by its address, `/lovelace/maja#kliima`; a test checks every one in `config/packages/`.
 - **`?frames` in the address** times every flight and a scroll of each sheet on

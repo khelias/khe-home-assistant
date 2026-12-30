@@ -7,9 +7,10 @@ dashboard.live(): the house page, then Süsteem and the settings and camera subv
 builds and saves. Edit there, run here, and HA picks the new config up live.
 
 Usage:  ha-dashboard.py            (saves dashboard.live() to "lovelace")
+        ha-dashboard.py --allow-missing   (saves although a file of ~/.config/khe is missing)
 Needs:  python3 with `websockets`, the HA long-lived token in
-        ~/.config/khe/ha-token, optional family list in ~/.config/khe/ha-people.json,
-        optional 3D house model (HOUSE3D_MODEL, below), which needs the engine package
+        ~/.config/khe/ha-token, the family list in ~/.config/khe/ha-people.json,
+        the 3D house model (HOUSE3D_MODEL, below), which needs the engine package
         (`npm ci`) and Node 26 or later (HOUSE3D_NODE when `node` is older).
 """
 
@@ -30,8 +31,8 @@ URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
 
 
 # This repo is public, so nothing that identifies the house or the family is hard-coded here.
-# Two untracked local files carry that, and every consumer in dashboard_config degrades to
-# "leave the card out" when they are missing:
+# Untracked local files carry that. Every consumer in dashboard_config degrades to "leave the card
+# out" when one is missing, but a save then stops unless --allow-missing says it is meant:
 #   ~/.config/khe/ha-house.json   {"cams": [[slug, label], ...] (the first is Kaamerad's large
 #                                  still), "phone": "sensor.<device>",
 #                                  "nvr_app_url": "<scheme>://", "updates": [["update.<x>", "<name>"]],
@@ -47,8 +48,19 @@ URL = "lovelace"  # the Overview, a dashboard entry since the 2026.9 migration
 #                                 it was made from, written by scripts/house3d-media.py (ADR-022)
 #   HOUSE3D_MODEL                 path to khe-meta's house/house-model.md (the 3D view's walls, rooms and
 #                                 devices); unset, the khe-meta checkout beside this repo is used
+LOCAL_FILES = ("ha-house.json", "ha-people.json", "house3d-baked.json")
+
+
+def _path(name):
+    return os.path.expanduser("~/.config/khe/" + name)
+
+
+def missing_files():
+    return [name for name in LOCAL_FILES if not os.path.exists(_path(name))]
+
+
 def _local(name, default):
-    path = os.path.expanduser("~/.config/khe/" + name)
+    path = _path(name)
     return json.load(open(path)) if os.path.exists(path) else default
 
 
@@ -64,7 +76,7 @@ def house3d_card_model():
     path = house3d_model_path()
     if not os.path.exists(path):
         print(
-            f"house3d: no model at {path}, the 3D view is left out (saving removes a live one)",
+            f"house3d: no model at {path}, the 3D view is left out and nothing is saved",
             file=sys.stderr,
         )
         return None
@@ -115,7 +127,7 @@ def house3d_baked(model, baked):
     if not baked:
         print(
             "house3d: no house3d-baked.json on this machine, the cards show Foto "
-            "(saving drops a baked house another machine put up)",
+            "(saved so, a baked house another machine put up is dropped)",
             file=sys.stderr,
         )
         return None
@@ -143,8 +155,16 @@ def local_config(build=dashboard.live):
 
 def job(args):
     """What there is to save, and where: main()'s own."""
-    if args:
+    if args not in ([], ["--allow-missing"]):
         sys.exit(__doc__)
+    if missing := missing_files():
+        named = ", ".join(map(_path, missing))
+        if not args:
+            sys.exit(
+                f"ha-dashboard: no {named}, nothing saved: what they carry would leave the live "
+                "dashboard (--allow-missing saves without)"
+            )
+        print(f"ha-dashboard: saving without {named}", file=sys.stderr)
     config = local_config()
     # without the model the first page would go from a live dashboard, and the save would still say ok
     if config["views"][0]["path"] != "maja":
@@ -169,7 +189,9 @@ async def main(config, url_path):
                     return r
 
         r = await call(type="lovelace/config/save", url_path=url_path, config=config)
-        print("save:", "ok" if r.get("success") else r.get("error"))
+        if not r.get("success"):
+            sys.exit(f"ha-dashboard: Home Assistant refused the save: {r.get('error')}")
+        print("save: ok")
         r = await call(type="lovelace/config", url_path=url_path)
         v = r["result"]["views"]
         print(

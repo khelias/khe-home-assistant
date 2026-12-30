@@ -182,7 +182,8 @@ tests/cards/       the dashboard cards' pure helpers and module invariants
    room names. Those live in khe-meta `house/` and in the untracked
    `~/.config/khe/*.json` files; the header comment of
    `scripts/ha-dashboard.py` says which file carries what, and every
-   consumer degrades to leaving the card out when a file is missing. The
+   consumer degrades to leaving the card out when a file is missing (the dashboard
+   save then stops unless `--allow-missing`). The
    gitleaks hook covers secrets; personal-data patterns are caught by the
    khe-workspace commit gate and, on a pull request, by CI's required scan; names and street addresses by nobody.
 2. **The 3D view and the demo carry no house data.** The model is khe-meta's
