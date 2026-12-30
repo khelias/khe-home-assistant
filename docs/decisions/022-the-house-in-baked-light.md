@@ -52,4 +52,4 @@ night still follows the sun.
   (operational notes, "The house in baked light").
 - More hours of the day are a later part. The demo has the five plain sets alone, so its Ümbrus and Tulevik take Foto: fifteen more
   would add about 175 MB to this repo.
-- Undo: delete `~/.config/khe/house3d-baked.json` and run `ha-dashboard.py`; the cards show Foto.
+- Undo: delete `~/.config/khe/house3d-baked.json` and run `ha-dashboard.py --allow-missing`; the cards show Foto.
