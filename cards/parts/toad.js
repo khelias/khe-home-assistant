@@ -55,7 +55,8 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
     const act = (k, a) => x.act(k, c.entity, a);
     const power = n.kind === 'on' ? L.btn(w.turnOff, act('tvoff', c.buttons.power_off)) : n.kind === 'off' ? L.btn(w.turnOn, act('tvon', c.buttons.power_on)) : '';
     const strip = (list, a, b, say) => `<div class="col">${L.strip(daySpans(list, c.apps, a, b, x.now), say, 18)}${L.axis(['0', '6', '12', '18', '24'])}</div>`;
-    const week = x.load('tvweek', () => dailyRequest(c.apps.map(a => a.statistic), ['change'], 7, x.now, x.tz), { stamp: String(today) }), days = week && week.res;
+    // asked again at midnight and an hour on: HA compiles the day before's last hour only after midnight
+    const week = x.load('tvweek', () => dailyRequest(c.apps.map(a => a.statistic), ['change'], 7, x.now, x.tz), { stamp: `${today}|${dayStarts(1, x.now - HOUR, x.tz)[0]}` }), days = week && week.res;
     const pts = stackPoints(days, c.apps.map(a => ({ statistic: a.statistic, today: { entity: a.entity } })), 7, x.now, x.tz, x.s);
     const total = durText(pts[6].v || 0, x.lang), yesterday = numOf(x.s[c.yesterday]), { total: week7, avg } = stackStats(pts);
     // a day just begun has nothing to show yet
@@ -131,5 +132,5 @@ export default function init({ esc, hasValue, stateOf, numOf, joinEt, cap, HOUR,
     return L.sec(L.head(c.title), L.col(...parts), L.col(...rows), L.say(c.notice));
   }
 
-  return { exports: { doorsNow, motionSpans, daySpans, sessionsRequest, lightRows }, elements: [], content: { sections: x => [doors(x), x.look.sec(...lightRows(x, 'light', x.conf.toad.light)), tv(x), motion(x), alarm(x)], trail } };
+  return { exports: { doorsNow, motionSpans, daySpans, sessionsRequest, lightRows, tvSection: tv }, elements: [], content: { sections: x => [doors(x), x.look.sec(...lightRows(x, 'light', x.conf.toad.light)), tv(x), motion(x), alarm(x)], trail } };
 }

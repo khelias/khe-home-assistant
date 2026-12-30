@@ -173,3 +173,22 @@ test('Teler: a stacked days series asks once for every part and reads today from
   assert.ok(aria.endsWith('reede 13.11 1 t 45 min (YouTube 30 min, Elisa Elamus 1 t 15 min)'));
   assert.deepEqual(A3.stackStats(A3.stackPoints({}, stack, 7, TV_NOW, TZ, {})), { total: 0, avg: null });
 });
+
+test('Teler: a page open over midnight gets the last hour of the day before into the week\'s sum', async t => {
+  const settle = () => new Promise(r => setImmediate(r)), midnight = Date.parse('2026-11-13T22:00:00Z');
+  const conf = { ...TV, apps: [{ name: 'YouTube', entity: 'sensor.youtube_tana', statistic: 'sensor.youtube' }], buttons: {}, profiles: [] };
+  // yesterday has two hours until the hour before midnight is compiled, a little after it
+  const rows = () => [{ start: midnight - 24 * 3600e3, change: Date.now() > midnight + 10e3 ? 3 : 2 }];
+  const hass = { config: { time_zone: TZ }, states: tvStates('off', 'Väljas', []), callWS: () => Promise.resolve({ 'sensor.youtube': rows() }) };
+  const page = Object.assign(Object.create(A3.HousePage.prototype), { _hass: hass, _config: { toad: { tv: conf } }, _w: A3.words('et'), _lang: 'et', _ui: {}, _loads: new Map(), _acts: new Map(), _later() {} });
+  t.mock.timers.enable({ apis: ['Date'], now: midnight - 3600e3 });
+  const week = async at => {
+    t.mock.timers.setTime(at);
+    A3.tvSection(page._x());
+    await settle();
+    return page._loads.get('tvweek').res['sensor.youtube'][0].change;
+  };
+  assert.equal(await week(midnight - 3600e3), 2);
+  assert.equal(await week(midnight + 1e3), 2);
+  assert.equal(await week(midnight + 3600e3 + 1e3), 3);
+});
