@@ -424,8 +424,8 @@ house: they lie in HA's media folder (`house3d/<hash>/` in `/media`, a volume in
 signed-in users only), never in git or `www/`.
 `ha-dashboard.py` names them in the cards' config from `~/.config/khe/house3d-baked.json` and leaves out
 each one whose model has changed since; for a look without a set the cards show Foto. A card that could not load its set
-shows Foto too and says why in the browser's console. A file with no progress in the whole set for 10 s
-is asked for once more before that. In Foto the card asks for the set's `geo.json` once an hour and goes
+shows Foto too and says why in the browser's console. A file with no progress in the whole set for 10 s,
+or one the line broke on (after 2 s), is asked for once more before that; an HTTP error is not. In Foto the card asks for the set's `geo.json` once an hour and goes
 back when it answers; a set that then fails for another reason than silence is left until a reload.
 
 Today's season follows the snow: `binary_sensor.lumi_maas` (`config/packages/open_meteo.yaml`) turns on at 2 cm and off

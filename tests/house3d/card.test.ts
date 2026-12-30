@@ -901,6 +901,34 @@ describe('the house in baked light', () => {
     expect(await long).toMatch(/^blob:/);
   });
 
+  test('a broken line is asked for once more, an HTTP status is not', async () => {
+    const { hass } = served();
+    let calls = 0;
+    // the wait before the second request passes at once
+    const source = () => { const p = bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2'); p.catch(() => {}); return vi.advanceTimersByTimeAsync(2000).then(() => p); };
+    const broken = () => new TypeError('Failed to fetch');
+    vi.stubGlobal('fetch', async () => { if (++calls === 1) throw broken(); return new Response('x'); });
+    const soon = bakedSource(SET, () => hass, Promise.resolve(null))('house-day.ktx2');
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await soon).toMatch(/^blob:/);
+    expect(calls).toBe(2);
+    // the line breaks inside the body
+    calls = 0;
+    vi.stubGlobal('fetch', async () => (++calls > 1 ? new Response('whole') : new Response(new ReadableStream({ start(c) { c.error(broken()); } }))));
+    expect(await source()).toMatch(/^blob:/);
+    expect(calls).toBe(2);
+    calls = 0;
+    vi.stubGlobal('fetch', async () => { calls++; throw broken(); });
+    await expect(source()).rejects.toThrow(NotGiven);
+    expect(calls).toBe(2);
+    calls = 0;
+    vi.stubGlobal('fetch', async () => { calls++; return new Response('no', { status: 503 }); });
+    await expect(source()).rejects.toThrow('answered 503');
+    expect(calls).toBe(1);
+  });
+
   test('an open set is read at its own address, without HA and without a store', async () => {
     const { asked } = served(), hass = { callWS: () => { throw new Error('HA was asked'); } };
     const source = bakedFiles(OPEN, () => hass as never, Promise.resolve(null));
