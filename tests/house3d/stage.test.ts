@@ -90,7 +90,7 @@ describe('a bare card', () => {
 
   const card = (fields: Record<string, unknown> = {}) => {
     const told: [string, unknown][] = [], e = engine();
-    const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, layers: () => [], sun: () => ({ alt: -10 }) }, _config: { model, bare: true }, _style: 'baked', _told: '', _mod: { realLight: (alt: number) => ({ night: alt < 0 ? 1 : 0 }) },
+    const el = bare({ _bare: true, _stage: null, _view: { ...e.view, failed: false, layers: () => [], night: () => 1 }, _config: { model, bare: true }, _style: 'baked', _told: '',
       style: { setProperty() {} }, _tell: (t: string, d: unknown) => told.push([t, d]), ...fields });
     return { el, told, e };
   };

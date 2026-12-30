@@ -832,7 +832,7 @@ export class House3dCard extends Base implements CameraHost {
   /** Tells a page the look and whether the house stands in the dark, as its words lie on the picture. */
   _tellLook(): void {
     if (!this._bare || !this._view || this._view.failed) return;
-    const sun = this._view.sun(), detail = { look: this._style, night: !!sun && !!this._mod && this._mod.realLight(sun.alt).night > 0.5 };
+    const detail = { look: this._style, night: this._view.night() > 0.5 };
     const said = `${detail.look} ${detail.night} ${this._shown}`;
     if (said === this._told) return;
     this._told = said;
