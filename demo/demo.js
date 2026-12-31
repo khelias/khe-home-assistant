@@ -142,7 +142,29 @@ const panes = dashboard.views.map(view => {
 const MOVED = { kodu: 'maja', soojuspump: 'kliima', ventilatsioon: 'kliima', pergola: 'ou', kaamerad: 'ou', valve: 'toad', teler: 'toad' };
 const pagePane = panes.find(p => isPanelOf(p.view, 'khe-house-page'));
 const sceneOpen = document.querySelector('.scene-open');
-pagePane.el.append(sceneOpen);
+// a first visit is told what can be done here, until a story has been played in this browser
+const WELCOMED = 'khe-demo-welcomed';
+const welcome = document.querySelector('.welcome');
+let welcomed = false, houseDrawn = false;
+try { welcomed = localStorage.getItem(WELCOMED) === 'yes'; } catch { /* each visit is then a first one */ }
+welcome.querySelector('.w-icon').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+pagePane.el.append(welcome, sceneOpen);
+// on a phone it stands on the front page's values, whose height follows what they say
+const fitWelcome = () => {
+  const front = page?.shadowRoot.querySelector('.front');
+  if (!front || welcome.hidden) return;
+  welcomeFits.observe(front);
+  welcome.style.setProperty('--front', `${Math.round(pagePane.el.getBoundingClientRect().bottom - front.getBoundingClientRect().top)}px`);
+};
+const welcomeFits = new ResizeObserver(fitWelcome);
+// once the house stands, or the story would play before it is seen, and not over an open camera's picture
+const showWelcome = () => {
+  const camera = pageHouse()?.shadowRoot?.querySelector('.campanel');
+  welcome.hidden = welcomed || !houseDrawn || sceneOpen.hidden || !!(camera && !camera.hidden);
+  fitWelcome();
+};
+const cameraOpens = new MutationObserver(showWelcome);
+welcomeFits.observe(pagePane.el);
 let page = null;
 
 // the 3D cards: the page's own and the 3D view's
@@ -150,6 +172,14 @@ let current = null, cameFrom = null;
 const cards3d = [];
 const pageHouse = () => page?.shadowRoot.querySelector('house3d-card') || null;
 const houses = () => [pageHouse(), ...cards3d].filter(Boolean);
+// a night is drawn lighter than on the house's own wall, where the room is dark: only the picture, not its marks
+const NIGHT_LIFT = 'brightness(1.35)';
+const onLook = ({ target, detail }) => {
+  for (const c of target.shadowRoot.querySelectorAll('canvas')) c.style.filter = detail.night ? NIGHT_LIFT : '';
+  houseDrawn = true;
+  cameraOpens.observe(target.shadowRoot, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  showWelcome();
+};
 
 const resizers = new Map();
 // in the next frame: laying the sections out moves what is observed, which WebKit reports as a loop
@@ -173,6 +203,8 @@ const ctx = {
     const el = document.createElement(conf.type.slice('custom:'.length)), own = { ...conf, house: { ...conf.house, model } };
     // set again it reads its history anew, as a story's start needs
     page = el;
+    // on its way down: the page keeps the event to itself
+    el.shadowRoot.addEventListener('house3d-look', onLook, true);
     page.restart = () => el.setConfig(own);
     page.restart();
     return { el, update: h => { el.hass = h; } };
@@ -250,6 +282,7 @@ const followPage = () => { if (location.hash !== shownHash) window.dispatchEvent
 viewsEl.addEventListener('khe-house-place', ({ detail: { place, settings } }) => {
   placeShown = settings ? null : place;
   sceneOpen.hidden = placeShown !== 'maja';
+  showWelcome();
   followPage();
 });
 // back as HA goes back: through history when the subview was opened from here, else to the page
@@ -548,6 +581,9 @@ function goPlace(place) {
 
 async function startScenario(s) {
   haltScene();
+  welcomed = true;
+  showWelcome();
+  try { localStorage.setItem(WELCOMED, 'yes'); } catch { /* as above */ }
   takeCar();
   goPlace(s.place);
   // a page shown for the first time adds its house once the card is defined, before this goes on
@@ -607,6 +643,7 @@ sceneDlg.addEventListener('click', ev => {
   sceneDlg.close();
   startScenario(scenarios[Number(b.dataset.scenario)]);
 });
+welcome.querySelector('button').addEventListener('click', () => startScenario(scenarios.find(s => s.id === 'koju')));
 // stop keeps what has happened so far and offers the same two ways out as the end
 sceneBar.addEventListener('click', ev => {
   const b = ev.target.closest('[data-scene]');

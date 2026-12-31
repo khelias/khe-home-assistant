@@ -15,7 +15,7 @@ the car drive in through the gate, or play one of the scenarios: short
 stories such as coming home, a break-in at night or rain on the pergola,
 which mark what the house's real automations do.
 
-[![The demo dashboard at khe.ee/ha: the made-up house in 3D on its snowy plot, with the indoor readings on its left, the electricity price on its right and its five places in a bar under it](docs/screenshot.png)](https://khe.ee/ha/)
+[![The demo dashboard at khe.ee/ha: the made-up house in 3D on its snowy plot, with the indoor readings on its left, the electricity price on its right and a button that plays a story and its five places in a bar under it](docs/screenshot.png)](https://khe.ee/ha/)
 
 ## How it works
 
