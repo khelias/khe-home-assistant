@@ -87,22 +87,29 @@ jobs:
   browser:
     name: Browser tests (${{ matrix.part }})
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     # WebKit's system packages have taken half an hour from a slow mirror.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # The 3D house is drawn in WebKit alone: Chromium's software GPU takes
-        # minutes over it here, past the tests' limits.
+        # Chromium draws the 3D house on a Mac, which has a GPU: on Linux its
+        # software one takes minutes over it, past the tests' limits.
         include:
           - part: chromium
+            os: ubuntu-latest
             browser: chromium
             tests: --grep-invert @house
+          - part: chromium 3D house
+            os: macos-latest
+            browser: chromium
+            tests: --grep @house
           - part: webkit 1/2
+            os: ubuntu-latest
             browser: webkit
             tests: --fully-parallel --shard=1/2
           - part: webkit 2/2
+            os: ubuntu-latest
             browser: webkit
             tests: --fully-parallel --shard=2/2
 

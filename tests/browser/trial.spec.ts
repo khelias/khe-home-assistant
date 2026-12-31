@@ -56,7 +56,7 @@ const test = base.extend<{ errors: string[] }>({
   }, { auto: true }],
 });
 
-// loads the real 3D house: left out of Chromium on GitHub, whose software GPU takes minutes over it
+// loads the real 3D house: Chromium draws it on a Mac on GitHub, since its software GPU takes minutes over it
 const HOUSE = { tag: '@house' };
 const SIZES = [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 1480, height: 924 }];
 const PLACES = ['toad', 'kliima', 'energia', 'ou'];

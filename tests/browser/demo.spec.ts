@@ -50,7 +50,7 @@ const STUB = `customElements.define('house3d-card', class extends HTMLElement {
   setConfig(c) { this.config = c; } setScene(s) { (this.scenes ??= []).push(s.time); } clearScene() { (this.scenes ??= []).push(null); }
 });`;
 const stub = (page: Page) => page.route('**/house3d-card.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: STUB }));
-// loads the real 3D house: left out of Chromium on GitHub, whose software GPU takes minutes over it
+// loads the real 3D house: Chromium draws it on a Mac on GitHub, since its software GPU takes minutes over it
 const HOUSE = { tag: '@house' };
 const WINTER = new Date('2026-12-23T10:00:00Z');
 const SIZES = [{ width: 390, height: 844 }, { width: 1480, height: 924 }];
@@ -333,8 +333,11 @@ test('winter without its snow, picked on the page, takes a house of its own', HO
   await page.locator('khe-house-page [data-k="go-ou"]').click();
   await page.locator('khe-house-page').evaluate((el: any) => el._lower(true));
   await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
-  await page.locator('khe-house-page [data-k="m-bare"]').click();
+  // dispatched: finding the button still moving into place, Playwright's click scrolls it to the middle, which pulls the
+  // sheet back up and drops the season
+  await page.locator('khe-house-page [data-k="m-bare"]').dispatchEvent('click');
   await expect.poll(shown).toEqual(['bare', 'baked', 'bare', true]);
+  expect(await page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
 });
 
 test('the picture for the next load lands in storage as a JPEG', HOUSE, async ({ page }) => {
