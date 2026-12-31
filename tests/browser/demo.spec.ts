@@ -50,7 +50,7 @@ const STUB = `customElements.define('house3d-card', class extends HTMLElement {
   setConfig(c) { this.config = c; } setScene(s) { (this.scenes ??= []).push(s.time); } clearScene() { (this.scenes ??= []).push(null); }
 });`;
 const stub = (page: Page) => page.route('**/house3d-card.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: STUB }));
-// loads the real 3D house: left out of Chromium on GitHub, whose software GPU takes minutes over it
+// loads the real 3D house: Chromium draws it on a Mac on GitHub, since its software GPU takes minutes over it
 const HOUSE = { tag: '@house' };
 const WINTER = new Date('2026-12-23T10:00:00Z');
 const SIZES = [{ width: 390, height: 844 }, { width: 1480, height: 924 }];
@@ -332,7 +332,8 @@ test('winter without its snow, picked on the page, takes a house of its own', HO
   expect(await shown()).toEqual(['winter', 'baked', 'winter', true]);
   await page.locator('khe-house-page [data-k="go-ou"]').click();
   await page.locator('khe-house-page').evaluate((el: any) => el._lower(true));
-  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
+  // all the way down: Playwright scrolls to what it clicks, which would pull a sheet still on its way back up
+  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => [el._low, el._el.scroll.scrollTop])).toEqual([true, 0]);
   await page.locator('khe-house-page [data-k="m-bare"]').click();
   await expect.poll(shown).toEqual(['bare', 'baked', 'bare', true]);
 });
