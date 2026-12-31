@@ -332,10 +332,12 @@ test('winter without its snow, picked on the page, takes a house of its own', HO
   expect(await shown()).toEqual(['winter', 'baked', 'winter', true]);
   await page.locator('khe-house-page [data-k="go-ou"]').click();
   await page.locator('khe-house-page').evaluate((el: any) => el._lower(true));
-  // all the way down: Playwright scrolls to what it clicks, which would pull a sheet still on its way back up
-  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => [el._low, el._el.scroll.scrollTop])).toEqual([true, 0]);
-  await page.locator('khe-house-page [data-k="m-bare"]').click();
+  await expect.poll(() => page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
+  // dispatched: finding the button still moving into place, Playwright's click scrolls it to the middle, which pulls the
+  // sheet back up and drops the season
+  await page.locator('khe-house-page [data-k="m-bare"]').dispatchEvent('click');
   await expect.poll(shown).toEqual(['bare', 'baked', 'bare', true]);
+  expect(await page.locator('khe-house-page').evaluate((el: any) => el._low)).toBe(true);
 });
 
 test('the picture for the next load lands in storage as a JPEG', HOUSE, async ({ page }) => {
