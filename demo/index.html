@@ -101,6 +101,18 @@ a { color: var(--primary-color); }
 .in-scene .scene-open, .scene-open[hidden] { display: none; }
 /* the page's own rule for beside or under (house.js isWide) */
 @container (min-width: 760px) and (min-aspect-ratio: 9/10) { .scene-open { top: calc(env(safe-area-inset-top, 0px) + 30px); right: 50%; transform: translateX(50%); } }
+/* the first visit's welcome, in the empty strip under the house: above the front page's values on a phone (--front, set by
+   demo.js), above the places' buttons on a wide screen, where the sentence stands beside the button */
+.welcome { display: flex; position: absolute; z-index: 6; bottom: calc(var(--front, 300px) + 8px); left: 16px; right: 16px; align-items: center; justify-content: center; gap: 18px; pointer-events: none; }
+.welcome p { display: none; margin: 0; color: #fff; font-size: 17px; font-weight: 500; line-height: 24px; }
+.welcome button { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 6px 20px 6px 14px; border: 0; border-radius: 24px; background: #ffd28a; color: #14202e;
+  font-size: 15px; font-weight: 600; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none; transition: transform 120ms ease-out; }
+.welcome button:active { transform: scale(.97); }
+.welcome svg { display: block; flex: none; width: 24px; height: 24px; }
+.welcome[hidden], .in-scene .welcome { display: none; }
+@container (min-width: 760px) and (min-aspect-ratio: 9/10) { .welcome { bottom: 96px; left: 50%; right: auto; width: max-content; padding: 6px 6px 6px 22px; border-radius: 30px; background: rgba(22, 26, 32, .78); transform: translateX(-50%); } .welcome p { display: block; } }
+/* a phone on its side has no room for it (house.js's own limit) */
+@container (max-height: 520px) { .welcome { display: none; } }
 house3d-card { display: block; }
 .view-panel house3d-card { --ha-card-border-radius: 0; }
 .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 4; transform: translateX(-50%);
@@ -387,6 +399,7 @@ dialog.confirm::backdrop { background: rgba(0, 0, 0, .5); }
   </div>
 </div>
 <main class="views"></main>
+<div class="welcome" hidden><p data-t="welcome">Siin saab kõike ise proovida.</p><button type="button"><span class="w-icon"></span><span data-t="welcomePlay">Vaata, mis juhtub, kui keegi koju jõuab</span></button></div>
 <button type="button" class="scene-open" data-act="scenarios" aria-haspopup="dialog"><span class="sc-icon"></span><span data-t="scenarios">Stsenaariumid</span></button>
 <dialog class="drawer" aria-label="Külgriba" data-t-aria="sidebar">
   <div class="d-head"><button type="button" class="icon-button" data-act="close" aria-label="Sulge menüü" data-t-aria="closeMenu"></button><span>Home Assistant</span></div>

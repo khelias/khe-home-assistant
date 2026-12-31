@@ -962,7 +962,7 @@ DEMO_VIEWS = {
     "maja": {
         "frame": "rooms",
         "margin": 0.2,
-        "large": {"margin": 0, "pad": [-8.5, -8.5, 8.5, 8.5]},
+        "large": {"margin": 0, "pad": [-5.5, -6, 6.5, 6]},
     },
     "toad": {"margin": 0.14},
     "energia": {"margin": 0.15},
@@ -976,7 +976,10 @@ def demo_config(model, baked=None, old=False):
     baked = {"baked": baked} if baked else None
     config = _walk(dc.live(DEMO_HOUSE, DEMO_PEOPLE, _real_ids(model), baked, old=old, view3d=True))
     if model is not None:
-        config["views"][0]["cards"][0]["views"] = DEMO_VIEWS
+        page = config["views"][0]["cards"][0]
+        page["views"] = DEMO_VIEWS
+        # the whole plot as near as it fits: a visitor comes for the house
+        page["house"]["home_margin"] = 0
     return config
 
 

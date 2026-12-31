@@ -209,6 +209,75 @@ test('the scenarios stand where the page has room, by the size of the page', asy
   await expect.poll(() => page.locator('.scene-open').evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); })).toBe(400);
 });
 
+/** The stubbed house says it is drawn, by day or by night, as the real card does. */
+const look = (page: Page, night = false) => page.locator('khe-house-page').evaluate(async (el: any, dark) => {
+  await customElements.whenDefined('house3d-card');
+  while (!el.shadowRoot.querySelector('house3d-card')) await new Promise((r) => { setTimeout(r, 20); });
+  const h = el.shadowRoot.querySelector('house3d-card');
+  if (!h.shadowRoot) h.attachShadow({ mode: 'open' }).innerHTML = '<canvas></canvas><section class="campanel" hidden></section>';
+  h.dispatchEvent(new CustomEvent('house3d-look', { detail: { look: 'baked', night: dark }, bubbles: true, composed: true }));
+  return h.shadowRoot.querySelector('canvas').style.filter;
+}, night);
+
+for (const size of [...SIZES, { width: 800, height: 843 }]) for (const [lang, play] of [['et', 'Vaata, mis juhtub, kui keegi koju jõuab'], ['en', 'See what happens when someone comes home']] as const) {
+  test(`a first visit is offered the coming-home story, until one has been played: ${size.width} px, ${lang}`, async ({ page }) => {
+    await stub(page);
+    await page.clock.install({ time: WINTER });
+    await page.setViewportSize(size);
+    await page.goto(`/index.html?lang=${lang}`);
+    const welcome = page.locator('.welcome'), button = welcome.locator('button');
+    await expect(places(page)).toHaveCount(5);
+    await expect(welcome, 'not before the house is drawn').toBeHidden();
+    await Promise.all([look(page), page.clock.runFor(200)]);
+    await expect(button).toHaveText(play);
+    await expect(button).toBeVisible();
+    await expect.poll(() => hit(page, '.welcome button')).toBe(true);
+    // clear of everything the front page says
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.querySelector('khe-house-page')!.shadowRoot!, b = document.querySelector('.welcome button')!.getBoundingClientRect();
+      return [...root.querySelectorAll('.wx span, .wx button, .who button, .front *, nav button')].filter((el) => el.childElementCount === 0 && el.textContent!.trim()).filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map((el) => el.textContent);
+    })).toEqual([]);
+    await page.locator('khe-house-page [data-k="go-toad"]').click();
+    await expect(welcome).toBeHidden();
+    await page.locator('khe-house-page [data-k="go-maja"]').click();
+    await button.click();
+    await expect(page.locator('.scene')).toBeVisible();
+    await expect(welcome).toBeHidden();
+    await page.clock.runFor(10_000);
+    await expect(here(page)).toHaveText(lang === 'en' ? 'Rooms' : 'Toad');
+    await page.goto(`/index.html?lang=${lang}`);
+    await expect(page.locator('.scene-open')).toBeVisible();
+    await Promise.all([look(page), page.clock.runFor(200)]);
+    await expect(welcome).toBeHidden();
+  });
+}
+
+test('the page\'s picture is lifted at night and left as it is by day', async ({ page }) => {
+  await stub(page);
+  await page.goto('/index.html#maja-3d');
+  await expect(page.locator('house3d-card')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'maja'; });
+  await expect(here(page)).toHaveText('Maja');
+  expect(await look(page, true)).toContain('brightness');
+  expect(await look(page, false)).toBe('');
+});
+
+test('the welcome leaves an open camera and a phone on its side alone', async ({ page }) => {
+  await stub(page);
+  await page.setViewportSize(SIZES[0]);
+  await page.goto('/index.html');
+  await look(page);
+  const welcome = page.locator('.welcome');
+  await expect(welcome).toBeVisible();
+  const camera = (open: boolean) => page.locator('khe-house-page').evaluate((el: any, on) => { el.shadowRoot.querySelector('house3d-card').shadowRoot.querySelector('.campanel').hidden = !on; }, open);
+  await camera(true);
+  await expect(welcome).toBeHidden();
+  await camera(false);
+  await expect(welcome).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(welcome).toBeHidden();
+});
+
 test('in winter the house stands in its baked light, and a page over it stops its drawing', HOUSE, async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any, gl = WebGL2RenderingContext.prototype as any;

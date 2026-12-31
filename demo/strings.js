@@ -86,7 +86,9 @@ export const STRINGS = {
     source: 'Lähtekood GitHubis',
     cancel: 'Loobu',
     confirm: 'Kinnita',
-    // the scenarios
+    // the first visit's welcome and the scenarios
+    welcome: 'Siin saab kõike ise proovida.',
+    welcomePlay: 'Vaata, mis juhtub, kui keegi koju jõuab',
     scenarios: 'Stsenaariumid',
     scenariosIntro: 'Vali lugu ja vaata, mida maja teeb. Automaatikana on märgitud ainult see, mida teeb ka päris maja automaatika.',
     scenario: 'Stsenaarium',
@@ -171,6 +173,8 @@ export const STRINGS = {
     source: 'Source code on GitHub',
     cancel: 'Cancel',
     confirm: 'Confirm',
+    welcome: 'Everything here is yours to try.',
+    welcomePlay: 'See what happens when someone comes home',
     scenarios: 'Scenarios',
     scenariosIntro: 'Pick a story and see what the house does. Only what the real house’s automations also do is marked as automation.',
     scenario: 'Scenario',
