@@ -553,11 +553,15 @@ automation:
         data:
           temperature: "{{ [[states('sensor.boileri_soovitatav_siht') | int(55), 55] | min, 45] | max }}"
 
-  # Fallback: restore normal 55 C when price control is switched off or prices disappear.
+  # Fallback: restore normal 55 C when price control is switched off or prices disappear. It
+  # writes only to a tank that is on and below 55 C, and repeats until the tank reports 55 C.
+  # Performance and the anti-legionella cycle report 60 C and hide the target they go back to;
+  # the cycle takes over an hour, so this waits up to 3 h, not the floor heating's 30 min. A tank
+  # that is off ends it: a target set when it is turned on again is the household's own.
   - alias: "Boiler: taasta 55 °C"
     id: khe_dhw_price_restore
     description: "Taastab boileri tavalise 55 °C sihttemperatuuri, kui hinnajuhtimine lülitatakse välja või hinnaandmed kaovad."
-    mode: single
+    mode: restart
     triggers:
       - trigger: state
         entity_id: input_boolean.boileri_hinnajuhtimine
@@ -579,16 +583,32 @@ automation:
           - condition: state
             entity_id: input_boolean.boileri_hinnajuhtimine
             state: "on"
-      - condition: state
-        entity_id: water_heater.hot_water_tank_domestic_hot_water_tank
-        state: "on"
-      - condition: template
-        value_template: >
-          {% set cur = state_attr('water_heater.hot_water_tank_domestic_hot_water_tank', 'temperature') %}
-          {{ (cur | is_number) and (cur | float(55)) < 55 }}
     actions:
-      - action: water_heater.set_temperature
-        target:
-          entity_id: water_heater.hot_water_tank_domestic_hot_water_tank
-        data:
-          temperature: 55
+      - repeat:
+          sequence:
+            - if:
+                - condition: state
+                  entity_id: water_heater.hot_water_tank_domestic_hot_water_tank
+                  state: "on"
+                - condition: template
+                  value_template: >
+                    {% set cur = state_attr('water_heater.hot_water_tank_domestic_hot_water_tank', 'temperature') %}
+                    {{ (cur | is_number) and cur | float < 55 }}
+              then:
+                - action: water_heater.set_temperature
+                  target:
+                    entity_id: water_heater.hot_water_tank_domestic_hot_water_tank
+                  data:
+                    temperature: 55
+                  continue_on_error: true
+            - delay: "00:00:30"
+          until:
+            - condition: template
+              value_template: >
+                {% set cur = state_attr('water_heater.hot_water_tank_domestic_hot_water_tank', 'temperature') %}
+                {{ repeat.index >= 360
+                   or is_state('water_heater.hot_water_tank_domestic_hot_water_tank', 'off')
+                   or (is_state('water_heater.hot_water_tank_domestic_hot_water_tank', 'on')
+                       and (cur | is_number) and 55 <= cur | float < 60)
+                   or (trigger.id == 'turned_off' and is_state('input_boolean.boileri_hinnajuhtimine', 'on'))
+                   or (trigger.id == 'missing' and has_value('sensor.boileri_soovitatav_siht')) }}

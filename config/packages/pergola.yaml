@@ -31,6 +31,11 @@ input_boolean:
   pergola_valgus_ainult_kodus:
     name: "Pergola valgus ainult kui keegi kodus"
     icon: mdi:home-account
+  # Set by the rain rule when it could not close all of the roof, kept over a
+  # restart, and not for the dashboard.
+  pergola_katus_sulgemata:
+    name: "Pergola: katus jäi sulgemata"
+    icon: mdi:window-shutter-alert
 
 # What the evening light rule uses. Kept as helpers rather than numbers in the
 # automation so they can be changed from the dashboard without a deploy.
@@ -95,9 +100,16 @@ automation:
   # weather rule that does not need the tilt angle, which these units do not
   # expose. An unknown roof state counts as not closed: closing a closed roof
   # costs nothing, leaving it open in the rain does.
+  #
+  # Home Assistant skips a close command to an unavailable cover without an
+  # error, so the rule remembers a missed close and runs again when a half comes
+  # back, or Home Assistant starts, while it still rains. Without a missed close
+  # a return does nothing: the roof may have been opened by hand. Queued,
+  # because the two halves come back at the same moment.
   - alias: "Pergola: vihm sulgeb katuse"
     id: pergola_rain_closes_roof
-    mode: single
+    mode: queued
+    max: 5
     triggers:
       - trigger: numeric_state
         entity_id: sensor.sademed_praegu
@@ -106,7 +118,7 @@ automation:
       - trigger: state
         entity_id: weather.forecast_kodu
         id: prognoos
-        to:
+        to: &sajuilm
           - rainy
           - pouring
           - lightning
@@ -114,6 +126,16 @@ automation:
           - snowy
           - snowy-rainy
           - hail
+      - trigger: state
+        entity_id:
+          - cover.pergola_parem
+          - cover.pergola_vasak
+        from: "unavailable"
+        for: "00:00:10"
+        id: taastus
+      - trigger: homeassistant
+        event: start
+        id: taastus
     conditions:
       - condition: state
         entity_id: input_boolean.pergola_katuse_automaatika
@@ -123,14 +145,55 @@ automation:
           - condition: state
             entity_id: cover.pergola_katus
             state: closed
+      - condition: or
+        conditions:
+          - condition: not
+            conditions:
+              - condition: trigger
+                id: taastus
+          - condition: and
+            conditions:
+              - condition: state
+                entity_id: input_boolean.pergola_katus_sulgemata
+                state: "on"
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: cover.pergola_katus
+                    state: unavailable
+              - condition: or
+                conditions:
+                  - condition: numeric_state
+                    entity_id: sensor.sademed_praegu
+                    above: 0
+                  - condition: state
+                    entity_id: weather.forecast_kodu
+                    state: *sajuilm
     # The roof never reports its position, so "is it already closed" cannot be
     # asked and the close command goes out on every shower. That costs nothing,
     # a closed roof simply does not move. The notification would cost attention,
-    # so it waits out input_number.pergola_teavituse_vaikus.
+    # so it waits out input_number.pergola_teavituse_vaikus, unless the last one
+    # is no longer true: the roof is now left open, or now closed after all.
     actions:
+      - variables:
+          puudu: >-
+            {{ ['cover.pergola_parem', 'cover.pergola_vasak']
+               | select('is_state', 'unavailable') | list }}
+          oli_sulgemata: "{{ is_state('input_boolean.pergola_katus_sulgemata', 'on') }}"
+      # marked before the command: one that fails ends the run here
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.pergola_katus_sulgemata
       - action: cover.close_cover
         target:
           entity_id: cover.pergola_katus
+      - if:
+          - condition: template
+            value_template: "{{ not puudu }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.pergola_katus_sulgemata
       - if:
           - condition: state
             entity_id: input_boolean.pergola_vihma_teavitus
@@ -139,17 +202,29 @@ automation:
             value_template: >-
               {{ as_timestamp(now())
                  - as_timestamp(states('input_datetime.pergola_vihmateade'), 0)
-                 > (states('input_number.pergola_teavituse_vaikus') | int(6)) * 3600 }}
+                 > (states('input_number.pergola_teavituse_vaikus') | int(6)) * 3600
+                 or (puudu | length > 0) != oli_sulgemata }}
         then:
           - action: notify.notify
             data:
               title: "Pergola"
               message: >-
-                {% if trigger.id == 'sademed' %}
-                  Sajab ({{ states('sensor.sademed_praegu') | replace('.', ',') }} mm viimase 15 minutiga), katus suleti.
-                {% else %}
-                  Ilm läks "{{ states('weather.forecast_kodu') }}", katus suleti.
-                {% endif %}
+                {% if trigger.id == 'sademed' -%}
+                  Sajab ({{ states('sensor.sademed_praegu') | replace('.', ',') }} mm viimase 15 minutiga),
+                {%- elif trigger.id == 'taastus' -%}
+                  Pergolaga on jälle ühendus ja ikka sajab,
+                {%- else -%}
+                  Ilm läks "{{ states('weather.forecast_kodu') }}",
+                {%- endif %}
+                {% if not puudu -%}
+                  katus suleti.
+                {%- else -%}
+                  {%- if puudu | length == 2 -%}
+                    aga katust ei saanud sulgeda, sest pergolaga pole ühendust.
+                  {%- else -%}
+                    aga katuse {{ 'parem' if 'parem' in puudu[0] else 'vasak' }} pool jäi sulgemata, sest sellega pole ühendust.
+                  {%- endif %} Kui ühendus taastub ja ikka sajab, läheb katus kinni.
+                {%- endif %}
           - action: input_datetime.set_datetime
             target:
               entity_id: input_datetime.pergola_vihmateade
