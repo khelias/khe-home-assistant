@@ -189,6 +189,9 @@ template:
   # genuinely reorders the hours around 22:00 and 07:00. Optimising on spot
   # alone would pick the wrong window there.
   - triggers:
+      # on the hour from the prices already here, and again after the forecast's refresh
+      - trigger: time_pattern
+        minutes: "0"
       - trigger: time_pattern
         minutes: "4"
       - trigger: state

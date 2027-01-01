@@ -431,8 +431,8 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       return `<div class="stats">${list.map(([k, v]) => `<span><span class="k">${esc(k)}</span><span class="v num">${esc(v)}</span></span>`).join('')}</div>`;
     }
     priceChart() {
-      const sp = this.spec, fc = this.card._hass.states[sp.price.forecast], L = this.card._lang, w = this.card._w;
-      const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), sp.price.bands);
+      const sp = this.spec, fc = this.card._hass.states[sp.price.forecast], L = this.card._lang, w = this.card._w, tz = tzOf(this.card._hass);
+      const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), sp.price.bands, tz);
       if (!b) return `<div class="chart"><div class="msg">${w.noForecast}</div></div>`;
       const pal = a3Palette(this.card._dark());
       const n = b.bars.length, slot = W / n, bw = slot * 0.74;
@@ -448,7 +448,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, fo
       const f1 = v => formatNumber(v.toFixed(1), 1, L);
       this.point = {
         pick: f => Math.min(n - 1, Math.floor(f * n)),
-        read: i => ({ x: (i + 0.5) * slot, v: f1(b.bars[i].t * 100), u: `${w.cents} · ${hourSpan(b.bars[i], L)}` })
+        read: i => ({ x: (i + 0.5) * slot, v: f1(b.bars[i].t * 100), u: `${w.cents} · ${hourSpan(b.bars[i], L, tz)}` })
       };
       return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${w.hourPrice(b.bars.length > b.today)}">
         <path d="M0 42.5H${W}M0 85H${W}M0 127.5H${W}" stroke="${pal.hair}" vector-effect="non-scaling-stroke"/>

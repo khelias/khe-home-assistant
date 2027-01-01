@@ -72,6 +72,8 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
     return null;
   }
   const hourStart = t => Math.floor(t / HOUR) * HOUR;
+  // what a sensor reads at t: the rain sensor the last fifteen minutes' sum, its profile an hour's
+  const reading = (id, t) => at(id, t) / (profiles[id].kind === 'rain' ? 4 : 1);
   // a counter's kWh from a to b over the hours compiled by now (HA compiles an hour once it ends)
   function sum(id, a, b, now) {
     let s = 0;
@@ -124,7 +126,7 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
           // a day's or a month's mean is over its hours, and a price is one for the hour
           const step = msg.period === 'day' || msg.period === 'week' || msg.period === 'month' || (msg.period === 'hour' && p.kind === 'price') ? HOUR : FIVE;
           const vals = [];
-          for (let t = a; t < Math.min(b, known); t += step) vals.push(at(id, t));
+          for (let t = a; t < Math.min(b, known); t += step) vals.push(reading(id, t));
           if (!vals.length) continue;
           r.mean = round(vals.reduce((x, v) => x + v, 0) / vals.length, 3);
           r.min = round(Math.min(...vals), 3);
@@ -215,7 +217,7 @@ export function createRecorder(spec, { zoneParts, dayStart, lastMonthName }) {
       if (!id.includes('.')) continue;
       // a measurement's state is its last five-minute reading, where its history ends
       if (p.kind === 'wave') out[id] = { state: at(id, Math.floor(now / FIVE) * FIVE).toFixed(p.decimals) };
-      if (p.kind === 'rain' || p.kind === 'ahead') out[id] = { state: at(id, now).toFixed(1) };
+      if (p.kind === 'rain' || p.kind === 'ahead') out[id] = { state: reading(id, now).toFixed(p.kind === 'rain' ? 2 : 1) };
 
       if (p.kind === 'counter' && p.state) {
         const attributes = {};

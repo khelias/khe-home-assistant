@@ -2,7 +2,7 @@
 // values; and the settings panel, which every place opens.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, carLate, statusItems, forecastRequest, forecastHours, wetHour } = {}) {
+export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber, fmtN, stateWord, joinEt, HOUR, zoneParts, dayStarts, cutoffRequests, dataCutoff, parseEt, weekdayOf, hourOfDay, navigate, priceBars, initials, faultsOn, carLate, statusItems, forecastRequest, forecastHours, wetHour } = {}) {
   const MINUTE = 60e3;
 
   // the hours of the forecast, from the page's shared request
@@ -34,8 +34,8 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
 
   // the hours' prices as the look's bars: the hour now in ink, the cheapest window green; and where the bars start, so
   // that a day's small differences show
-  function priceList(states, conf, now, window) {
-    const fc = states[conf.forecast], b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(now), conf.bands);
+  function priceList(states, conf, now, window, tz) {
+    const fc = states[conf.forecast], b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(now), conf.bands, tz);
     if (!b) return null;
     const v = b.bars.map(x => x.t), lo = Math.min(...v), hi = Math.max(...v);
     const list = b.bars.map(x => ({ v: x.t, s: x.s, now: x.now, tomorrow: x.tomorrow, c: x.now ? 'var(--ink)' : window && x.s >= window.start && x.s < window.end ? 'var(--good)' : 'var(--bar)' }));
@@ -98,16 +98,31 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
       ...(binDue(x.s, f.bin, x.now, x.tz) ? [note('bin', h.binOut, h.binSub(zoneParts(x.now, x.tz).h < 12), `<button type="button" class="press" ${x.act('bin', f.bin.entity, { action: 'perform-action', perform_action: 'input_boolean.turn_on', target: { entity_id: f.bin.entity } })}>${esc(h.binDone)}</button>`)] : [])
     ];
     const level = x.s[p.level], now = hasValue(level) ? formatNumber((level.attributes || {}).arvel, 1, x.lang) : null;
-    const window = cheapest(x.s, p.window, { ...h, tomorrow: w.tomorrow }, x.now, x.tz), bars = priceList(x.s, p, x.now, window);
+    const window = cheapest(x.s, p.window, { ...h, tomorrow: w.tomorrow }, x.now, x.tz), bars = priceList(x.s, p, x.now, window, x.tz);
     const open = x.on('price', () => x.go('energia'));
     const cheap = window ? `<span class="best">${esc(window.text)}</span>` : '';
     const price = `<button type="button" class="price press" ${open} aria-label="${esc(h.priceAria(now ? `${now} ${w.cents}` : w.notKnown, window ? window.text : ''))}"><span class="ph"><span class="v"><b class="n">${now || '–'}</b><i>${esc(w.cents)}</i></span>${x.wide ? '' : cheap}</span>${bars ? L.bars(bars.list, x.wide ? 64 : 46, { base: bars.base }) : ''}${x.wide ? cheap : ''}</button>`;
     // the hot water has a section of its own further down in Kliima
     const water = x.conf.kliima?.water?.temp.entity;
     const values = f.values.map((v, i) => { const t = x.read(v.entity, v.decimals); return `<button type="button" class="val press" ${x.on(`v${i}`, () => x.go('kliima', v.entity === water ? 'tank' : ''))} aria-label="${esc(`${v.name} ${t}, ${h.opens(h.place.kliima)}`)}"><small>${esc(v.name)}</small><b class="n">${esc(t)}</b></button>`; }).join('');
-    const spent = x.wide && p.spent ? L.cells(p.spent.map(s => ({ name: s.name, value: (x.s[s.entity]?.attributes || {}).kulu || '–' })), 2) : '';
+    const spent = x.wide && p.spent ? L.cells(spentCells(x), 2) : '';
     return `<div class="right">${notes.length && !x.wide ? `<div class="notes">${notes.join('')}</div>` : ''}${price}${spent}${notes.length && x.wide ? `<div class="notes">${notes.join('')}</div>` : ''}</div><div class="vals">${values}</div>`;
   }
+
+  // What the meter's data lets be said of a sum of it: { none, eur, note }, `eur` its cost as the sensor writes it. The data comes hours late and the sensors add up
+  // what has come, so nothing yet is their 0 (a month's kWh are whole ones, so its cost counts too), and yesterday lacks its last hours until those are in.
+  function metered(x, entity) {
+    const c = x.conf.energia, w = x.w, st = x.s[entity], [today] = dayStarts(1, x.now, x.tz), yesterday = entity === c.yesterday.entity;
+    if (!hasValue(st)) return { none: true, eur: '–', note: '' };
+    const { kulu } = st.attributes || {}, eur = parseEt(kulu) ? kulu : '–';
+    if (!(numOf(st) > 0) && eur === '–') return { none: true, eur, note: entity === c.today.entity || (!yesterday && zoneParts(x.now, x.tz).d === 1) ? w.todayNotYet : w.late };
+    if (!yesterday) return { none: false, eur, note: '' };
+    const d = x.load('cutoff', () => cutoffRequests(c, x.now), { stamp: `${Math.floor(x.now / HOUR)}|${st.state}`, direct: true });
+    const late = d && d.res && Math.min(dataCutoff(d.res.cutoff, c.consumption) ?? 0, dataCutoff(d.res.costCutoff, c.cost) ?? 0) < today;
+    return { none: false, eur, note: late ? w.late : '' };
+  }
+
+  const spentCells = x => x.conf.front.price.spent.map(s => { const m = metered(x, s.entity); return { name: s.name, value: m.eur, note: m.note }; });
 
   // the settings panel: the network and the updates, then the settings pages, HA's own menu and whose map is drawn
   function settings(x) {
@@ -161,5 +176,5 @@ export default function init({ icon, esc, hasValue, stateOf, numOf, formatNumber
   .wide.low .val b{font-size:22px;line-height:26px}
   `;
 
-  return { exports: { nextRain, cheapest, priceList, openDoors, binDue, alerts, hoursOf }, elements: [], content: { weather, people, front, settings, css } };
+  return { exports: { metered, spentCells, nextRain, cheapest, priceList, openDoors, binDue, alerts, hoursOf }, elements: [], content: { weather, people, front, settings, css } };
 }

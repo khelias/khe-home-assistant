@@ -146,7 +146,7 @@ automation:
               title: "Pergola"
               message: >-
                 {% if trigger.id == 'sademed' %}
-                  Sajab ({{ states('sensor.sademed_praegu') }} mm), katus suleti.
+                  Sajab ({{ states('sensor.sademed_praegu') | replace('.', ',') }} mm viimase 15 minutiga), katus suleti.
                 {% else %}
                   Ilm läks "{{ states('weather.forecast_kodu') }}", katus suleti.
                 {% endif %}

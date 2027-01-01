@@ -684,7 +684,7 @@ test('a drizzle too small to round is not called 0 mm', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page, '?stub');
   const rain = page_.ou.weather.rain;
-  await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: '0.03' } } }; }, rain);
+  await page.evaluate((id) => { const el = (window as any).page, h = el.hass; el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: '0.01' } } }; }, rain);
   await press(page, 'go-ou');
   await expect(page.locator('khe-house-page .sheet .big').first()).toContainText('<0,1 mm');
   // a word instead of a number is written as it is, and is not called dry
