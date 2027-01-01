@@ -9,7 +9,7 @@
 // retry, wires the custom elements and re-exports the pure helpers for Node tests and the demo.
 // Bump KHE_CARDS_VERSION on every change under cards/, and the same ?v= on the Lovelace
 // resource URL: HA's /local and the phone app cache aggressively.
-export const KHE_CARDS_VERSION = 63;
+export const KHE_CARDS_VERSION = 64;
 
 const CORE_PARTS = ['i18n', 'core', 'sheet', 'base'];
 const LEAF_PARTS = ['front', 'tile', 'energy', 'reading', 'forecast', 'motion', 'media', 'period'];
@@ -140,7 +140,7 @@ export const { TOKENS, lookDark, lookVars, look } = leaves.look.exports;
 export const { carLate, carSays } = leaves.auto.exports;
 
 export const {
-  nextRain, cheapest, priceList, openDoors, binDue, alerts
+  nextRain, cheapest, priceList, openDoors, binDue, alerts, spentCells
 } = leaves.maja.exports;
 
 export const {
@@ -149,7 +149,8 @@ export const {
 
 export const { trendAsks, runsOf } = leaves.spans.exports;
 
-export const { priceSection } = leaves.energia.exports;
+export const { priceSection, dayRows } = leaves.energia.exports;
+export const { rainSection } = leaves.ou.exports;
 
 export const { momentOf, houseStrip } = leaves.mudel.exports;
 

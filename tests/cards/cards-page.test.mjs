@@ -6,7 +6,7 @@ import { ALARMS, FAULTS, NOW, TZ, calm, cards, st } from './cards-harness.mjs';
 
 const {
   HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, carLate, carSays, cheapest, daySpans, doorsNow, frameOf, houseStrip, insetOf, isWide, look, lookDark, lookVars, momentOf, motionSpans,
-  nextRain, openDoors, placeIn, placeOf, priceList, priceSection, runsOf, sessionsRequest, trendAsks, periodSpan, words
+  dayRows, dayStarts, nextRain, openDoors, rainSection, spentCells, placeIn, placeOf, priceList, priceSection, runsOf, sessionsRequest, trendAsks, periodSpan, words
 } = cards;
 const w = words('et'), h = { ...w.house, tomorrow: w.tomorrow };
 const HOUR = 3600e3, at = (hours, p, cond = p ? 'rainy' : 'cloudy') => ({ t: NOW + hours * HOUR, p, temp: 5, cond });
@@ -56,6 +56,54 @@ test('a tapped hour says its price in cents, in the big number and to a screen r
     assert.equal(`${v} ${unit}`, said);
     assert.equal(html.match(/aria-valuetext="([^"]*)"/)[1], said);
   }
+});
+
+// the page over made-up states, its loads answered from `res`
+const pageOn = (states, config, res = null, lang = 'et') => Object.assign(Object.create(HousePage.prototype), {
+  _hass: { config: { time_zone: TZ }, states }, _config: config, _w: words(lang), _lang: lang, _ui: {}, _acts: new Map(), _points: new Map(), _size: { wide: true }, _load: k => (res && res[k] ? { res: res[k] } : null)
+})._x();
+
+test("the rain now is the sensor's fifteen minutes as an hour's, the forecast's hour as it is", t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const conf = { ou: { weather: { entity: 'weather.home', hours: 14, rain: 'sensor.rain', cells: [] } } };
+  const forecast = p => ({ forecast: { response: { 'weather.home': { forecast: [{ datetime: new Date(NOW).toISOString(), precipitation: p, temperature: 5, condition: 'rainy' }] } } } });
+  const big = (state, p, lang) => rainSection(pageOn({ 'sensor.rain': st(state) }, conf, forecast(p), lang)).match(/class="s">([^<]*)</)[1];
+  assert.match(big('0.3', 0.5), /^1,2 mm tunnis/);
+  assert.match(big('0.3', 0.5, 'en'), /^1.2 mm an hour/);
+  assert.match(big('0', 0.5), /^0,5 mm tunnis/);
+});
+
+const ENERGY = { energia: { consumption: 'x:use', cost: 'x:cost', today: { entity: 'sensor.today', name: 'Täna' }, yesterday: { entity: 'sensor.yday', name: 'Eile' } }, front: { price: { spent: [{ entity: 'sensor.yday', name: 'Eile' }, { entity: 'sensor.month', name: 'Sel kuul' }] } } };
+const used = (today, yday, month = '90') => ({ 'sensor.today': st(today, { kulu: today === '0.0' ? '0,00 €' : '1,10 €' }), 'sensor.yday': st(yday, { kulu: yday === '0.0' ? '0,00 €' : '2,61 €' }), 'sensor.month': st(month, { kulu: month === '0' ? '0,00 €' : '9,00 €' }) });
+// the meter's hours up to `hours` from the start of today
+const upTo = (hours, cost = hours) => { const last = n => [{ start: dayStarts(1, NOW, TZ)[0] + (n - 1) * HOUR, change: 0.4 }]; return { cutoff: { cutoff: { 'x:use': last(hours) }, costCutoff: { 'x:cost': last(cost) } } }; };
+const rowsOf = html => html.split('class="row"').slice(1).map(r => r.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, '|').split('|').filter(x => x && !x.startsWith('<')));
+
+test('a day without meter data says so instead of zero, and yesterday says when its hours are late', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const rows = (states, res) => rowsOf(dayRows(pageOn(states, ENERGY, res)));
+  assert.deepEqual(rows(used('0.0', '18.4'), upTo(-3)), [['Täna', 'Tänased andmed pole veel kohal', '–'], ['Eile', 'andmed hilinevad', '2,61 €, 18,4 kWh']]);
+  assert.deepEqual(rows(used('9.2', '18.4'), upTo(8)), [['Täna', '1,10 €, 9,2 kWh'], ['Eile', '2,61 €, 18,4 kWh']]);
+  assert.deepEqual(rows(used('0.0', '0.0'), {}), [['Täna', 'Tänased andmed pole veel kohal', '–'], ['Eile', 'andmed hilinevad', '–']]);
+  // the hours are not read yet: what the sensors say stands
+  assert.deepEqual(rows(used('9.2', '18.4')), [['Täna', '1,10 €, 9,2 kWh'], ['Eile', '2,61 €, 18,4 kWh']]);
+  assert.deepEqual(rows(used('unavailable', 'unknown')), [['Täna', '–'], ['Eile', '–']]);
+});
+
+test("the front's spent euros follow the same rule, and a month that begins today has none yet", t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const cells = (states, res) => spentCells(pageOn(states, ENERGY, res)).map(c => [c.value, c.note]);
+  assert.deepEqual(cells(used('0.0', '18.4'), upTo(-3)), [['2,61 €', 'andmed hilinevad'], ['9,00 €', '']]);
+  assert.deepEqual(cells(used('0.0', '0.0', '0'), {}), [['–', 'andmed hilinevad'], ['–', 'andmed hilinevad']]);
+  assert.deepEqual(cells(used('9.2', '18.4'), upTo(8)), [['2,61 €', ''], ['9,00 €', '']]);
+  // the cost's own hours are late, no hour came in two days, or the cost itself is not there
+  assert.equal(cells(used('9.2', '18.4'), upTo(8, -3))[0][1], 'andmed hilinevad');
+  assert.equal(cells(used('9.2', '18.4'), { cutoff: { cutoff: {}, costCutoff: {} } })[0][1], 'andmed hilinevad');
+  assert.equal(cells({ ...used('9.2', '18.4'), 'sensor.yday': st('18.4', { kulu: '0,00 €' }) }, upTo(8))[0][0], '–');
+  t.mock.timers.setTime(Date.parse('2026-12-01T00:30:00Z'));
+  // a month's first kWh is less than a whole one
+  assert.deepEqual(cells({ ...used('0.4', '18.4'), 'sensor.month': st('0', { kulu: '0,06 €' }) })[1], ['0,06 €', '']);
+  assert.deepEqual(cells(used('0.0', '18.4', '0'))[1], ['–', 'Tänased andmed pole veel kohal']);
 });
 
 test('a door is said once it has stood open ten minutes', () => {

@@ -229,7 +229,7 @@ SCENARIOS = [
         "start": {ROOF: {"state": "open"}, RAIN: {"state": "0.0"}},
         "steps": [
             step(2, "Pergola on lahti ja katuse automaatika on sees."),
-            put(5, RAIN, "1.2", "Hakkab sadama, 1,2 mm tunnis."),
+            put(5, RAIN, "0.3", "Hakkab sadama, 1,2 mm tunnis."),
             call(
                 7,
                 "cover",

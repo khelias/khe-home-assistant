@@ -340,8 +340,9 @@ entry(
     has_date=True,
     has_time=True,
 )
-# the rain sensors as the house has them, mm with mean statistics; their states, the forecast's
-# and the rules' last runs follow the recorder's profiles (demo_recorder())
+# the rain sensors as the house has them, mm with mean statistics, the one now of the last 15
+# minutes; their states, the forecast's and the rules' last runs follow the recorder's profiles
+# (demo_recorder())
 entry(
     dc.RAIN_NOW,
     "sensor.demo_rain_now",

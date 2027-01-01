@@ -138,7 +138,7 @@ const ET = {
     past: 'Ajalugu', lowHighName: 'Madalaim ja kõrgeim', days: (a, b) => `${a} ja ${b}`,
     pace: (v, last, was) => `kuu lõpuks umbes ${v} €${was ? `, ${last} ${was} €` : ''}`, price: 'Hind', whoTook: 'Kuhu kulus', months: 'Kuud',
     window: (day, span) => `${day ? `${day} ` : ''}kell ${span}`, windowSay: (v, less) => `${v} senti, ${less}% odavam kui kalleim aeg`, tomorrowLater: 'hinnad tulevad pärastlõunal',
-    falling: 'Sajab', mayFall: 'Võib sadada', rainNow: 'Sadu praegu', sent: (n, t) => `${n}: käsk saadetud ${t}`, notSent: n => `${n}: ei õnnestunud`,
+    falling: 'Sajab', mayFall: 'Võib sadada', rainNow: 'Sadu praegu', rainQuarter: 'Sadu 15 minutiga', sent: (n, t) => `${n}: käsk saadetud ${t}`, notSent: n => `${n}: ei õnnestunud`,
     perHour: 'tunnis', wettest: 'Sajuseim tund', roofSilent: 'Katus ei teata, kas ta on lahti või kinni.', litAt: t => `süttis ${t}`, goesOut: t => `kustub ${t}`,
     car: {
       name: 'Auto', sub: 'lukk, kütus, hooldus', late: 'Auto lukustamata',
@@ -245,7 +245,7 @@ const EN = {
     past: 'History', lowHighName: 'Lowest and highest', days: (a, b) => `${a} and ${b}`,
     pace: (v, last, was) => `about ${v} € by the month's end${was ? `, ${was} € ${last}` : ''}`, price: 'Price', whoTook: 'Who used it', months: 'Months',
     window: (day, span) => `${day ? `${day} ` : ''}at ${span}`, windowSay: (v, less) => `${v} cents, ${less}% below the peak price`, tomorrowLater: 'prices come in the afternoon',
-    falling: 'Rain or snow', mayFall: 'It may rain', rainNow: 'Rain now', sent: (n, t) => `${n}: sent at ${t}`, notSent: n => `${n}: did not work`,
+    falling: 'Rain or snow', mayFall: 'It may rain', rainNow: 'Rain now', rainQuarter: 'Rain in 15 minutes', sent: (n, t) => `${n}: sent at ${t}`, notSent: n => `${n}: did not work`,
     perHour: 'an hour', wettest: 'Wettest hour', roofSilent: 'The roof does not report its position.', litAt: t => `lit ${t}`, goesOut: t => `goes out ${t}`,
     car: {
       name: 'Car', sub: 'lock, fuel, service', late: 'Car unlocked',

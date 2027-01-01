@@ -1,7 +1,7 @@
 // The house page's Energia (ADR-023): what the period cost, the price by the hour, who used it, and the months.
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
-export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN, parseEt, cap, HOUR, explore, zoneParts, monthName, dateOf, hourOfDay, cutoffRequests, dataCutoff, monthsRequest, monthRows, monthTable, periodRequests, periodView, splitRequests, splitRows, splitShown, splitNote, periodTitle, priceList, cheapest, shown, kinds, nav, barsOver, units, levelColor, seen, tight, navigate } = {}) {
+export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN, parseEt, cap, HOUR, explore, metered, zoneParts, monthName, dateOf, hourOfDay, cutoffRequests, dataCutoff, monthsRequest, monthRows, monthTable, periodRequests, periodView, splitRequests, splitRows, splitShown, splitNote, periodTitle, priceList, cheapest, shown, kinds, nav, barsOver, units, levelColor, seen, tight, navigate } = {}) {
   // the period's own config: its `price` is the price's statistic
   const conf = x => ({ ...x.conf.energia, price: x.conf.energia.price_stat });
 
@@ -17,19 +17,24 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
 
   const go = (x, period) => () => { explore.show(period, x.now, x.tz); explore.scrolled(); x.top(); };
 
+  function dayRows(x) {
+    const c = x.conf.energia, L = x.look;
+    const day = (k, r, back) => { const st = x.s[r.entity], m = metered(x, r.entity); return L.row(r.name, m.none ? '–' : `${m.eur}, ${formatNumber(st.state, 1, x.lang)} kWh`, { sub: m.note, at: x.on(k, go(x, { kind: 'day', back })) }); };
+    return L.col(day('today', c.today, 0), day('yday', c.yesterday, 1));
+  }
+
   function period(x, m) {
     const c = conf(x), w = x.w, h = w.house, L = x.look, { unit } = explore.get(), p = shown(x, c.since, unit);
     const d = x.load(`per|${p.key}`, () => periodRequests(c, p.span, x.now, x.tz)), view = x.memo('per', [...seen(x, d), explore.get()], () => periodView(d, c, explore.get(), x.now, x.tz, x.lang));
     const b = barsOver(x, 'per', view, levelColor(unit, c.bands));
     // this month in euros also says where it is heading, and what the last one was
     const pace = p.span.current && p.span.kind === 'month' && unit === 'eur' && !b.bar && m.cur ? h.pace(String(Math.round(m.cur.paceEur)), w.inMonth[(zoneParts(x.now, x.tz).m + 10) % 12], m.rows[0] ? String(Math.round(m.rows[0].eur)) : '') : '';
-    const day = (k, r, back) => { const st = x.s[r.entity], a = (st || {}).attributes || {}; return L.row(r.name, hasValue(st) ? `${a.kulu || '–'}, ${formatNumber(st.state, 1, x.lang)} kWh` : '–', { at: x.on(k, go(x, { kind: 'day', back })) }); };
-    return L.sec(b.head, pace ? L.say(pace) : '', b.chart, nav(x, p, b.bar), kinds(x, p), units(x, c.since), b.stats, L.col(day('today', c.today, 0), day('yday', c.yesterday, 1)));
+    return L.sec(b.head, pace ? L.say(pace) : '', b.chart, nav(x, p, b.bar), kinds(x, p), units(x, c.since), b.stats, dayRows(x));
   }
 
   function price(x) {
     const c = x.conf.energia.price, w = x.w, h = w.house, L = x.look, st = x.s[c.level], a = hasValue(st) ? st.attributes || {} : {}, now = formatNumber(a.arvel, 1, x.lang);
-    const say = { ...h, tomorrow: w.tomorrow }, window = cheapest(x.s, c.windows[0], say, x.now, x.tz), bars = priceList(x.s, c, x.now, window), n = bars ? bars.list.length : 0, j = bars ? x.at('price') : null, pick = j === null ? null : bars.list[j], picked = pick ? fmtN(pick.v * 100, 1, x.lang) : '';
+    const say = { ...h, tomorrow: w.tomorrow }, window = cheapest(x.s, c.windows[0], say, x.now, x.tz), bars = priceList(x.s, c, x.now, window, x.tz), n = bars ? bars.list.length : 0, j = bars ? x.at('price') : null, pick = j === null ? null : bars.list[j], picked = pick ? fmtN(pick.v * 100, 1, x.lang) : '';
     // the price runs an hour into tomorrow before tomorrow's own are out
     const both = bars && bars.list.filter(b => b.tomorrow).length > 6;
     const head = pick ? L.big(picked, w.cents, `${cap(pick.tomorrow ? w.tomorrow : w.today)} ${w.hours(`${hourOfDay(pick.s, x.tz)}–${hourOfDay(pick.s + HOUR, x.tz)}`)}`)
@@ -81,5 +86,5 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
   .mrow.late{opacity:.6}
   `;
 
-  return { exports: { priceSection: price }, elements: [], content: { sections: x => { const m = monthsNow(x); return [period(x, m), price(x), split(x), months(x, m)]; }, css } };
+  return { exports: { priceSection: price, dayRows }, elements: [], content: { sections: x => { const m = monthsNow(x); return [period(x, m), price(x), split(x), months(x, m)]; }, css } };
 }

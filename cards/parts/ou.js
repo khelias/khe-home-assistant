@@ -2,10 +2,11 @@
 // Loaded by cards/khe-cards.js with ?v=; zero imports.
 
 export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR, actionDetail, clockAt, whenText, cellSheet, countCell, lightRows, CAM_HERO, CAM_THUMB, hoursOf, nextRain, wetHour, forecastSummary, forecastPoint, hourOfDay, cameraSlot, cameraThumbs } = {}) {
-  const MEAN = { source: 'statistics', type: 'mean' }, ONOFF = { source: 'history' }, BARS = 72;
+  const MEAN = { source: 'statistics', type: 'mean' }, ONOFF = { source: 'history' }, BARS = 72, QUARTERS = 4;
 
   function weather(x) {
-    const c = x.conf.ou.weather, w = x.w, h = w.house, L = x.look, rows = hoursOf(x, c.entity, c.hours), fell = numOf(x.s[c.rain]), now = fell || 0;
+    const c = x.conf.ou.weather, w = x.w, h = w.house, L = x.look, rows = hoursOf(x, c.entity, c.hours), fell = numOf(x.s[c.rain]), now = (fell || 0) * QUARTERS;
+    // the sensor is the sum of the last fifteen minutes, the forecast's rows are of an hour
     // the forecast's own hour counts too: the sensor has none of it until it falls here
     const rain = now || (rows.length ? rows[0].p : 0), wet = rows.some(wetHour), soon = rows.length > 0 && wetHour(rows[0]);
     const j = wet ? x.at('rain') : null, whole = v => (Number.isInteger(+(v || 0).toFixed(1)) ? 0 : 1), mm = v => (v > 0 && v < 0.05 ? `<${fmtN(0.1, 1, x.lang)} mm` : `${fmtN(v, whole(v), x.lang)} mm`);
@@ -15,7 +16,7 @@ export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR
     const later = dry ? w.dryAt(span(dry)) : '', next = later || nextRain(rows, h, x.tz, rain > 0);
     // a sensor that does not answer has not said that it is dry
     const say = [rain > 0 ? `${mm(rain)} ${h.perHour}` : '', later, fell === null ? `${h.rainNow}: ${x.read(c.rain)}` : '', rows.length ? '' : w.noWeather].filter(Boolean).join(', ');
-    const head = j === null ? L.big(now > 0 ? h.falling : soon ? h.mayFall : fell === null ? '–' : w.dry, '', say, x.history('rain', cellSheet({ entity: c.rain, name: h.rainNow, color: 'blue', history: MEAN }, x.s, x.lang))) : L.big(much, '', [hour, cond].join(', '));
+    const head = j === null ? L.big(now > 0 ? h.falling : soon ? h.mayFall : fell === null ? '–' : w.dry, '', say, x.history('rain', cellSheet({ entity: c.rain, name: h.rainQuarter, decimals: 2, color: 'blue', history: MEAN }, x.s, x.lang))) : L.big(much, '', [hour, cond].join(', '));
     const top = Math.max(0.5, ...rows.map(r => r.p)), most = rows.reduce((a, r) => (r.p > (a ? a.p : 0) ? r : a), null);
     const bars = rows.map((r, i) => ({ v: r.p, c: wetHour(r) ? 'var(--s1)' : 'var(--fill2)', dim: j !== null && i !== j }));
     const temps = `<div class="temps n" aria-hidden="true">${rows.filter((r, i) => i % 3 === 0).map(r => `<span><b>${r.temp === null ? '–' : `${fmtN(r.temp, 0, x.lang)}°`}</b><small>${esc(w.at(String(Number(hourOfDay(r.t, x.tz)))))}</small></span>`).join('')}</div>`;
@@ -74,5 +75,5 @@ export default function init({ esc, hasValue, stateOf, numOf, fmtN, joinEt, HOUR
   .cam .nm small{display:block;font-size:13px;line-height:16px;font-weight:500}
   `;
 
-  return { exports: {}, elements: [], content: { sections: x => [weather(x), pergola(x), rules(x), cameras(x)], css } };
+  return { exports: { rainSection: weather }, elements: [], content: { sections: x => [weather(x), pergola(x), rules(x), cameras(x)], css } };
 }

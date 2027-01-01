@@ -72,6 +72,18 @@ test('bars: 23 and 25 hours on the DST days', () => {
   assert.equal(b.current, 13);
 });
 
+test("bars: today and tomorrow are the house's days, not the browser's", () => {
+  // the browser here is in Tallinn; a house in Bangkok is five hours ahead, one in London two behind
+  const now = new Date('2026-11-12T20:30:00Z'), first = Date.parse('2026-11-11T00:00:00Z') / 1000;
+  const all = Array.from({ length: 96 }, (_, i) => ({ s: first + i * 3600, t: 0.1 }));
+  for (const [tz, day0, hour, span] of [['Asia/Bangkok', '2026-11-12T17:00:00Z', 3, 'täna 03–04'], ['Europe/London', '2026-11-12T00:00:00Z', 20, 'täna 20–21'], ['Europe/Tallinn', '2026-11-11T22:00:00Z', 22, 'täna 22–23']]) {
+    const b = priceBars(all, now, undefined, tz);
+    assert.equal(b.bars[0].s, Date.parse(day0), tz);
+    assert.deepEqual([b.bars.length, b.today, b.current], [48, 24, hour], tz);
+    assert.equal(A3.hourSpan(b.bars[b.current], 'et', tz), span);
+  }
+});
+
 test('bars: missing prices, a price above the scale and the colour bands', () => {
   const now = new Date(2026, 9, 16, 14, 30);
   assert.equal(priceBars(undefined, now), null);

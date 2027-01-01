@@ -89,7 +89,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
         sel.setAttribute('visibility', i === null ? 'hidden' : 'visible');
         if (i === null) { [lab.textContent, n.textContent] = was; return; }
         sel.setAttribute('x', (i * P.slot - 1).toFixed(1));
-        lab.textContent = cap(hourSpan(P.bars[i], this._lang));
+        lab.textContent = cap(hourSpan(P.bars[i], this._lang, tzOf(this._hass)));
         n.textContent = formatNumber((P.bars[i].t * 100).toFixed(1), 1, this._lang);
       }, false);
     }
@@ -102,7 +102,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
       const arvel = hasValue(level) && formatNumber((level.attributes || {}).arvel, 1, this._lang);
       const hinnang = hasValue(level) && (level.attributes || {}).hinnang;
       const top = `<div class="top">${arvel ? `<span class="num">${arvel}</span><span class="unit">${w.cents} · ${esc(level.state)}</span>` : `<span class="unit">${w.priceUnknown}</span>`}${link ? `<button type="button" class="link" data-k="energy">${esc(w.energyLink)}</button>` : ''}</div>${hinnang ? `<p class="hint">${esc(hinnang)}.</p>` : ''}`;
-      const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), c.bands);
+      const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), c.bands, tzOf(this._hass));
       let chart;
       if (!b) chart = `<p class="empty">${w.noForecast}</p>`;
       else {
@@ -292,7 +292,7 @@ export default function init({ icon, esc, hasValue, stateOf, words, sensorWords,
     const sub = a ? [a.hinnang, senti && w.exchange(senti)].filter(Boolean).join(', ') : '';
     const badge = a ? `<span class="badge ${levelTone(level.state, L)}">${esc(cap(level.state))}</span>` : '';
     const top = `<span class="hd"><span class="l"><span class="lab">${w.stateNow}</span>${arvel ? `<span class="big"><span class="n num">${arvel}</span><span class="u">${w.cents}</span></span>` : `<span class="big"><span class="u">${w.priceUnknown}</span></span>`}${sub ? `<span class="sub">${esc(cap(sub))}</span>` : ''}</span>${badge}</span>`;
-    const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), c.bands);
+    const b = priceBars(fc && fc.attributes && fc.attributes.prices, new Date(), c.bands, tzOf(card._hass));
     card._point = null;
     let chart = `<span class="empty">${w.noForecast}</span>`;
     if (b) {

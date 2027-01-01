@@ -211,12 +211,11 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   const priceLevel = (t, [mid, high] = [0.15, 0.25]) => (t < mid ? 'cheap' : t < high ? 'mid' : 'high');
 
   // One bar per forecast hour from today's local midnight to tomorrow's end: 23, 24 or 25 a day
-  // on DST days, tomorrow's once published. null when the forecast has no prices.
-  function priceBars(prices, now = new Date(), bands) {
+  // on DST days, tomorrow's once published, in HA's zone. null when the forecast has no prices.
+  function priceBars(prices, now = new Date(), bands, tz = localZone()) {
     if (!Array.isArray(prices) || !prices.length) return null;
-    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-    const day0 = new Date(y, m, d).getTime(), day1 = new Date(y, m, d + 1).getTime(), day2 = new Date(y, m, d + 2).getTime();
-    const t = now.getTime();
+    const t = now.getTime(), { y, m, d } = zoneParts(t, tz);
+    const [day0, day1, day2] = [0, 1, 2].map(i => dayStart(y, m, d + i, tz));
     const bars = prices
       .filter(p => p && Number.isFinite(p.s) && Number.isFinite(p.t) && p.s * 1000 >= day0 && p.s * 1000 < day2)
       .sort((a, b) => a.s - b.s)
@@ -288,7 +287,7 @@ export default function init({ icon, esc, NO_VALUE, hasValue, stateOf, words, se
   const hh = n => String(n).padStart(2, '0');
 
   // an hour's price bar as the house says it: 'täna 18–19', 'homme 03–04'
-  const hourSpan = (bar, lang = 'et') => { const h = new Date(bar.s).getHours(), w = words(lang); return `${bar.tomorrow ? w.tomorrow : w.today} ${hh(h)}–${hh((h + 1) % 24)}`; };
+  const hourSpan = (bar, lang = 'et', tz = localZone()) => { const h = zoneParts(bar.s, tz).h, w = words(lang); return `${bar.tomorrow ? w.tomorrow : w.today} ${hh(h)}–${hh((h + 1) % 24)}`; };
 
   // when a pointed history point was, in the browser's zone like the axis or in tz: an hour's bar or
   // a moment in the 24 h range, the hour in the week, the day in 30 or 90 days or a day's bar, the

@@ -201,8 +201,7 @@ test("the forecast (ADR-014): 24 hours from the hour now in the house's shape, a
   assert.equal(rows[0].datetime, '2026-11-12T14:00:00.000Z');
   assert.equal(keys(rows[0]), keys(house.response['weather.test_forecast'].forecast[0]));
   const dated = rec.dated(now, { comma: false });
-  // the rain sensor now is the forecast's first hour, the two-hour sensor its next two
-  assert.equal(Number(dated[P.RAIN_NOW].state), rows[0].precipitation);
+  // the two-hour sensor now is the forecast's next two hours
   assert.ok(Math.abs(Number(dated[P.RAIN_2H].state) - (rows[1].precipitation + rows[2].precipitation)) < 0.11);
   assert.ok(Math.abs(rows[0].temperature - Number(dated[ids.OUTDOOR].state)) < 1);
   assert.equal(dated[P.WEATHER].state, rows[0].condition);
@@ -211,6 +210,16 @@ test("the forecast (ADR-014): 24 hours from the hour now in the house's shape, a
   const hours = cards.forecastHours(r, P.WEATHER, now, 14);
   assert.equal(hours.length, 14);
   await assert.rejects(fcCall('weather.other', now));
+});
+
+test("the rain sensor reads a quarter of the forecast's hour, in the afternoons' showers too", async () => {
+  let wet = 0;
+  for (let d = 0; d < 7; d++) {
+    const now = Date.parse('2026-11-10T12:00:00Z') + d * 86400e3, [{ precipitation }] = (await fcCall(P.WEATHER, now)).response[P.WEATHER].forecast;
+    assert.ok(Math.abs(Number(rec.dated(now, { comma: false })[P.RAIN_NOW].state) * 4 - precipitation) < 0.08, String(d));
+    if (precipitation > 0) wet++;
+  }
+  assert.ok(wet > 0);
 });
 
 test('the rain is never negative, mostly dry, and has dry days and wet ones', async () => {
