@@ -6,7 +6,7 @@ import { ALARMS, FAULTS, NOW, TZ, calm, cards, st } from './cards-harness.mjs';
 
 const {
   HousePage, PLACES, VIEWS, TOKENS, alerts, binDue, carLate, carSays, cheapest, daySpans, doorsNow, frameOf, houseStrip, insetOf, isWide, look, lookDark, lookVars, momentOf, motionSpans,
-  nextRain, openDoors, placeIn, placeOf, priceList, runsOf, sessionsRequest, trendAsks, periodSpan, words
+  nextRain, openDoors, placeIn, placeOf, priceList, priceSection, runsOf, sessionsRequest, trendAsks, periodSpan, words
 } = cards;
 const w = words('et'), h = { ...w.house, tomorrow: w.tomorrow };
 const HOUR = 3600e3, at = (hours, p, cond = p ? 'rainy' : 'cloudy') => ({ t: NOW + hours * HOUR, p, temp: 5, cond });
@@ -43,6 +43,19 @@ test('the price bars mark the hour now and the window, and start above nothing s
   assert.equal(r.list.filter(b => b.c === 'var(--good)').length, 2);
   assert.ok(r.base > 0 && r.base < Math.min(...r.list.map(b => b.v)));
   assert.equal(priceList({}, { forecast: 'sensor.fc', bands: [0.15, 0.25] }, NOW, null), null);
+});
+
+test('a tapped hour says its price in cents, in the big number and to a screen reader', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const start = Date.parse('2026-11-11T22:00:00Z'), prices = Array.from({ length: 24 }, (_, i) => ({ s: (start + i * HOUR) / 1000, t: i === 3 ? 0.183 : 0.2 }));
+  const price = { level: 'sensor.level', forecast: 'sensor.fc', bands: [0.15, 0.25], windows: [{ entity: 'sensor.wash', name: 'Pesu', hours: 4 }], tomorrow: 'sensor.tomorrow', ready: 'binary_sensor.ready' };
+  const hass = { config: { time_zone: TZ }, states: { 'sensor.level': st('keskmine', { arvel: 20, senti: 9 }), 'sensor.fc': st('ok', { prices }) } };
+  for (const [lang, said] of [['et', '18,3 senti/kWh'], ['en', '18.3 cents/kWh']]) {
+    const page = Object.assign(Object.create(HousePage.prototype), { _hass: hass, _config: { energia: { price } }, _w: words(lang), _lang: lang, _ui: {}, _acts: new Map(), _points: new Map(), _sel: { k: 'price', j: 3 } });
+    const html = priceSection(page._x()), [, v, unit] = html.match(/<b class="n">([^<]*)<\/b><i>([^<]*)<\/i>/);
+    assert.equal(`${v} ${unit}`, said);
+    assert.equal(html.match(/aria-valuetext="([^"]*)"/)[1], said);
+  }
 });
 
 test('a door is said once it has stood open ten minutes', () => {

@@ -29,12 +29,12 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
 
   function price(x) {
     const c = x.conf.energia.price, w = x.w, h = w.house, L = x.look, st = x.s[c.level], a = hasValue(st) ? st.attributes || {} : {}, now = formatNumber(a.arvel, 1, x.lang);
-    const say = { ...h, tomorrow: w.tomorrow }, window = cheapest(x.s, c.windows[0], say, x.now, x.tz), bars = priceList(x.s, c, x.now, window), n = bars ? bars.list.length : 0, j = bars ? x.at('price') : null, pick = j === null ? null : bars.list[j];
+    const say = { ...h, tomorrow: w.tomorrow }, window = cheapest(x.s, c.windows[0], say, x.now, x.tz), bars = priceList(x.s, c, x.now, window), n = bars ? bars.list.length : 0, j = bars ? x.at('price') : null, pick = j === null ? null : bars.list[j], picked = pick ? fmtN(pick.v * 100, 1, x.lang) : '';
     // the price runs an hour into tomorrow before tomorrow's own are out
     const both = bars && bars.list.filter(b => b.tomorrow).length > 6;
-    const head = pick ? L.big(formatNumber(pick.v, 1, x.lang), w.cents, `${cap(pick.tomorrow ? w.tomorrow : w.today)} ${w.hours(`${hourOfDay(pick.s, x.tz)}–${hourOfDay(pick.s + HOUR, x.tz)}`)}`)
+    const head = pick ? L.big(picked, w.cents, `${cap(pick.tomorrow ? w.tomorrow : w.today)} ${w.hours(`${hourOfDay(pick.s, x.tz)}–${hourOfDay(pick.s + HOUR, x.tz)}`)}`)
       : L.big(now || '–', w.cents, [hasValue(st) && a.senti !== undefined ? w.exchange(formatNumber(a.senti, 1, x.lang)) : '', a.hinnang || ''].filter(Boolean).join('. '), x.history('price', { title: w.priceTitle, entity: c.level, price: true, forecast: c.forecast, bands: c.bands }));
-    const chart = bars ? `<div class="col"><div class="plot" ${x.point('price', n, j, w.hourPrices(both), pick ? `${formatNumber(pick.v, 1, x.lang)} ${w.cents}` : '')}>${L.bars(bars.list.map((b, i) => ({ ...b, dim: j !== null && i !== j })), 84, { base: bars.base })}</div>${L.axis(both ? [w.today, w.tomorrow] : ['0', '6', '12', '18', '24'])}</div>` : L.say(w.noForecast);
+    const chart = bars ? `<div class="col"><div class="plot" ${x.point('price', n, j, w.hourPrices(both), pick ? `${picked} ${w.cents}` : '')}>${L.bars(bars.list.map((b, i) => ({ ...b, dim: j !== null && i !== j })), 84, { base: bars.base })}</div>${L.axis(both ? [w.today, w.tomorrow] : ['0', '6', '12', '18', '24'])}</div>` : L.say(w.noForecast);
     const wins = c.windows.map(v => { const at = cheapest(x.s, v, say, x.now, x.tz), s = (x.s[v.entity] || {}).attributes || {}; return L.row(v.name, at ? h.window(at.later ? w.tomorrow : '', `${hourOfDay(at.start, x.tz)}–${hourOfDay(at.end, x.tz)}`) : '–', { sub: at ? h.windowSay(formatNumber(s.keskmine, 1, x.lang), s.vahe) : '' }); });
     const tom = x.s[c.tomorrow], ready = stateOf(x.s, c.ready) === 'on' && hasValue(tom), ta = ready ? tom.attributes || {} : {};
     return L.sec(L.head(h.price, hasValue(st) ? st.state : ''), head, chart, L.col(...wins, ready && ta.tekst ? L.say(ta.tekst) : L.row(cap(w.tomorrow), h.tomorrowLater)));
@@ -81,5 +81,5 @@ export default function init({ esc, hasValue, stateOf, numOf, formatNumber, fmtN
   .mrow.late{opacity:.6}
   `;
 
-  return { exports: {}, elements: [], content: { sections: x => { const m = monthsNow(x); return [period(x, m), price(x), split(x), months(x, m)]; }, css } };
+  return { exports: { priceSection: price }, elements: [], content: { sections: x => { const m = monthsNow(x); return [period(x, m), price(x), split(x), months(x, m)]; }, css } };
 }
