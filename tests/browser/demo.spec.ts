@@ -188,6 +188,41 @@ test('a story moves between the places, waits where the visitor went, and ends',
   await expect(here(page)).toHaveText('Energia');
 });
 
+test('"Back" closes a dialog and leaves what is under it', async ({ page }) => {
+  await stub(page);
+  await page.setViewportSize(SIZES[0]);
+  // whole, since a page left while it loads says so as an error
+  await page.goto('/index.html?lang=en', { waitUntil: 'networkidle' });
+  await page.goto('/index.html');
+  const settings = page.locator('khe-house-page .set'), open = page.locator('dialog[open]');
+  // the browser tells of an open or a closed dialog a moment later
+  const noticed = () => page.waitForTimeout(100);
+  await expect(page.locator('khe-house-page')).toBeVisible();
+  for (const name of ['drawer:not(.end)', 'scenarios', 'info', 'confirm']) {
+    await page.evaluate(sel => (document.querySelector(sel) as HTMLDialogElement).showModal(), `dialog.${name}`);
+    await noticed();
+    await page.goBack();
+    await expect(open).toHaveCount(0);
+  }
+  await page.locator('khe-house-page [data-k="set"]').click();
+  await expect(settings).toBeVisible();
+  for (const way of ['back', 'Escape']) {
+    await page.locator('khe-house-page .set button', { hasText: 'Home Assistant' }).click();
+    await expect(open).toBeVisible();
+    await noticed();
+    if (way === 'back') await page.goBack();
+    else await page.keyboard.press(way);
+    await expect(open).toHaveCount(0);
+    await noticed();
+    await expect(settings).toBeVisible();
+  }
+  await page.goBack();
+  await expect(settings).toBeHidden();
+  await expect(page).not.toHaveURL(/lang=en/);
+  await page.goBack();
+  await expect(page).toHaveURL(/lang=en/);
+});
+
 test('a story started before the page was ever shown still has its own sky', async ({ page }) => {
   await stub(page);
   await page.goto('/index.html#maja-3d');
