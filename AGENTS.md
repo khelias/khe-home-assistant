@@ -83,7 +83,8 @@ demo/              the public demo: the house page, what it links to and the 3D
                    sections view and its cards in cards.js, charts.js,
                    icons.js, the page in demo.js and index.html, its UI
                    strings in both languages in strings.js, its scenarios'
-                   player in scenario.js, its cameras' drawn pictures in
+                   player in scenario.js, the phone's "Back" over its dialogs
+                   in back.js (@khelias/ui's own file, copied), its cameras' drawn pictures in
                    stills/ (picked in stills.js), its house in baked light in
                    baked/<season>/ (ADR-022); not deployed to HA
 docs/              operational notes and the README screenshot

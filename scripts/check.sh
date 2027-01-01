@@ -19,6 +19,8 @@ npm run -s test || fail "card and demo tests"
 # house3d/ is built here and committed: the deploy copies it as it is, so it must match the
 # sources and the engine in the lock file, and be as built
 node card/build.mjs --check || fail "house3d build"
+# the demo is published from a bare checkout, so this file of the package is committed
+cmp -s node_modules/@khelias/ui/dist/back.js demo/back.js || fail "demo/back.js: cp node_modules/@khelias/ui/dist/back.js demo/"
 node --test tests/cards/cards-*.test.mjs || fail "dashboard card tests"
 while IFS= read -r f; do
   node --input-type=module --check < "$f" || fail "syntax: $f"

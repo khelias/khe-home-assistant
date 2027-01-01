@@ -9,6 +9,7 @@
 // scenarios (scenarios.json, played by scenario.js) tell short stories on the same simulated hass.
 import './house3d-card.js?v=__HOUSE3D_VERSION__';
 import { zoneParts, dayStart, lastMonthName, placeIn } from './khe-cards.js?v=__KHE_CARDS_VERSION__';
+import { backCloses } from './back.js?v=__DEMO_VERSION__';
 import { createRecorder } from './recorder.js?v=__DEMO_VERSION__';
 import { svg, entityIcon } from './icons.js?v=__DEMO_VERSION__';
 import { createSim } from './sim.js?v=__DEMO_VERSION__';
@@ -28,6 +29,8 @@ const dialog = document.querySelector('dialog.info');
 const confirmDlg = document.querySelector('dialog.confirm');
 const sceneDlg = document.querySelector('dialog.scenarios');
 const sceneBar = document.querySelector('.scene');
+// the phone's "Back" closes them; here, since the page's card, once drawn, listens to "Back" too and has to come after
+for (const d of [drawer, dialog, confirmDlg, sceneDlg]) backCloses(d);
 const nf1 = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 const domainOf = entity => entity.split('.')[0];
@@ -271,7 +274,7 @@ function route() {
   if (Object.hasOwn(MOVED, path)) return location.replace(`#${MOVED[path]}`);
   const pane = placeIn(path) ? pagePane : panes.find(p => p.view.path === path);
   shownHash = location.hash;
-  if (!pane && location.hash) history.replaceState(null, '', `#${panes[0].view.path}`);
+  if (!pane && location.hash) history.replaceState(history.state, '', `#${panes[0].view.path}`);
   show(pane || panes[0]);
 }
 window.addEventListener('hashchange', route);
