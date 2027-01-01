@@ -183,6 +183,23 @@ class Soojuspump(unittest.TestCase):
         slug = {re.sub(r"[^a-z0-9]+", "_", a.lower()).strip("_") for a in aliases}
         self.assertIn(D.DHW_RULE.split(".")[1], slug)
 
+    def test_the_tank_restore_is_repeated(self):
+        """In performance, offline or in the legionella cycle the tank takes no target, so the
+        rule to 55 °C starts whatever the tank's state is and writes until the tank reports it."""
+        yaml = (ROOT / "config/packages/heating_price.yaml").read_text()
+        rule = yaml.split("id: khe_dhw_price_restore", 1)[1]
+        before, actions = rule.split("    actions:\n", 1)
+        self.assertNotIn(D.DHW, before)
+        loop, until = actions.split("until:", 1)
+        self.assertIn("- repeat:", loop)
+        self.assertIn("continue_on_error: true", loop)
+        self.assertIn("55 <= cur | float < 60", until)
+        self.assertIn(f"is_state('{D.DHW}', 'off')", until)
+        # past the legionella cycle, which takes over an hour
+        seconds = int(re.search(r'delay: "00:00:(\d+)"', loop).group(1))
+        tries = int(re.search(r"repeat\.index >= (\d+)", until).group(1))
+        self.assertGreaterEqual(seconds * tries, 2 * 3600)
+
 
 class Ventilatsioon(unittest.TestCase):
     def test_four_columns_in_the_phones_order(self):
@@ -413,6 +430,29 @@ class Pergola(unittest.TestCase):
         slug = {re.sub(r"[^a-z0-9]+", "_", a.lower().replace("õ", "o")).strip("_") for a in aliases}
         for e in (D.RAIN_RULE, D.SUNSET_RULE):
             self.assertIn(e.split(".")[1], slug)
+
+    def test_the_rain_rule_knows_which_half_is_offline(self):
+        """A close sent to an unavailable cover is lost without an error: the rule asks each half
+        of the roof, says "suleti" only when none is offline, and runs again on its return."""
+        yaml = (ROOT / "config/packages/pergola.yaml").read_text()
+        rule = yaml.split("id: pergola_rain_closes_roof", 1)[1].split("- alias:", 1)[0]
+        halves = re.findall(r"- (cover\.\w+)", yaml.split("\ncover:\n", 1)[1])
+        self.assertEqual(len(halves), 2)
+        triggers, rest = rule.split("conditions:", 1)
+        back = next(t for t in triggers.split("- trigger: ") if "pergola_parem" in t)
+        self.assertIn('from: "unavailable"', back)
+        self.assertEqual(re.findall(r"- (cover\.\w+)", back), halves)
+        # a return closes only after a missed close, which a restart does not forget
+        self.assertIn("- trigger: homeassistant", triggers)
+        self.assertIn("input_boolean.pergola_katus_sulgemata", rest.split("actions:", 1)[0])
+        self.assertIn("  pergola_katus_sulgemata:\n", yaml)
+        # both halves return together, so a second run must wait, not be dropped
+        self.assertIn("mode: queued", triggers)
+        asked = rest.split("puudu: >-", 1)[1].split("- action:", 1)[0]
+        for h in halves:
+            self.assertIn(f"'{h}'", asked)
+        self.assertEqual(rule.count("katus suleti"), 1)
+        self.assertRegex(rule, r"{% if not puudu -%}\s+katus suleti\.\s+{%- else -%}")
 
     def test_every_sheet_names_its_source(self):
         for c in walk(PERGOLA):

@@ -109,6 +109,10 @@ store). Device ids, local keys (`.storage`) and LAN addresses (khe-meta
   stops, and cloud dp1 stays frozen at `opened` while `control` tracks live.
   Cover entities therefore sit honestly at `unknown` (command-only). Re-check
   dp24 (`switch_sensor`) only if a rain sensor is ever fitted.
+- **A close sent to an offline half is lost without an error.** The rain rule
+  names the halves it could not close, marks that in
+  `input_boolean.pergola_katus_sulgemata`, and while it is marked and still
+  rains, runs again 10 s after a half comes back and when HA starts.
 - **Editing the device config renames entities:** unique ids derive from type
   plus name/class, so removing a class creates area-prefixed duplicates and
   leaves unavailable orphans. Delete orphans from the entity registry and
@@ -128,7 +132,9 @@ Both DHW (`input_boolean.boileri_hinnajuhtimine`) and floor heating
 - **DHW safeguards:** skips when the tank is `off`, in `performance`
   (Kiirsoojendus), or during Daikin's weekly anti-legionella cycle
   (`temperature >= 60`). Turning the switch off, or losing
-  `boileri_soovitatav_siht` for 15 min while on, runs `Boiler: taasta 55 °C`.
+  `boileri_soovitatav_siht` for 15 min while on, runs `Boiler: taasta 55 °C`,
+  which retries every 30 s for up to 3 h: performance and the anti-legionella
+  cycle (over an hour) report 60 °C, and the old target returns after them. A tank that is `off` ends the retry.
 - **Floor heating safeguards:** `input_number.kutte_baasnihe` at its minimum
   (-10) counts as unset (`Küte: baasnihe alguses` seeds a fresh helper from the
   unit while the switch is off). The unit is never copied back into a set base,
