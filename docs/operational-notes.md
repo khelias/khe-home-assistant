@@ -438,11 +438,12 @@ Today's season follows the snow: `binary_sensor.lumi_maas` (`config/packages/ope
 under 1 cm. On, the house stands in winter in any month; off, November to March show the snowless winter (`bare`). When the sky and the sensor
 disagree, `sensor.lume_paksus` has the depth it went by.
 
-After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 20, and puts the family's car in), for each season and what it holds:
+After a change to the house model (khe-meta `house/bake.sh` does step 1 for all 20, puts the family's car in and, given `AROUND`, the real neighbours), for each season and what it holds:
 
 1. In `khe-house3d` on `main` (its bake may be newer than the release this repo pins; Node 26, `npm ci`, Blender, `basisu`), outside the
    sandbox: `bash scripts/house3d-bake-light.sh <khe-meta house-model.md> <set> --samples 256 --season <season> --with future,surroundings`
-   (about ten minutes; `--with` names either layer or both, and a plain set goes without it). One after another: each run rebuilds the same `dist/`.
+   (about ten minutes; `--with` names either layer or both, and a plain set goes without it; `--around <file>` beside
+   `surroundings` bakes the real neighbours, the street and the trees in place of plain blocks, the file made as khe-meta's `house/house-model.md` says). One after another: each run rebuilds the same `dist/`.
 2. `python3 scripts/house3d-media.py <set>` uploads it and writes it into the config file under its season and layers,
    which the set itself names; the others stay.
 
